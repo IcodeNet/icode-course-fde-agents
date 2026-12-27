@@ -77,6 +77,10 @@ LEARNER_FUNCTIONS = {
     "14": ["depot_list", "config_text", "late_lorry", "make_dock_server"],
     "16": ["api_error", "bookings_page", "proposal_key", "propose", "make_dock_server"],
     "18": ["snapshot", "breaking_changes", "required_bump"],
+    "20": ["security_settings", "make_http_app"],
+    "22": ["read_token", "to_access_token", "auth_settings", "make_secured_server"],
+    "24": ["current_caller", "require_scope", "require_depot", "make_dock_server"],
+    "26": ["audit_line", "allow", "make_dock_server"],
 }
 
 

@@ -1,0 +1,120 @@
+"""Step 2.2: only signed-in callers. The dock server checks every request's access token before any tool runs.
+
+Everything runs offline: the identity provider is a pretend copy in identity.py, with a key made in memory, and the
+HTTP app is called in-process. Run it with `python main.py`.
+"""
+
+import asyncio
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx2
+import jwt
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.provider import AccessToken
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import BaseModel
+from starlette.applications import Starlette
+
+from dock import READ, Yard, add_dock_tools, sample_yard
+from identity import AUDIENCE, ISSUER, PUBLIC_KEY, issue
+
+PUBLIC_HOST = "dock.acme-freight.example"
+BASE_URL = f"https://{PUBLIC_HOST}"
+MCP_PATH = "/mcp"
+# The claims every token must carry, and the only signing algorithm accepted.
+REQUIRED_CLAIMS = ["iss", "aud", "sub", "client_id", "scope", "iat", "exp"]
+ALGORITHMS = ["RS256"]
+LEEWAY_SECONDS = 30  # how far the two computers' clocks may differ
+READ_SCOPE = "dock:read"  # every caller needs at least this
+
+
+class Caller(BaseModel):
+    """Who the server thinks is calling: the tool `whoami` returns it."""
+
+    client_id: str
+    scopes: list[str]
+    depot: str | None
+
+
+def read_token(token: str, public_key: RSAPublicKey = PUBLIC_KEY) -> dict[str, Any] | None:
+    """The claims of a token that passes every check, or None for any token that does not.
+
+    With jwt.decode: the signature checked with `public_key`, only ALGORITHMS accepted, the issuer ISSUER, the audience
+    AUDIENCE, every claim in REQUIRED_CLAIMS present, the expiry and issue time checked with LEEWAY_SECONDS. Any
+    jwt.PyJWTError means None. A token is never logged or put into an error message.
+    """
+    raise NotImplementedError("Not implemented: read_token")
+
+
+def to_access_token(token: str, claims: Mapping[str, Any]) -> AccessToken:
+    """The SDK's AccessToken for a token's claims: client_id, the scopes (the "scope" claim split on spaces),
+    expires_at from exp, resource from aud, subject from sub, and every claim in `claims`."""
+    raise NotImplementedError("Not implemented: to_access_token")
+
+
+class DockTokenVerifier:
+    """The SDK calls verify_token for every HTTP request that carries a bearer token. Given."""
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        claims = read_token(token)
+        return None if claims is None else to_access_token(token, claims)
+
+
+def auth_settings() -> AuthSettings:
+    """The server as a resource server: tokens come from ISSUER, the server is AUDIENCE, every token needs READ_SCOPE,
+    and the SDK checks that each token's resource is this server (validate_token_resource=True)."""
+    raise NotImplementedError("Not implemented: auth_settings")
+
+
+def make_secured_server(yard: Yard) -> MCPServer:
+    """The "acme-dock" server, version "1.5.0", with DockTokenVerifier and auth_settings(), Module 1's three tools
+    (add_dock_tools) and one more, annotated read-only:
+
+    - whoami() -> Caller: the client_id and scopes of the caller's token (get_access_token()), and its "depot" claim
+      or None.
+    """
+    raise NotImplementedError("Not implemented: make_secured_server")
+
+
+def make_app(yard: Yard) -> Starlette:
+    """The secured server's HTTP app, answering only to PUBLIC_HOST, as in step 2.1. Given."""
+    settings = TransportSecuritySettings(allowed_hosts=[PUBLIC_HOST], allowed_origins=[])
+    return make_secured_server(yard).streamable_http_app(streamable_http_path=MCP_PATH, transport_security=settings)
+
+
+@asynccontextmanager
+async def serving(app: Starlette) -> AsyncIterator[httpx2.ASGITransport]:
+    """Run the app's start-up and shut-down around a block, and give a transport that calls it in-process. Given."""
+    async with app.router.lifespan_context(app):
+        yield httpx2.ASGITransport(app=app)
+
+
+@asynccontextmanager
+async def mcp_client(transport: httpx2.ASGITransport, token: str | None = None) -> AsyncIterator[Client]:
+    """An MCP client over HTTP that sends `token` as "Authorization: Bearer <token>". Given."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    async with httpx2.AsyncClient(transport=transport, base_url=BASE_URL, headers=headers) as http:
+        async with Client(streamable_http_client(BASE_URL + MCP_PATH, http_client=http)) as client:
+            yield client
+
+
+async def show() -> None:
+    async with serving(make_app(sample_yard())) as transport:
+        async with httpx2.AsyncClient(transport=transport, base_url=BASE_URL) as http:
+            answer = await http.post(MCP_PATH, json={}, headers={"accept": "application/json, text/event-stream"})
+            print("No token:", answer.status_code, answer.headers.get("www-authenticate"))
+            metadata = await http.get("/.well-known/oauth-protected-resource/mcp")
+            print("Where to sign in:", metadata.json()["authorization_servers"])
+        async with mcp_client(transport, issue()) as client:
+            print("Signed in as:", (await client.call_tool("whoami", {})).structured_content)
+
+
+if __name__ == "__main__":
+    asyncio.run(show())

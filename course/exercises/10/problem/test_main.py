@@ -140,7 +140,7 @@ def test_the_server_is_named_and_versioned():
             return client.server_info
 
     info = asyncio.run(run())
-    assert (info.name, info.version) == ("acme-dock", "1.0.0")
+    assert (info.name, info.version) == ("acme-dock", "0.1.0")
 
 
 # Through the protocol.

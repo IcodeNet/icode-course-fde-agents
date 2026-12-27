@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 and 1 are written; Modules 2 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 2 are written; Modules 3 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -70,16 +70,16 @@ Module 0 leaves the demo server's tools in place. This module builds the dock sc
 | 1.5 | `18` | The listing is a contract | `snapshot`, `breaking_changes` (seven kinds, in a fixed order) and `required_bump` against the published `listing-1.2.0.json`; today's server drops `free_bays` and needs 2.0.0, not the 1.3.0 it claims |
 | 1.6 | `19` | Recap | |
 
-### Module 2 · Securing the server: HTTP, sign-in and least privilege
+### Module 2 · Securing the server: HTTP, sign-in and least privilege (written)
 
 Module 1's server trusts every caller. This module lets only signed-in callers in, with only their own rights.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 2.1 | `20` | Over HTTP | The server's Streamable HTTP app, tested through an in-process ASGI transport; sessions; the SDK's checks of the `Host` and `Origin` headers against DNS rebinding; bound to the inside of the network |
-| 2.2 | `22` | Signed-in callers only | A token verifier: a signed JWT (JSON Web Token) checked for its signature, issuer, audience and expiry; 401 with the address of the server's protected resource metadata, so a client knows where to sign in |
-| 2.3 | `24` | Scopes per tool, one depot per caller | Each tool checks the caller's scopes (`dock:read`, `dock:propose`); a caller's depot comes from its token, never from the model's arguments |
-| 2.4 | `26` | An audit trail and limits per caller | One audit line per call (who, which tool, which depot, the outcome, never the token); a rate limit per caller |
+| 2.1 | `20` | Over HTTP | `security_settings` (DNS rebinding protection, one Host, the supervisors' screen as the one Origin) and `make_http_app` (Streamable HTTP at `/mcp`, 64 KiB limit); tested in-process with `httpx2.ASGITransport`: 421 for another name, 403 for another origin, 413 for a big body |
+| 2.2 | `22` | Signed-in callers only | `read_token` (RS256 only, issuer, audience, expiry with 30 s leeway, required claims), `to_access_token`, `auth_settings` and the secured server with `whoami`; 401 with the protected resource metadata, 403 for a missing `dock:read` |
+| 2.3 | `24` | Scopes per tool, one depot per caller | `current_caller`, `require_scope`, `require_depot` and tools that check scope then depot before the yard; the depot argument checked against the token's claim; `proposed_by` from the token; checks tested in memory behind the SDK |
+| 2.4 | `26` | An audit trail and limits per caller | `audit_line` (five keys, typed arguments only, never the token), `allow` (a sliding window of 30 calls a minute) and one guard around every tool that writes exactly one line per call: done, refused, limited or failed |
 | 2.5 | `29` | Recap | |
 
 ### Module 3 · Signing in to the customer's systems

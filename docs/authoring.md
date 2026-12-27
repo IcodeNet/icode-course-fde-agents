@@ -39,8 +39,13 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `16` | 1.4 | Wrapping a system you don't own |
 | `18` | 1.5 | The listing is a contract |
 | `19` | 1.6 | Recap: what we learned (Module 1) |
+| `20` | 2.1 | Over HTTP |
+| `22` | 2.2 | Signed-in callers only |
+| `24` | 2.3 | Scopes per tool, one depot per caller |
+| `26` | 2.4 | An audit trail and limits per caller |
+| `29` | 2.5 | Recap: what we learned (Module 2) |
 
-The free IDs `03`–`08`, `11`, `13`, `15` and `17` leave room for a step added to Modules 0 and 1 later. [The course plan](course-plan.md) gives the IDs of Modules 2 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27` and `28` leave room for a step added to Modules 0 to 2 later. [The course plan](course-plan.md) gives the IDs of Modules 3 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
 
 ## Plan the course
 

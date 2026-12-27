@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "An audit trail and limits per caller",
+  "description": "Put one guard in front of every tool of the dock server: it writes one audit line per call (when, who, which tool, which typed arguments, and whether it was done, refused, limited or failed), never the token or free text, and it limits each caller to 30 calls a minute with a sliding window, telling the caller how long to wait.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement audit_line, allow and make_dock_server in main.py, then run the tests."
+}
