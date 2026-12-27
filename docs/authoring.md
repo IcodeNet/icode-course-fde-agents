@@ -34,7 +34,7 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `02` | 0.2 | The demo server the depot already has |
 | `09` | 0.3 | Recap: what we learned (Module 0) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 7; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 1 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
 
 ## Plan the course
 
