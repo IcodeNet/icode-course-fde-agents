@@ -8,6 +8,7 @@ requires-python = ">=3.12"
 # `npm run setup` installs them into course/.venv, so the learner installs nothing else by hand. Each module adds the
 # libraries it uses when it is written; docs/course-plan.md lists them.
 dependencies = [
+  "httpx2==2.18.2",
   "mcp==2.4.1",
   "mypy==2.5.0",
   "pydantic==2.14.4",
@@ -32,8 +33,10 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
 # Each lesson's tests import the lesson's own main.py, and a step's given server file.
-known-first-party = ["main", "demo_server"]
+known-first-party = ["main", "demo_server", "dock_api", "dock_server", "dock_tools", "yard"]
 
 [tool.ruff.lint.per-file-ignores]
 # A starter imports what its solution needs, before the learner writes the code that uses it.
 "course/exercises/*/problem/*.py" = ["F401"]
+# Each planted bug quotes a line of a solution word for word, however long it is.
+"tests/test_planted_bugs.py" = ["E501"]

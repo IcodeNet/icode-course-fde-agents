@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The listing is a contract",
+  "description": "Treat the dock server's tool listing as the contract with every agent that uses it: snapshot what a client depends on, compare today's server with the listing of the version already in use, name every change that would break an agent, and work out the version the release needs. Today's server turns out to drop a field and to call itself a minor release.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement snapshot, breaking_changes and required_bump in main.py, then run the tests."
+}

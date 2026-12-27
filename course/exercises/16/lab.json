@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Wrapping a system you don't own",
+  "description": "Put the dock server in front of the dock system's own HTTP API, which another team runs: results capped at 20 bookings with a cursor to read on, the API's extra fields and hauliers' free-text notes kept out, its busy and missing answers turned into errors the model can act on, and proposals sent with an idempotency key, so a repeated call makes one proposal.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement api_error, bookings_page, proposal_key, propose and make_dock_server in main.py, then run the tests."
+}

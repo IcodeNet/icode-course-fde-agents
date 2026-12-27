@@ -18,8 +18,8 @@ MAX_FILE_BYTES = 100_000
 KEY_PATTERN = re.compile(
     r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|eyJ[\w-]{20,}\.eyJ[\w-]{20,}\.[\w-]{20,}"
 )
-# The only password a file may hold: step 0.2's invented one, on a host under example (which never resolves), or the
-# word "password" itself, where a lesson shows the shape scheme://user:password@host.
+# The only password a file may hold: the invented one in step 0.2's demo_server.py and step 1.2's yard.py, on a host
+# under example (which never resolves), or the word "password" itself, where a lesson shows scheme://user:password@host.
 INVENTED_PASSWORD = "acme-demo-not-a-real-password"
 CONNECTION_WITH_PASSWORD = re.compile(r"://[^\s/:@\"']*:([^\s/@\"']+)@([^\s/:\"']+)")
 
@@ -72,6 +72,11 @@ def test_problem_and_solution_share_their_tests_and_given_files(step):
 LEARNER_FUNCTIONS = {
     "01": ["scopes_for", "check_grant"],
     "02": ["listing_findings", "review"],
+    "10": ["bay_plan", "free_bays", "propose_move", "make_dock_server"],
+    "12": ["plan_for", "to_tool_error", "make_dock_server"],
+    "14": ["depot_list", "config_text", "late_lorry", "make_dock_server"],
+    "16": ["api_error", "bookings_page", "proposal_key", "propose", "make_dock_server"],
+    "18": ["snapshot", "breaking_changes", "required_bump"],
 }
 
 
@@ -180,3 +185,76 @@ def test_every_recorded_reply_is_invented_with_synthetic_ids(step):
             assert block["type"] in {"text", "tool_use"}, f"{step}: {name}"
             if block["type"] == "tool_use":
                 assert block["id"].startswith("toolu_acme_") and isinstance(block["input"], dict), f"{step}: {name}"
+
+
+def test_the_offline_guard_refuses_a_connection_to_another_computer():
+    import socket
+
+    with socket.socket() as connection, pytest.raises(RuntimeError, match="must run offline"):
+        connection.connect(("192.0.2.1", 443))  # TEST-NET-1: an address kept for examples
+    with socket.socket() as connection, pytest.raises(RuntimeError, match="must run offline"):
+        connection.connect_ex(("192.0.2.1", 443))
+    with pytest.raises(RuntimeError, match="must run offline"):
+        socket.getaddrinfo("pydantic.dev", 443)
+
+
+# The dock server's versions agree across Module 1: step 1.3's server is the published 1.2.0, and step 1.4's server is
+# the 1.3.0 that step 1.5 checks.
+
+STEP_MODULES = ("main", "yard", "dock_tools", "dock_api", "dock_server")
+
+
+def import_from(step, *names):
+    """Import modules from a step's solution folder, on their own, and forget them afterwards."""
+    import importlib
+    import sys
+
+    for name in STEP_MODULES:
+        sys.modules.pop(name, None)
+    sys.path.insert(0, str(EXERCISES / step / "solution"))
+    try:
+        return [importlib.import_module(name) for name in names]
+    finally:
+        sys.path.pop(0)
+        for name in STEP_MODULES:
+            sys.modules.pop(name, None)
+
+
+def listing_of(server):
+    import asyncio
+
+    from mcp import Client
+
+    async def run():
+        async with Client(server) as client:
+            tools = (await client.list_tools()).tools
+            return {
+                tool.name: {
+                    "description": tool.description,
+                    "input_schema": tool.input_schema,
+                    "output_schema": tool.output_schema,
+                    "annotations": {
+                        hint: getattr(tool.annotations, hint) if tool.annotations else None
+                        for hint in ("read_only_hint", "destructive_hint", "idempotent_hint", "open_world_hint")
+                    },
+                }
+                for tool in tools
+            }
+
+    return asyncio.run(run())
+
+
+def test_step_1_3s_server_is_the_published_listing_of_step_1_5():
+    main, yard = import_from("14", "main", "yard")
+    published = json.loads((EXERCISES / "18" / "solution" / "listing-1.2.0.json").read_text(encoding="utf-8"))
+    assert published["version"] == "1.2.0"
+    assert listing_of(main.make_dock_server(yard.sample_yard())) == published["tools"]
+
+
+def test_step_1_4s_server_is_the_server_that_step_1_5_checks():
+    main, dock_api = import_from("16", "main", "dock_api")
+    (dock_server,) = import_from("18", "dock_server")
+    # Listing the tools makes no request, so the HTTP client is never used here.
+    server16 = main.make_dock_server(dock_api.FakeDockApi().client(), "2027-01-18")
+    assert listing_of(server16) == listing_of(dock_server.make_dock_server())
+    assert dock_server.VERSION == "1.3.0"

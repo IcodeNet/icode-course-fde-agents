@@ -89,6 +89,188 @@ PLANTED = [
         "    if server.settings.auth is None:\n        findings.append(",
         "    if server.settings.auth is not None:\n        findings.append(",
     ),
+    (
+        "10",
+        "the plan shows every depot",
+        "for b in yard.at(depot))",
+        "for b in sorted(yard.bookings.values(), key=lambda b: b.bay))",
+    ),
+    (
+        "10",
+        "the plan shows the driver",
+        'f"{b.booking_id}: bay {b.bay}, {b.vehicle}, due {b.arrives}"',
+        'f"{b.booking_id}: bay {b.bay}, {b.vehicle}, due {b.arrives}, {b.driver}"',
+    ),
+    (
+        "10",
+        "a proposal moves the booking",
+        "    yard.proposals.append(proposal)\n",
+        "    yard.proposals.append(proposal)\n    booking.bay = bay\n",
+    ),
+    (
+        "10",
+        "a move to the same bay is recorded",
+        "    if booking.bay == bay:\n",
+        "    if booking.bay == bay and False:\n",
+    ),
+    (
+        "10",
+        "the draft tool says it is read-only",
+        '@server.tool(name="propose_move", annotations=DRAFT)',
+        '@server.tool(name="propose_move", annotations=READ)',
+    ),
+    (
+        "10",
+        "the depot is any text",
+        "    async def bay_plan_tool(depot: DepotId) -> str:",
+        "    async def bay_plan_tool(depot: str) -> str:",
+    ),
+    (
+        "10",
+        "the bay has no limits",
+        "    async def propose_move_tool(booking_id: BookingId, bay: BayNumber) -> str:",
+        "    async def propose_move_tool(booking_id: BookingId, bay: int) -> str:",
+    ),
+    (
+        "12",
+        "the yard's own message reaches the model",
+        "    return ToolError(UNEXPECTED)",
+        "    return ToolError(str(error))",
+    ),
+    (
+        "12",
+        "a closed depot is the plain message",
+        "    if isinstance(error, DepotClosed):",
+        "    if isinstance(error, DepotClosed) and False:",
+    ),
+    (
+        "12",
+        "the plan returns text, with no output schema",
+        "    async def bay_plan_tool(depot: DepotId) -> BayPlan:\n"
+        '        """Today\'s bookings and free bays at one depot."""\n'
+        "        try:\n"
+        "            return plan_for(yard, depot)",
+        "    async def bay_plan_tool(depot: DepotId) -> str:\n"
+        '        """Today\'s bookings and free bays at one depot."""\n'
+        "        try:\n"
+        "            return plan_for(yard, depot).model_dump_json()",
+    ),
+    (
+        "12",
+        "the yard's errors escape the plan tool",
+        "        try:\n            return plan_for(yard, depot)\n        except Exception as error:",
+        "        try:\n            return plan_for(yard, depot)\n        except KeyError as error:",
+    ),
+    (
+        "14",
+        "an unknown depot is read as an empty config",
+        '        raise ResourceError(f"No depot {depot}. Read depot://list for the depots.")',
+        '        return "{}"',
+    ),
+    (
+        "14",
+        "the prompt's vehicle is any text",
+        "    def late_lorry_prompt(depot: DepotId, vehicle: VehicleId) -> list[UserMessage]:",
+        "    def late_lorry_prompt(depot: DepotId, vehicle: str) -> list[UserMessage]:",
+    ),
+    (
+        "14",
+        "the config is offered as a tool",
+        '    @server.resource("depot://{depot}/config", name="depot_config", mime_type="application/json")',
+        '    @server.tool(name="depot_config")',
+    ),
+    (
+        "16",
+        "the page asks for the API's whole limit",
+        '    params: dict[str, str | int] = {"limit": PAGE_SIZE}',
+        '    params: dict[str, str | int] = {"limit": 50}',
+    ),
+    (
+        "16",
+        "the key changes on every call",
+        '    return "acme-dock-" + hashlib.sha256(f"{day}:{booking_id}:{bay}".encode()).hexdigest()',
+        '    return "acme-dock-" + hashlib.sha256(f"{day}:{booking_id}:{bay}:{id(object())}".encode()).hexdigest()',
+    ),
+    (
+        "16",
+        "Retry-After is not read",
+        "        wait = int(header) if header.isdigit() else DEFAULT_WAIT",
+        "        wait = DEFAULT_WAIT",
+    ),
+    (
+        "16",
+        "a refused connection escapes the tool",
+        "        try:\n            return await bookings_page(client, depot, cursor)\n        except (httpx2.HTTPError, KeyError, ValueError):",
+        "        try:\n            return await bookings_page(client, depot, cursor)\n        except (httpx2.HTTPStatusError, KeyError, ValueError):",
+    ),
+    (
+        "16",
+        "the cursor is any text",
+        "    async def bay_plan_tool(depot: DepotId, cursor: Cursor | None = None) -> BookingPage:",
+        "    async def bay_plan_tool(depot: DepotId, cursor: str | None = None) -> BookingPage:",
+    ),
+    (
+        "18",
+        "a narrower enum is missed",
+        '                lines += [f"{name}.{p} no longer accepts {v}." for v in sorted(was - (now or set()), key=str)]',
+        "                pass",
+    ),
+    (
+        "18",
+        "a read-only hint of None counts as read-only",
+        '        if before["annotations"]["read_only_hint"] is True and after["annotations"]["read_only_hint"] is not True:',
+        '        if before["annotations"]["read_only_hint"] is True and after["annotations"]["read_only_hint"] is False:',
+    ),
+    (
+        "18",
+        "a removed output field is missed",
+        '        lines += [f"{name} no longer returns {field}." for field in sorted(set(old_out) - set(new_out))]',
+        "        pass",
+    ),
+    (
+        "18",
+        "an optional argument made required is missed",
+        '            before["input_schema"].get("required", [])\n',
+        "            old_params\n",
+    ),
+    (
+        "18",
+        "a new output field needs only a patch",
+        '        if set(new_out) - set((before["output_schema"] or {}).get("properties", {})):\n            return "minor"',
+        '        if False:\n            return "minor"',
+    ),
+    (
+        "10",
+        "a read tool says it reaches outside systems",
+        "READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)",
+        "READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)",
+    ),
+    (
+        "12",
+        "a booking view accepts fields it does not have",
+        '    """One booking as a tool shows it: the fields a bay question needs, and nothing personal."""\n\n'
+        '    model_config = ConfigDict(extra="forbid")',
+        '    """One booking as a tool shows it: the fields a bay question needs, and nothing personal."""\n\n'
+        '    model_config = ConfigDict(extra="allow")',
+    ),
+    (
+        "16",
+        "the tool retries a busy dock system",
+        "    if response.status_code not in (200, 201):\n        raise api_error(response, booking_id)",
+        "    if response.status_code in (429, 503):\n"
+        "        response = await client.post(\n"
+        '            "/v2/proposals",\n'
+        '            json={"booking_id": booking_id, "to_bay": bay},\n'
+        '            headers={"Idempotency-Key": proposal_key(booking_id, bay, day)},\n'
+        "        )\n"
+        "    if response.status_code not in (200, 201):\n        raise api_error(response, booking_id)",
+    ),
+    (
+        "12",
+        "free_bays is missing from the server",
+        '    @server.tool(name="free_bays", annotations=READ)\n    async def free_bays_tool',
+        "    async def free_bays_tool",
+    ),
 ]
 
 

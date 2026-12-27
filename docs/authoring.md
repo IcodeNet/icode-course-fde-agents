@@ -33,8 +33,14 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `01` | 0.1 | Start here: the goal, the terms and the path |
 | `02` | 0.2 | The demo server the depot already has |
 | `09` | 0.3 | Recap: what we learned (Module 0) |
+| `10` | 1.1 | Tools an agent can use safely |
+| `12` | 1.2 | Results the agent can read |
+| `14` | 1.3 | Resources and prompts |
+| `16` | 1.4 | Wrapping a system you don't own |
+| `18` | 1.5 | The listing is a contract |
+| `19` | 1.6 | Recap: what we learned (Module 1) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 1 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
+The free IDs `03`–`08`, `11`, `13`, `15` and `17` leave room for a step added to Modules 0 and 1 later. [The course plan](course-plan.md) gives the IDs of Modules 2 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
 
 ## Plan the course
 
