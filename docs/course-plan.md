@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 2 are written; Modules 3 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0, 1, 2 and 4 are written (Module 4 before Module 3, because it needs only Module 2's signed-in callers); Modules 3 and 5 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -94,16 +94,16 @@ Module 2's server checks tokens. This module is the agent's side: getting the ri
 | 3.4 | `36` | An MCP client that signs in | The MCP SDK's OAuth client support against Module 2's server: discovery from the protected resource metadata, and a token per server |
 | 3.5 | `39` | Recap | |
 
-### Module 4 · Human approval for changes to real systems
+### Module 4 · Human approval for changes to real systems (written)
 
 Modules 2 and 3 decide who may call. This module makes every change wait for a named person, enforced by the server.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 4.1 | `40` | Proposals, not actions | `propose_move` stores a proposal and changes nothing; only an approved proposal is carried out |
-| 4.2 | `42` | An approval bound to one exact change | An approval tied to a hash of the exact change, by a person with the right role, used once, and refused when it has expired or the booking has changed since |
-| 4.3 | `44` | Asking through the protocol | Elicitation: the server asks the person at the client to confirm, with a schema for the answer, and a client that answers |
-| 4.4 | `46` | Nobody answers | A LangGraph run paused at an interrupt with a checkpoint and a deadline 15 minutes after the proposal. A deadline check, run on a schedule, finds every paused run past its deadline and resumes it with an escalation to the regional transport manager; it is tested with an injected clock, so no test waits. The pause survives a restart |
+| 4.1 | `40` | Proposals, not actions | `carry_out`, `decide` (dock:approve, a named person, the depot, the four-eyes rule, once) and a server with one tool per tier: `propose_move`, `waiting`, `decide` (destructive) |
+| 4.2 | `42` | An approval bound to one exact change | `fingerprint` (SHA-256 of canonical JSON), `still_true` (the booking's version, the target bay) and `decide_exact` (an hour's expiry, the fingerprint, the yard, once); `show_change` gives the screen the change to approve |
+| 4.3 | `44` | Asking through the protocol | `confirmation_message` from facts only, `ask_person` with `ctx.elicit` (approved, rejected, unanswered, unavailable) and `confirm_move`, asked only of a person who may decide; tested in memory with `mode="legacy"` and a callback as the person |
+| 4.4 | `46` | Nobody answers | `build_graph` (wait, approved, rejected, escalate, expire), `answer` and `deadline_check`, run on a schedule with `now` passed in: escalation to the regional transport manager after 15 minutes, expiry after 30; the pause carries on in a new compiled graph with the same checkpointer |
 | 4.5 | `49` | Recap | |
 
 ### Module 5 · The Claude Agent SDK

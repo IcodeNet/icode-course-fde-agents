@@ -346,3 +346,96 @@ def test_auth_settings_keep_a_url_with_no_path_as_written_step_2_2():
         }
     )
     assert str(settings.issuer_url) == "https://login.acme-freight.example"
+
+
+# Module 4's facts.
+
+
+def elicit_server() -> MCPServer:
+    from mcp.server.mcpserver import Context
+    from pydantic import BaseModel
+
+    class Confirm(BaseModel):
+        approve: bool
+
+    server = MCPServer("acme-sdk-elicit", log_level="WARNING")
+
+    @server.tool()
+    async def ask(ctx: Context) -> str:
+        """Ask the person."""
+        capabilities = ctx.client_capabilities
+        if capabilities is None or capabilities.elicitation is None:
+            return "no form"
+        result = await ctx.elicit("Move it?", Confirm)
+        return result.action
+
+    return server
+
+
+def test_elicitation_in_memory_works_with_the_handshake_era_protocol_step_4_3():
+    import mcp.types as types
+
+    async def person(context, params):
+        return types.ElicitResult(action="decline")
+
+    async def run():
+        async with Client(elicit_server(), mode="legacy", elicitation_callback=person) as client:
+            return (await client.call_tool("ask", {})).content[0].text
+
+    assert asyncio.run(run()) == "decline"
+
+
+def test_elicitation_in_memory_under_the_newest_protocol_has_no_way_back_step_4_3():
+    import mcp.types as types
+    from mcp.shared.exceptions import NoBackChannelError
+
+    async def person(context, params):
+        return types.ElicitResult(action="accept", content={"approve": True})
+
+    async def run():
+        async with Client(elicit_server(), elicitation_callback=person) as client:
+            await client.call_tool("ask", {})
+
+    try:
+        asyncio.run(run())
+    except BaseException as error:  # it leaves the client's block inside an ExceptionGroup
+        group = error if isinstance(error, BaseExceptionGroup) else BaseExceptionGroup("one", [error])
+        assert group.subgroup(NoBackChannelError) is not None
+    else:
+        raise AssertionError("the newest protocol in memory sent a request back to the client")
+
+
+def test_a_client_with_no_elicitation_callback_declares_no_elicitation_step_4_3():
+    async def run():
+        async with Client(elicit_server(), mode="legacy") as client:
+            return (await client.call_tool("ask", {})).content[0].text
+
+    assert asyncio.run(run()) == "no form"
+
+
+def test_a_langgraph_pause_carries_on_in_a_new_compiled_graph_with_the_same_checkpointer_step_4_4():
+    from typing import TypedDict
+
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.types import Command, interrupt
+
+    class State(TypedDict, total=False):
+        answer: str
+
+    def wait(state: State) -> State:
+        return {"answer": interrupt("decide")}
+
+    def graph():
+        builder = StateGraph(State)
+        builder.add_node("wait", wait)
+        builder.add_edge(START, "wait")
+        builder.add_edge("wait", END)
+        return builder
+
+    saver = InMemorySaver()
+    config = {"configurable": {"thread_id": "PR-0001"}}
+    graph().compile(checkpointer=saver).invoke({}, config)
+    restarted = graph().compile(checkpointer=saver)
+    assert restarted.get_state(config).next == ("wait",)
+    assert restarted.invoke(Command(resume="approve"), config)["answer"] == "approve"

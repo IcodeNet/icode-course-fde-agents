@@ -42,9 +42,11 @@ def test_every_listed_step_that_is_not_a_recap_has_tests():
 
 
 def test_each_module_owns_its_block_of_ids_and_ends_with_its_recap():
-    for number, module in enumerate(course()["modules"]):
+    numbers = [int(re.match(r"Module (\d) · ", module["title"]).group(1)) for module in course()["modules"]]
+    # Modules are listed in order; a module whose steps are not written yet is left out (Module 4 comes before 3).
+    assert numbers == sorted(numbers) and len(set(numbers)) == len(numbers)
+    for number, module in zip(numbers, course()["modules"], strict=True):
         steps = [step for exercise in module["exercises"] for step in exercise["steps"]]
-        assert module["title"].startswith(f"Module {number} · ")
         assert steps, module["title"]
         assert all(step[0] == str(number) for step in steps), module["title"]
         assert steps == sorted(steps) and steps[-1] == f"{number}9", module["title"]
@@ -81,6 +83,10 @@ LEARNER_FUNCTIONS = {
     "22": ["read_token", "to_access_token", "auth_settings", "make_secured_server"],
     "24": ["current_caller", "require_scope", "require_depot", "make_dock_server"],
     "26": ["audit_line", "allow", "make_dock_server"],
+    "40": ["carry_out", "decide", "make_dock_server"],
+    "42": ["fingerprint", "still_true", "decide_exact"],
+    "44": ["confirmation_message", "ask_person", "make_dock_server"],
+    "46": ["build_graph", "answer", "deadline_check"],
 }
 
 

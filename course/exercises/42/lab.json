@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "An approval bound to one exact change",
+  "description": "Make each approval name exactly what the supervisor saw, with a fingerprint of the change: the booking, the bays and the booking's version. The server refuses an approval of a different change, one that arrives after the booking moved or the bay was taken, one older than an hour, and one used twice.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement fingerprint, still_true and decide_exact in main.py, then run the tests."
+}

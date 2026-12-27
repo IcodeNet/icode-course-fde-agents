@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Asking through the protocol",
+  "description": "Let the dock server ask the supervisor at the client directly, in the middle of a call, with MCP's elicitation: one plain yes-or-no form built only from the change's typed facts, asked only of a person who may decide, with a clear answer for a client that cannot show a form and for a person who closes it.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement confirmation_message, ask_person and make_dock_server in main.py, then run the tests."
+}

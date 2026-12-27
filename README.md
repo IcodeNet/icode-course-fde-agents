@@ -33,7 +33,11 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 2.4 | An audit trail and limits per caller | One line per call with its outcome, never the token or free text; a sliding-window rate limit per caller | One guard around every tool | Written |
 | 2.5 | Recap | What Module 2 solved | | Written |
 | 3 | Signing in to the customer's systems | The agent's own identity or the user's; tokens from the identity provider, cached and refreshed; acting for a user with a narrower token per system; an MCP client that signs in | A client that signs in and never logs a token | Coming soon |
-| 4 | Human approval for changes to real systems | Proposals, not actions; an approval bound to one exact change, by the right role, once; asking through the protocol; escalation when nobody answers | Approval that the server enforces, whatever the model says | Coming soon |
+| 4.1 | Proposals, not actions | The act tier the safe way: the agent proposes, a named supervisor of the depot who did not propose decides, once, and the server carries it out | `decide`, behind `dock:approve` and the four-eyes rule | Written |
+| 4.2 | An approval bound to one exact change | A fingerprint of the change with the booking's version; optimistic concurrency; expiry and single use | Approvals that fail when the yard has moved | Written |
+| 4.3 | Asking through the protocol | MCP elicitation: a yes-or-no form from facts only, asked only of a person who may decide; a closed form is no answer | `confirm_move`, tested with a person played by a callback | Written |
+| 4.4 | Nobody answers | A LangGraph pause per proposal with a deadline; a scheduled check that escalates after 15 minutes and expires after 30; a pause that survives a restart | `build_graph`, `answer` and `deadline_check` | Written |
+| 4.5 | Recap | What Module 4 solved | | Written |
 | 5 | The Claude Agent SDK | The agent loop of Claude Code from your program, replayed from a recording; your tools and your server; permissions and hooks in code; LangGraph or the Agent SDK | The depot's agent on the Agent SDK, with every write held for approval | Coming soon |
 | 6 | Sub-agents and agent skills | A narrow helper with its own tools and context; the customer's procedure as a skill; testing both | A delay-analysis sub-agent and a bay re-plan skill | Coming soon |
 | 7 | Capstone (advanced) | The acme-freight depot and fleet coordinator | Two servers, the coordinator, approval and escalation, tested end to end and handed over | Coming soon |
