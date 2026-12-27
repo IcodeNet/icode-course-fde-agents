@@ -72,6 +72,11 @@ def test_problem_and_solution_share_their_tests_and_given_files(step):
 LEARNER_FUNCTIONS = {
     "01": ["scopes_for", "check_grant"],
     "02": ["listing_findings", "review"],
+    "10": ["bay_plan", "free_bays", "propose_move", "make_dock_server"],
+    "12": ["plan_for", "to_tool_error", "make_dock_server"],
+    "14": ["depot_list", "config_text", "late_lorry", "make_dock_server"],
+    "16": ["api_error", "bookings_page", "proposal_key", "propose", "make_dock_server"],
+    "18": ["snapshot", "breaking_changes", "required_bump"],
 }
 
 
@@ -180,3 +185,10 @@ def test_every_recorded_reply_is_invented_with_synthetic_ids(step):
             assert block["type"] in {"text", "tool_use"}, f"{step}: {name}"
             if block["type"] == "tool_use":
                 assert block["id"].startswith("toolu_acme_") and isinstance(block["input"], dict), f"{step}: {name}"
+
+
+def test_the_offline_guard_refuses_a_connection_to_another_computer():
+    import socket
+
+    with socket.socket() as connection, pytest.raises(RuntimeError, match="must run offline"):
+        connection.connect(("192.0.2.1", 443))  # TEST-NET-1: an address kept for examples

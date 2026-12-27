@@ -1,0 +1,183 @@
+{
+  "_about": "The listing of acme-dock 1.2.0, the version agents use today, saved when it was released. Invented server, invented depots.",
+  "tools": {
+    "bay_plan": {
+      "annotations": {
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false,
+        "read_only_hint": true
+      },
+      "description": "Today's bookings and free bays at one depot.",
+      "input_schema": {
+        "properties": {
+          "depot": {
+            "description": "The depot: DEP-MID (the Midlands hub) or DEP-NW (the North West hub).",
+            "enum": [
+              "DEP-MID",
+              "DEP-NW"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "depot"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BookingView": {
+            "additionalProperties": false,
+            "properties": {
+              "arrives": {
+                "type": "string"
+              },
+              "bay": {
+                "type": "integer"
+              },
+              "booking_id": {
+                "type": "string"
+              },
+              "vehicle": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "booking_id",
+              "bay",
+              "vehicle",
+              "arrives"
+            ],
+            "title": "BookingView",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "bookings": {
+            "items": {
+              "$ref": "#/$defs/BookingView"
+            },
+            "type": "array"
+          },
+          "depot": {
+            "type": "string"
+          },
+          "free_bays": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "depot",
+          "bookings",
+          "free_bays"
+        ],
+        "title": "BayPlan",
+        "type": "object"
+      }
+    },
+    "free_bays": {
+      "annotations": {
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false,
+        "read_only_hint": true
+      },
+      "description": "The bays at one depot that have no booking today.",
+      "input_schema": {
+        "properties": {
+          "depot": {
+            "description": "The depot: DEP-MID (the Midlands hub) or DEP-NW (the North West hub).",
+            "enum": [
+              "DEP-MID",
+              "DEP-NW"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "depot"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object"
+      }
+    },
+    "propose_move": {
+      "annotations": {
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false,
+        "read_only_hint": false
+      },
+      "description": "Propose moving a booking to another bay. It changes nothing until a supervisor approves it.",
+      "input_schema": {
+        "properties": {
+          "bay": {
+            "description": "A bay number, from 1 to 8.",
+            "maximum": 8,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "booking_id": {
+            "description": "A booking id, such as BK-MID-004.",
+            "pattern": "^BK-(MID|NW)-\\d{3}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "bay"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_id": {
+            "type": "string"
+          },
+          "from_bay": {
+            "type": "integer"
+          },
+          "proposal_id": {
+            "type": "string"
+          },
+          "status": {
+            "const": "waiting for a supervisor",
+            "default": "waiting for a supervisor",
+            "type": "string"
+          },
+          "to_bay": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "booking_id",
+          "from_bay",
+          "to_bay"
+        ],
+        "title": "ProposalView",
+        "type": "object"
+      }
+    }
+  },
+  "version": "1.2.0"
+}

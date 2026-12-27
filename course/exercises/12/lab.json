@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Results the agent can read",
+  "description": "Give the dock schedule server's tools structured results with an output schema, which the model and the supervisor's screen read the same way, and turn every failure of the yard into an error the model can act on, with no internal message, query or connection string in it.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement plan_for, to_tool_error and make_dock_server in main.py, then run the tests."
+}

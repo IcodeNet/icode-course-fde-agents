@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Module 0 is written; Modules 1 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 and 1 are written; Modules 2 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -57,17 +57,17 @@ Each module starts with what the module before it leaves unsolved. Folder IDs fo
 | 0.2 | `02` | The demo server the depot already has | Three recorded replies against the customer's demo server: a model deletes three bookings with `run_sql`, moves a booking when only asked a question, and reads every depot's plan. `listing_findings` and `review` (async, through `Client`): free-form input, undeclared changes, a secret in a result, too much data and no sign-in, each naming the module that fixes it, with the yard unchanged |
 | 0.3 | `09` | Recap: what we learned | |
 
-### Module 1 · An MCP server for the customer's system
+### Module 1 · An MCP server for the customer's system (written)
 
 Module 0 leaves the demo server's tools in place. This module builds the dock schedule server that replaces it.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 1.1 | `10` | Tools an agent can use safely | `MCPServer` tools with typed, narrow inputs (depot and booking ids as constrained types, `Literal` choices), descriptions written for a model, and annotations that say what each tool does |
-| 1.2 | `12` | Results the agent can read | Structured results with an output schema; errors as tool results that say what to do next, with no stack trace, connection string or internal id; nothing secret in any result |
-| 1.3 | `14` | Resources and prompts | Each depot's configuration as a resource with a URI template, today's bay plan as a resource, and one prompt a supervisor picks; when each is the right primitive |
-| 1.4 | `16` | Wrapping a system you don't own | The server over the dock system's HTTP API (played by `httpx2.MockTransport`): results capped and paged with a cursor, a write with an idempotency key so a retried call changes nothing twice, the dock system's errors mapped to tool results |
-| 1.5 | `18` | The listing is a contract | Tests that pin every tool's name, schema and annotations, and fail on a breaking change; a version in the server's info |
+| 1.1 | `10` | Tools an agent can use safely | `bay_plan`, `free_bays` (read) and `propose_move` (draft: records a proposal, moves nothing), with `Literal`, `pattern` and `ge`/`le` types, all four annotations, and descriptions that steer the model |
+| 1.2 | `12` | Results the agent can read | `BayPlan` and `ProposalView` as output schemas, no driver by type; `to_tool_error` for a missing booking, a closed depot and our own failure, built from the exception's fields and raised `from None` |
+| 1.3 | `14` | Resources and prompts | `depot://list` and the template `depot://{depot}/config`, a `ResourceError` that says where to look, and the `late_lorry` prompt with typed arguments that a form cannot inject through |
+| 1.4 | `16` | Wrapping a system you don't own | The server over the dock API (played by `httpx2.MockTransport`): pages of 20 with the API's cursor, four fields per booking and no haulier notes, 404/429/503 as next steps with Retry-After, an idempotency key from day, booking and bay, no retries in the tool |
+| 1.5 | `18` | The listing is a contract | `snapshot`, `breaking_changes` (seven kinds, in a fixed order) and `required_bump` against the published `listing-1.2.0.json`; today's server drops `free_bays` and needs 2.0.0, not the 1.3.0 it claims |
 | 1.6 | `19` | Recap | |
 
 ### Module 2 · Securing the server: HTTP, sign-in and least privilege

@@ -1,0 +1,134 @@
+"""Step 1.4: the dock server in front of a system you don't own: the dock system's own HTTP API.
+
+Everything runs offline: the API is a pretend copy behind httpx2.MockTransport. Run it with `python main.py`.
+"""
+
+import asyncio
+import hashlib
+from typing import Annotated, Any, Literal
+
+import httpx2
+from mcp import Client
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import TextContent, ToolAnnotations
+from pydantic import BaseModel, ConfigDict, Field
+
+from dock_api import FakeDockApi
+
+DepotId = Annotated[
+    Literal["DEP-MID", "DEP-NW"],
+    Field(description="The depot: DEP-MID (the Midlands hub) or DEP-NW (the North West hub)."),
+]
+BookingId = Annotated[str, Field(pattern=r"^BK-(MID|NW)-\d{3}$", description="A booking id, such as BK-MID-004.")]
+BayNumber = Annotated[int, Field(ge=1, le=8, description="A bay number, from 1 to 8.")]
+Cursor = Annotated[str, Field(pattern=r"^pg_\d{1,6}$", description="The next_cursor of the page before, to read on.")]
+READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
+# A repeated propose_move with the same booking and bay finds the first proposal, so the draft tool is idempotent.
+DRAFT = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
+
+PAGE_SIZE = 20  # the most bookings one tool result holds, far below the API's own limit of 50
+DEFAULT_WAIT = 30  # seconds, when a busy answer gives no Retry-After
+UNEXPECTED = "The dock schedule cannot answer right now. Tell the supervisor; do not call this tool again for a while."
+
+
+class BookingView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    booking_id: str
+    bay: int
+    vehicle: str
+    arrives: str
+
+
+class BookingPage(BaseModel):
+    """At most PAGE_SIZE bookings, and the cursor to read on, or None on the last page."""
+
+    model_config = ConfigDict(extra="forbid")
+    depot: str
+    bookings: list[BookingView]
+    next_cursor: str | None
+    total: int
+
+
+class ProposalView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    proposal_id: str
+    booking_id: str
+    from_bay: int
+    to_bay: int
+    status: Literal["waiting for a supervisor"] = "waiting for a supervisor"
+
+
+def api_error(response: httpx2.Response, booking_id: str | None = None) -> ToolError:
+    """The ToolError the model sees for an answer from the dock API that is not a success:
+
+    - 404 with a booking_id: "No booking <id> today. Call bay_plan to see the depot's bookings."
+    - 429 or 503: "The dock system is busy. Try again in <n> seconds.", where n is the Retry-After header when it is a
+      whole number, and DEFAULT_WAIT otherwise.
+    - Anything else: UNEXPECTED.
+
+    Never the API's own body: it is written for the dock team, not for a model.
+    """
+    raise NotImplementedError("Not implemented: api_error")
+
+
+async def bookings_page(client: httpx2.AsyncClient, depot: str, cursor: str | None = None) -> BookingPage:
+    """One page of a depot's bookings: GET /v2/depots/<depot>/bookings with limit=PAGE_SIZE, and cursor when given.
+
+    Each item becomes a BookingView (id, bay, vehicle, eta as arrives); every other field of the API stays here.
+    A status other than 200 raises api_error(response).
+    """
+    raise NotImplementedError("Not implemented: bookings_page")
+
+
+def proposal_key(booking_id: str, bay: int, day: str) -> str:
+    """The Idempotency-Key for a proposal: "acme-dock-" and the SHA-256 hex digest of "<day>:<booking_id>:<bay>".
+
+    The same booking, bay and day always give the same key, so a repeated call finds the first proposal.
+    """
+    raise NotImplementedError("Not implemented: proposal_key")
+
+
+async def propose(client: httpx2.AsyncClient, booking_id: str, bay: int, day: str) -> ProposalView:
+    """POST /v2/proposals with {"booking_id": ..., "to_bay": ...} and the header Idempotency-Key: proposal_key(...).
+
+    201 (made) and 200 (found, from an earlier call with the same key) both return the ProposalView. Any other status
+    raises api_error(response, booking_id).
+    """
+    raise NotImplementedError("Not implemented: propose")
+
+
+def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
+    """The "acme-dock" server, version "1.3.0", over the dock API, with two tools:
+
+    - bay_plan(depot: DepotId, cursor: Cursor | None = None) -> BookingPage, annotated READ.
+    - propose_move(booking_id: BookingId, bay: BayNumber) -> ProposalView, annotated DRAFT, for `day`.
+
+    A ToolError passes through. Any httpx2.HTTPError (the API cannot be reached, or does not answer in time) becomes
+    ToolError(UNEXPECTED), raised `from None`.
+    """
+    raise NotImplementedError("Not implemented: make_dock_server")
+
+
+def text_of(content: list[Any]) -> str:
+    """The text blocks of a result, joined. Given."""
+    return "\n".join(block.text for block in content if isinstance(block, TextContent))
+
+
+async def show() -> None:
+    api = FakeDockApi()
+    async with api.client() as http, Client(make_dock_server(http, "2027-01-18")) as client:
+        first = await client.call_tool("bay_plan", {"depot": "DEP-MID"})
+        page = first.structured_content or {}
+        print(f"Page 1: {len(page.get('bookings', []))} of {page.get('total')}, next cursor {page.get('next_cursor')}")
+        for attempt in (1, 2):
+            again = await client.call_tool("propose_move", {"booking_id": "BK-MID-004", "bay": 6})
+            print(f"Proposal, call {attempt}:", (again.structured_content or {}).get("proposal_id"))
+        print("Proposals in the dock system:", len(api.proposals))
+        api.busy = 45
+        busy = await client.call_tool("bay_plan", {"depot": "DEP-NW"})
+        print("Busy:", text_of(busy.content))
+
+
+if __name__ == "__main__":
+    asyncio.run(show())

@@ -46,6 +46,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-01-server",
+      "title": "Module 1 · An MCP server for the customer's system",
+      "exercises": [
+        {
+          "id": "narrow-tools",
+          "title": "Tools an agent can use safely",
+          "steps": [
+            "10"
+          ]
+        },
+        {
+          "id": "readable-results",
+          "title": "Results the agent can read",
+          "steps": [
+            "12"
+          ]
+        },
+        {
+          "id": "resources-prompts",
+          "title": "Resources and prompts",
+          "steps": [
+            "14"
+          ]
+        },
+        {
+          "id": "wrap-a-system",
+          "title": "Wrapping a system you don't own",
+          "steps": [
+            "16"
+          ]
+        },
+        {
+          "id": "listing-contract",
+          "title": "The listing is a contract",
+          "steps": [
+            "18"
+          ]
+        },
+        {
+          "id": "module-01-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "19"
+          ]
+        }
+      ]
     }
   ]
 }
