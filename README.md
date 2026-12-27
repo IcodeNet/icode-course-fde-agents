@@ -1,12 +1,12 @@
 # MCP servers and agent skills for customer systems
 
-**The goal, what we build, and why.** By the end of this course you can give AI agents safe access to a customer's systems, and you have built the proof: the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) for Acme Freight, an invented haulier. Its agent sees a late lorry, re-plans the depot's bays, and proposes the change to a supervisor through MCP servers that let in only signed-in callers with the right rights. We build it because the first question a customer's security team asks about any agent is "what exactly can it touch, and who said yes?", and answering it in code is the work companies hire forward deployed engineers for.
-
 An agent on a laptop calls tools that live in its own program, over data you made up. At a customer, the tools are the customer's own systems: other teams own them, every call needs a sign-in, and a wrong change moves a real lorry to a real bay. This course teaches the work of a forward deployed engineer between an agent and those systems: what to expose, to whom, with which rights, and with which person approving each change.
 
 **The goal:** expose a customer's systems to AI agents the way production teams do, in Python: [MCP](https://modelcontextprotocol.io/) servers (Model Context Protocol, the open standard for giving agents tools) with narrow, typed tools and results that are safe to show a model; reached over HTTP only by callers who have signed in, each with the scopes its job needs; every change proposed by the agent and approved by a named person; driven by a LangGraph agent or by the [Claude Agent SDK](https://pypi.org/project/claude-agent-sdk/), with sub-agents for narrow jobs and agent skills for the customer's procedures.
 
-**What you build:** a review of the customer's demo server, then the depot's dock schedule server, secured and tested; a client that signs in to the customer's identity provider; approval that the server enforces, with escalation when nobody answers; and, in the capstone, the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) for Acme Freight: two MCP servers (lorry positions and the dock schedule), an agent with a delay-analysis sub-agent and a bay re-plan skill, and a supervisor's approval before any booking moves. It is the first version of Logistics 2 in iCode's logistics portfolio.
+**What you build:** a review of the customer's demo server, then the depot's dock schedule server, secured and tested; a client that signs in to the customer's identity provider; approval that the server enforces, with escalation when nobody answers; and, in the capstone, the depot and fleet coordinator for Acme Freight: two MCP servers (lorry positions and the dock schedule), an agent with a delay-analysis sub-agent and a bay re-plan skill, and a supervisor's approval before any booking moves. It is the first version of [Logistics 2, icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) in iCode's logistics portfolio.
+
+**Why:** a depot moves lorries between bays by phone and spreadsheet, and an agent can help only if it can never make a change nobody approved. At the end you can show an employer or a customer MCP servers that are secured, approved and tested like production systems.
 
 **Who it is for:** people who have finished [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) (its lessons 5 to 12: agents, middleware, persistence, human approval, supervisors and MCP tools) and [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), or who already work that way. This course links to those lessons rather than teaching them again.
 
@@ -27,14 +27,14 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 1.4 | Wrapping a system you don't own | Pages and a cursor, fields and outside text kept back, the API's answers turned into next steps, idempotency keys | The dock server over the dock system's HTTP API | Written |
 | 1.5 | The listing is a contract | What a client depends on, which changes break it, and the version a release needs | A contract check that finds today's server dropping a field | Written |
 | 1.6 | Recap | What Module 1 solved | | Written |
-| 2 | Securing the server | Streamable HTTP on the customer's network; access tokens checked by the server; scopes per tool and one depot's data per caller; an audit trail and limits per caller | The same server, reachable only by signed-in callers with the right scopes | Planned |
-| 3 | Signing in to the customer's systems | The agent's own identity or the user's; tokens from the identity provider, cached and refreshed; acting for a user with a narrower token per system; an MCP client that signs in | A client that signs in and never logs a token | Planned |
-| 4 | Human approval for changes to real systems | Proposals, not actions; an approval bound to one exact change, by the right role, once; asking through the protocol; escalation when nobody answers | Approval that the server enforces, whatever the model says | Planned |
-| 5 | The Claude Agent SDK | The agent loop of Claude Code from your program, replayed from a recording; your tools and your server; permissions and hooks in code; LangGraph or the Agent SDK | The depot's agent on the Agent SDK, with every write held for approval | Planned |
-| 6 | Sub-agents and agent skills | A narrow helper with its own tools and context; the customer's procedure as a skill; testing both | A delay-analysis sub-agent and a bay re-plan skill | Planned |
-| 7 | Capstone (advanced) | The acme-freight depot and fleet coordinator | Two servers, the coordinator, approval and escalation, tested end to end and handed over | Planned |
+| 2 | Securing the server | Streamable HTTP on the customer's network; access tokens checked by the server; scopes per tool and one depot's data per caller; an audit trail and limits per caller | The same server, reachable only by signed-in callers with the right scopes | Coming soon |
+| 3 | Signing in to the customer's systems | The agent's own identity or the user's; tokens from the identity provider, cached and refreshed; acting for a user with a narrower token per system; an MCP client that signs in | A client that signs in and never logs a token | Coming soon |
+| 4 | Human approval for changes to real systems | Proposals, not actions; an approval bound to one exact change, by the right role, once; asking through the protocol; escalation when nobody answers | Approval that the server enforces, whatever the model says | Coming soon |
+| 5 | The Claude Agent SDK | The agent loop of Claude Code from your program, replayed from a recording; your tools and your server; permissions and hooks in code; LangGraph or the Agent SDK | The depot's agent on the Agent SDK, with every write held for approval | Coming soon |
+| 6 | Sub-agents and agent skills | A narrow helper with its own tools and context; the customer's procedure as a skill; testing both | A delay-analysis sub-agent and a bay re-plan skill | Coming soon |
+| 7 | Capstone (advanced) | The acme-freight depot and fleet coordinator | Two servers, the coordinator, approval and escalation, tested end to end and handed over | Coming soon |
 
-The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A planned module is shown by its number; it is listed in the workshop once its steps are written.
+The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A module that is coming soon is shown by its number; it is listed in the workshop once its steps are written.
 
 ## Where this course fits
 
@@ -42,14 +42,14 @@ It is course 3 of the **forward deployed AI engineer** track. A forward deployed
 
 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python): the engineering under every AI system.
 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models): calling hosted models safely.
-3. **This course:** giving agents safe access to a customer's systems. Its capstone builds the first version of the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), a project in iCode's logistics portfolio.
-4. Retrieval in the enterprise (planned).
-5. Eval gates and production monitoring (planned).
-6. Data pipelines for AI (planned).
-7. Ship it in the customer's environment (planned).
-8. The field engagement capstone (planned).
+3. **This course:** giving agents safe access to a customer's systems. Its capstone builds the first version of the depot and fleet coordinator, [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), a project in iCode's logistics portfolio.
+4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval).
+5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals).
+6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data).
+7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship).
+8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone).
 
-On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course, and RAG and semantic search (planned) comes after it, then course 4.
+On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course, and [RAG and semantic search](https://github.com/IcodeNet/icode-course-rag-search) comes after it, then course 4.
 
 ## What you need
 

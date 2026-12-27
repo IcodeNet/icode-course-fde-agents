@@ -20,7 +20,7 @@ export const TOOLS = ["uv", "ruff", "mypy"];
 // The libraries that the lessons import, by package name and by the name Python imports them as: the MCP Python SDK
 // (servers, clients and an in-memory connection between them for tests), Pydantic (typed tool inputs and results)
 // and httpx2 (calls to a customer's HTTP API).
-// Each module adds the libraries it uses when it is written (LangGraph, LangChain and the Claude Agent SDK are planned);
+// Each module adds the libraries it uses when it is written (LangGraph, LangChain and the Claude Agent SDK come with later modules);
 // docs/course-plan.md lists them. The doctor imports each.
 export const LIBRARIES = {
   mcp: "mcp",

@@ -143,11 +143,11 @@ The capstone's solution is the starting point of the portfolio repository [icode
 
 ## Ends with
 
-A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of Logistics 2 in iCode's logistics portfolio, kept in [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator).
+A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of [Logistics 2](https://github.com/IcodeNet/icode-logistics-depot-coordinator) in iCode's logistics portfolio.
 
 ## Next
 
-RAG and semantic search (planned) comes next on the track and teaches search by meaning. Then course 4, Retrieval in the enterprise (planned), applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. Course 5, Eval gates and production monitoring (planned), turns the capstone's recorded runs into a regression gate. Course 7 (planned) deploys the servers into the customer's environment.
+[RAG and semantic search](https://github.com/IcodeNet/icode-course-rag-search) comes next on the track and teaches search by meaning. Then [course 4, Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) turns the capstone's recorded runs into a regression gate. [Course 7, Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) deploys the servers into the customer's environment.
 
 ## What's new here
 
@@ -229,5 +229,5 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - **After the goal alone**, a newcomer can say: I can give an agent safe, signed-in, approved access to a customer's systems through MCP servers, and drive it with LangGraph or the Claude Agent SDK.
 - **Each module needs the one before:** a server (1) before securing it (2); a secured server before a client that signs in to it (3); callers who are known before approvals by the right person (4); safe servers before a loop that runs on its own (5); one agent before helpers and skills (6); all of it in the capstone (7). Modules 5 and 6 could swap with 4 only if approval lived in the client, which this course rejects.
 - **Repeats:** none. Every lesson that touches an existing one names it above and adds only what it lacks.
-- **The next courses use it:** RAG and semantic search (planned) comes next; course 4 takes Module 2's rule to documents; course 5 takes the capstone's recorded runs.
+- **The next courses use it:** [RAG and semantic search](https://github.com/IcodeNet/icode-course-rag-search) comes next; course 4 takes Module 2's rule to documents; course 5 takes the capstone's recorded runs.
 - **Every example is our own:** Acme Freight and its depots are invented for this course.
