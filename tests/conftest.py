@@ -11,6 +11,8 @@ import socket
 import pytest
 
 _connect = socket.socket.connect
+_connect_ex = socket.socket.connect_ex
+_getaddrinfo = socket.getaddrinfo
 
 
 def _local(address: object) -> bool:
@@ -31,6 +33,20 @@ def _guarded_connect(self: socket.socket, address: object) -> None:
     _connect(self, address)  # type: ignore[arg-type]
 
 
+def _guarded_connect_ex(self: socket.socket, address: object) -> int:
+    if not _local(address):
+        raise RuntimeError(f"a repository test tried to reach {address!r}; every test must run offline")
+    return _connect_ex(self, address)  # type: ignore[arg-type]
+
+
+def _guarded_getaddrinfo(host: object, *args: object, **kwargs: object) -> object:
+    if host is not None and not _local((host, 0)):
+        raise RuntimeError(f"a repository test tried to look up {host!r}; every test must run offline")
+    return _getaddrinfo(host, *args, **kwargs)  # type: ignore[arg-type]
+
+
 @pytest.fixture(autouse=True)
 def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", _guarded_getaddrinfo)

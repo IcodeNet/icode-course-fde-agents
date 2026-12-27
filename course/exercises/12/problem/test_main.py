@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+import pydantic
 import pytest
 from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
@@ -42,6 +43,20 @@ def test_the_plan_holds_one_depot_in_the_yards_order_and_its_free_bays():
     assert [b.booking_id for b in plan.bookings[:3]] == ["BK-NW-005", "BK-NW-002", "BK-NW-006"]
     assert plan.bookings[0] == BookingView(booking_id="BK-NW-005", bay=1, vehicle="ACME-205", arrives="07:20")
     assert len(plan.bookings) == 8
+
+
+def test_free_bays_through_the_server_is_structured_and_follows_the_plan():
+    yard = sample_yard()
+    result = call(yard, "free_bays", {"depot": "DEP-NW"})
+    assert not result.is_error and result.structured_content == {"result": [6, 8]}
+    yard.closed["DEP-NW"] = "05:00"
+    closed = call(yard, "free_bays", {"depot": "DEP-NW"})
+    assert closed.is_error and text(closed).endswith("DEP-NW is closed until 05:00. Ask again after 05:00.")
+
+
+def test_a_booking_view_refuses_a_field_it_does_not_have():
+    with pytest.raises(pydantic.ValidationError):
+        BookingView(booking_id="BK-MID-001", bay=4, vehicle="ACME-101", arrives="06:00", driver="J. Okafor")
 
 
 def test_the_plan_has_no_driver_anywhere():
@@ -97,13 +112,13 @@ def test_propose_move_has_the_proposals_output_schema():
     assert set(schema["properties"]) == {"proposal_id", "booking_id", "from_bay", "to_bay", "status"}
 
 
-def test_the_server_offers_two_tools_and_says_it_is_version_1_1():
+def test_the_server_offers_three_tools_and_says_it_is_version_1_1():
     async def run():
         async with Client(make_dock_server(sample_yard())) as client:
             return client.server_info, sorted(t.name for t in (await client.list_tools()).tools)
 
     info, names = asyncio.run(run())
-    assert (info.name, info.version, names) == ("acme-dock", "1.1.0", ["bay_plan", "propose_move"])
+    assert (info.name, info.version, names) == ("acme-dock", "1.1.0", ["bay_plan", "free_bays", "propose_move"])
 
 
 def test_annotations_keep_their_tiers():

@@ -25,7 +25,7 @@ When a course needs a program that `npm run setup` does not install, such as Oll
 ## Zero spend, offline by default
 - No learner and no CI run ever needs a paid API key. Every MCP server in a test runs inside the test, connected to its client in memory with `Client(server)`; no test starts a server on the network.
 - Every model in a test is played by recorded replies (`recorded.json` beside `main.py`) or replies made in the test: real-shaped replies with synthetic ids (`msg_acme_…`, `toolu_acme_…`), no key, no real person and no real customer. A step that uses a provider SDK plays them through that SDK's own fake transport, as course 2 does; a step that uses the Claude Agent SDK replays its messages through a custom `Transport`, so the Claude Code program never runs in a test. `tests/test_steps.py` checks every recorded reply's shape and ids, and that no file holds anything that looks like a real key, token or password.
-- Access tokens in tests are signed in the test with a key made in the test, and never leave it. The only password in the repository is step 0.2's invented one, on a host under `example`.
+- Access tokens in tests are signed in the test with a key made in the test, and never leave it. The only password in the repository is the invented one in step 0.2's `demo_server.py` and step 1.2's `yard.py`, on a host under `example`, also used by those steps' tests.
 - Trying a real model is optional. The free way is Ollama (`npm run local-model`). A paid provider's key is read from the environment, never from a file in the repository, only in a step whose `lab.json` declares `"cost"` with `"kind": "paid-optional"` (the engine's form: `{"kind": ..., "note": ..., "link": ...}`), and that step's tests still pass without it.
 
 ## The learning path
@@ -102,7 +102,7 @@ Every hands-on step is written in this order:
 - Name planned work only as a plan ("Module 3 covers evaluation"). History belongs in commit messages and PR descriptions.
 
 ## Secrets and data
-- Never commit credentials, API keys, tokens, connection strings or private data. Commit `.env.example` placeholders only. One exception: step 0.2's `demo_server.py` holds an invented connection string on purpose, for the 'secret in result' finding. Its host is under `.example` (reserved, never resolves) and its password is `acme-demo-not-a-real-password`. `tests/test_steps.py` allows only that one.
+- Never commit credentials, API keys, tokens, connection strings or private data. Commit `.env.example` placeholders only. One exception: step 0.2's `demo_server.py` and step 1.2's `yard.py` hold an invented connection string on purpose, for the 'secret in result' finding and the errors that must not show it. Its host is under `.example` (reserved, never resolves) and its password is `acme-demo-not-a-real-password`. `tests/test_steps.py` allows only that one.
 - Use synthetic data only in examples, fixtures and tests. No real people, customers, employers or phone numbers.
 - Treat retrieved documents, tool output and learner content as untrusted.
 

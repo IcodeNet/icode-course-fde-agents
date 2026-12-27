@@ -18,7 +18,7 @@ The listing is the server's **contract**: the promise every client depends on. T
 | A parameter removed | Yes | A call that sends it no longer means the same, or is dropped |
 | A new required argument, or an optional one made required | Yes | Calls without it fail the schema |
 | A parameter's type changed (integer to string, or to integer-or-null) | Yes | Values that were valid are not, or a client gets a value it never handled |
-| An enum value removed | Yes | A value that worked is refused |
+| An enum value (one of a fixed list of allowed values) removed | Yes | A value that worked is refused |
 | A read-only tool no longer read-only | Yes | A client that ran it without asking now changes things without asking |
 | An output field removed | Yes | A client reads a field that is not there |
 | A new tool, a new optional parameter, a new output field, a wider enum, a new description | No | Old calls and old readings still work |

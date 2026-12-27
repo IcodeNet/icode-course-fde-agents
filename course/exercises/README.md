@@ -1,6 +1,6 @@
 An agent on a laptop calls tools in its own program. At a customer, the tools are the customer's own systems: other teams own them, every call needs a sign-in, and a wrong change moves a real lorry to a real bay. This course teaches how to give agents access to those systems that is narrow, signed in and approved, in Python, for a synthetic freight company, with every test offline and at no cost.
 
-**The goal.** Expose a customer's systems to AI agents the way production teams do: MCP servers with narrow, typed tools, callers signed in with only the scopes their job needs, every change approved by a named person, driven by LangGraph or the Claude Agent SDK, with sub-agents and agent skills.
+**The goal.** Expose a customer's systems to AI agents the way production teams do: MCP servers with narrow, typed tools, callers signed in with only the scopes their job needs, every change approved by a named person, driven by LangGraph or the Claude Agent SDK, with sub-agents and agent skills. We build the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) for an invented haulier, because "what can it touch, and who said yes?" is the first question every customer asks about an agent.
 
 **The main terms.**
 

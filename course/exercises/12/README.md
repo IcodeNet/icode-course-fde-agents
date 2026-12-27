@@ -89,7 +89,7 @@ explanation: >-
 
 - `plan_for(yard, depot)`: one depot's `BayPlan`, letting the yard's errors through.
 - `to_tool_error(error)`: the `ToolError` the model sees for each kind of failure.
-- `make_dock_server(yard)`: `bay_plan` and `propose_move` with structured results, every failure turned by `to_tool_error`.
+- `make_dock_server(yard)`: `bay_plan`, `free_bays` and `propose_move` with structured results, every failure turned by `to_tool_error`.
 
 Press **Run tests**. Red at the start is normal.
 

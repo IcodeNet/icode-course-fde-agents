@@ -1,6 +1,7 @@
-"""The dock schedule's three tools from step 1.1, given, so this step's server is the whole server.
+"""The dock schedule's three tools from step 1.2, with structured results, given, so this step's server is the whole
+server.
 
-Read the solution of step 1.1 for how they are built. This step adds what the agent reads (resources) and what a
+Read the solution of step 1.2 for how they are built. This step adds what the agent reads (resources) and what a
 person picks (a prompt) beside them.
 """
 
@@ -9,7 +10,7 @@ from typing import Annotated, Literal
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from yard import BAYS, Proposal, Yard
 
@@ -23,22 +24,59 @@ READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_h
 DRAFT = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 
 
+class BookingView(BaseModel):
+    """One booking as a tool shows it: the fields a bay question needs, and nothing personal."""
+
+    model_config = ConfigDict(extra="forbid")
+    booking_id: str
+    bay: int
+    vehicle: str
+    arrives: str = Field(description="Expected arrival, HH:MM")
+
+
+class BayPlan(BaseModel):
+    """Today's plan for one depot. The model and the supervisor's screen read the same fields."""
+
+    model_config = ConfigDict(extra="forbid")
+    depot: str
+    bookings: list[BookingView]
+    free_bays: list[int]
+
+
+class ProposalView(BaseModel):
+    """A proposal as recorded. `status` is always "waiting for a supervisor" on this server."""
+
+    model_config = ConfigDict(extra="forbid")
+    proposal_id: str
+    booking_id: str
+    from_bay: int
+    to_bay: int
+    status: Literal["waiting for a supervisor"] = "waiting for a supervisor"
+
+
 def add_dock_tools(server: MCPServer, yard: Yard) -> None:
     """Register bay_plan, free_bays and propose_move on `server`, over `yard`."""
 
+    def plan(depot: str) -> BayPlan:
+        bookings = yard.at(depot)
+        taken = {b.bay for b in bookings}
+        views = [
+            BookingView(booking_id=b.booking_id, bay=b.bay, vehicle=b.vehicle, arrives=b.arrives) for b in bookings
+        ]
+        return BayPlan(depot=depot, bookings=views, free_bays=[bay for bay in BAYS if bay not in taken])
+
     @server.tool(name="bay_plan", annotations=READ)
-    async def bay_plan(depot: DepotId) -> str:
-        """Today's bookings at one depot: booking id, bay, vehicle and expected arrival, by bay."""
-        return "\n".join(f"{b.booking_id}: bay {b.bay}, {b.vehicle}, due {b.arrives}" for b in yard.at(depot))
+    async def bay_plan(depot: DepotId) -> BayPlan:
+        """Today's bookings and free bays at one depot."""
+        return plan(depot)
 
     @server.tool(name="free_bays", annotations=READ)
     async def free_bays(depot: DepotId) -> list[int]:
         """The bays at one depot that have no booking today."""
-        taken = {b.bay for b in yard.at(depot)}
-        return [bay for bay in BAYS if bay not in taken]
+        return plan(depot).free_bays
 
     @server.tool(name="propose_move", annotations=DRAFT)
-    async def propose_move(booking_id: BookingId, bay: BayNumber) -> str:
+    async def propose_move(booking_id: BookingId, bay: BayNumber) -> ProposalView:
         """Propose moving a booking to another bay. It changes nothing until a supervisor approves it."""
         booking = yard.bookings.get(booking_id)
         if booking is None:
@@ -47,4 +85,4 @@ def add_dock_tools(server: MCPServer, yard: Yard) -> None:
             raise ToolError(f"{booking_id} is already at bay {bay}. Choose another bay.")
         proposal = Proposal(f"PR-{len(yard.proposals) + 1:04d}", booking_id, booking.bay, bay)
         yard.proposals.append(proposal)
-        return f"Proposal {proposal.proposal_id}: move {booking_id} from bay {booking.bay} to bay {bay}."
+        return ProposalView(proposal_id=proposal.proposal_id, booking_id=booking_id, from_bay=booking.bay, to_bay=bay)

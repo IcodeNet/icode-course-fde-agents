@@ -200,8 +200,8 @@ PLANTED = [
     (
         "16",
         "a refused connection escapes the tool",
-        "        try:\n            return await bookings_page(client, depot, cursor)\n        except httpx2.HTTPError:",
-        "        try:\n            return await bookings_page(client, depot, cursor)\n        except httpx2.HTTPStatusError:",
+        "        try:\n            return await bookings_page(client, depot, cursor)\n        except (httpx2.HTTPError, KeyError, ValueError):",
+        "        try:\n            return await bookings_page(client, depot, cursor)\n        except (httpx2.HTTPStatusError, KeyError, ValueError):",
     ),
     (
         "16",
@@ -238,6 +238,38 @@ PLANTED = [
         "a new output field needs only a patch",
         '        if set(new_out) - set((before["output_schema"] or {}).get("properties", {})):\n            return "minor"',
         '        if False:\n            return "minor"',
+    ),
+    (
+        "10",
+        "a read tool says it reaches outside systems",
+        "READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)",
+        "READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)",
+    ),
+    (
+        "12",
+        "a booking view accepts fields it does not have",
+        '    """One booking as a tool shows it: the fields a bay question needs, and nothing personal."""\n\n'
+        '    model_config = ConfigDict(extra="forbid")',
+        '    """One booking as a tool shows it: the fields a bay question needs, and nothing personal."""\n\n'
+        '    model_config = ConfigDict(extra="allow")',
+    ),
+    (
+        "16",
+        "the tool retries a busy dock system",
+        "    if response.status_code not in (200, 201):\n        raise api_error(response, booking_id)",
+        "    if response.status_code in (429, 503):\n"
+        "        response = await client.post(\n"
+        '            "/v2/proposals",\n'
+        '            json={"booking_id": booking_id, "to_bay": bay},\n'
+        '            headers={"Idempotency-Key": proposal_key(booking_id, bay, day)},\n'
+        "        )\n"
+        "    if response.status_code not in (200, 201):\n        raise api_error(response, booking_id)",
+    ),
+    (
+        "12",
+        "free_bays is missing from the server",
+        '    @server.tool(name="free_bays", annotations=READ)\n    async def free_bays_tool',
+        "    async def free_bays_tool",
     ),
 ]
 

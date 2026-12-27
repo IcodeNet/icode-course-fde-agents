@@ -1,5 +1,6 @@
-"""The dock schedule server as it stands today, version 1.3.0. Given: step 1.5 checks its listing against the one
-that agents already use. Its tools answer from a small yard in memory; only their listing matters in this step."""
+"""The dock schedule server as it stands today, version 1.3.0: step 1.4's server, with the same listing. Given: step
+1.5 checks its listing against the one that agents already use. Its tools here return fixed answers, because only
+their listing matters in this step."""
 
 from typing import Annotated, Literal
 
@@ -28,6 +29,8 @@ class BookingView(BaseModel):
 
 
 class BookingPage(BaseModel):
+    """At most PAGE_SIZE bookings, and the cursor to read on, or None on the last page."""
+
     model_config = ConfigDict(extra="forbid")
     depot: str
     bookings: list[BookingView]

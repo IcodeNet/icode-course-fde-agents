@@ -20,7 +20,7 @@ An agent calls tools in a loop, and when a call fails or looks unfinished, it ca
 |---|---|
 | 200 or 201 | The page or the proposal |
 | 404 for a booking | "No booking BK-MID-099 today. Call bay_plan to see the depot's bookings." |
-| 429 or 503 with `Retry-After: 45` | "The dock system is busy. Try again in 45 seconds." (30 when the header is missing or not a number) |
+| 429 (too many requests) or 503 (the service is unavailable) with `Retry-After: 45` (the seconds the API asks a caller to wait) | "The dock system is busy. Try again in 45 seconds." (30 when the header is missing or not a number) |
 | Anything else, or no answer at all | The same plain message as step 1.2 |
 
 The API's body never reaches the model: `"no row BK-MID-099"` is written for the dock team. A connection that fails or times out raises an `httpx2.HTTPError`, which the tool turns into the plain message `from None`.

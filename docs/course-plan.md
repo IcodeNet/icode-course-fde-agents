@@ -66,7 +66,7 @@ Module 0 leaves the demo server's tools in place. This module builds the dock sc
 | 1.1 | `10` | Tools an agent can use safely | `bay_plan`, `free_bays` (read) and `propose_move` (draft: records a proposal, moves nothing), with `Literal`, `pattern` and `ge`/`le` types, all four annotations, and descriptions that steer the model |
 | 1.2 | `12` | Results the agent can read | `BayPlan` and `ProposalView` as output schemas, no driver by type; `to_tool_error` for a missing booking, a closed depot and our own failure, built from the exception's fields and raised `from None` |
 | 1.3 | `14` | Resources and prompts | `depot://list` and the template `depot://{depot}/config`, a `ResourceError` that says where to look, and the `late_lorry` prompt with typed arguments that a form cannot inject through |
-| 1.4 | `16` | Wrapping a system you don't own | The server over the dock API (played by `httpx2.MockTransport`): pages of 20 with the API's cursor, four fields per booking and no haulier notes, 404/429/503 as next steps with Retry-After, an idempotency key from day, booking and bay, no retries in the tool |
+| 1.4 | `16` | Wrapping a system you don't own | The server over the dock API (played by `httpx2.MockTransport`): pages of 20 with the API's cursor, four fields per booking and no haulier notes, not found (404), too many requests (429) and unavailable (503) as next steps with Retry-After, an idempotency key from day, booking and bay, no retries in the tool |
 | 1.5 | `18` | The listing is a contract | `snapshot`, `breaking_changes` (seven kinds, in a fixed order) and `required_bump` against the published `listing-1.2.0.json`; today's server drops `free_bays` and needs 2.0.0, not the 1.3.0 it claims |
 | 1.6 | `19` | Recap | |
 
@@ -131,6 +131,8 @@ Module 5's agent does every job in one context. This module gives it a narrow he
 
 ### Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator
 
+The capstone's solution is the starting point of the portfolio repository [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), which links back to this course.
+
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
 | 7.1 | `70` | The brief and the success criteria | The engagement's brief: a motorway delay, a late trunking lorry, bays to re-plan; success criteria written as tests |
@@ -141,7 +143,7 @@ Module 5's agent does every job in one context. This module gives it a narrow he
 
 ## Ends with
 
-A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of Logistics 2 in iCode's logistics portfolio.
+A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of Logistics 2 in iCode's logistics portfolio, kept in [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator).
 
 ## Next
 

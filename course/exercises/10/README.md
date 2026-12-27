@@ -26,7 +26,7 @@ BookingId = Annotated[str, Field(pattern=r"^BK-(MID|NW)-\d{3}$", description="A 
 BayNumber = Annotated[int, Field(ge=1, le=8, description="A bay number, from 1 to 8.")]
 ```
 
-`Literal` becomes an `enum` in the schema, `pattern` a regular expression, `ge` and `le` a `minimum` and `maximum`. A call with `"DEP-SOUTH"`, `"BK-MID-4"` or bay 9 comes back as an error result, and the tool's function never runs. A test checks it. One rule the SDK does not apply: an argument the schema does not list is dropped without an error, as [LangChain lesson 12](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/12/README.md) found with mcp 1.x.
+`Literal` becomes an `enum` (a fixed list of allowed values) in the schema, `pattern` a regular expression, `ge` and `le` a `minimum` and `maximum`. A call with `"DEP-SOUTH"`, `"BK-MID-4"` or bay 9 comes back as an error result, and the tool's function never runs. A test checks it. One rule the SDK does not apply: an argument the schema does not list is dropped without an error, as [LangChain lesson 12](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/12/README.md) found with mcp 1.x.
 
 **Annotations that tell the truth.** `ToolAnnotations` takes four hints, and this server sets all four on every tool, so a reviewer never has to guess:
 

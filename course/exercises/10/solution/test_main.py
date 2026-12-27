@@ -117,6 +117,7 @@ def test_read_tools_say_they_are_read_only():
     for name in ("bay_plan", "free_bays"):
         hints = listing()[name].annotations
         assert hints.read_only_hint is True and hints.destructive_hint is False and hints.idempotent_hint is True
+        assert hints.open_world_hint is False
 
 
 def test_the_draft_tool_says_it_changes_something_and_destroys_nothing():

@@ -29,8 +29,10 @@
         "$defs": {
           "BookingView": {
             "additionalProperties": false,
+            "description": "One booking as a tool shows it: the fields a bay question needs, and nothing personal.",
             "properties": {
               "arrives": {
+                "description": "Expected arrival, HH:MM",
                 "type": "string"
               },
               "bay": {
@@ -54,6 +56,7 @@
           }
         },
         "additionalProperties": false,
+        "description": "Today's plan for one depot. The model and the supervisor's screen read the same fields.",
         "properties": {
           "bookings": {
             "items": {
@@ -149,6 +152,7 @@
       },
       "output_schema": {
         "additionalProperties": false,
+        "description": "A proposal as recorded. `status` is always \"waiting for a supervisor\" on this server.",
         "properties": {
           "booking_id": {
             "type": "string"

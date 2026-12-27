@@ -76,9 +76,10 @@ def to_tool_error(error: Exception) -> ToolError:
 
 
 def make_dock_server(yard: Yard) -> MCPServer:
-    """The "acme-dock" server, version "1.1.0", with two tools whose results are structured:
+    """The "acme-dock" server, version "1.1.0", with three tools whose results are structured:
 
     - bay_plan(depot: DepotId) -> BayPlan, annotated READ.
+    - free_bays(depot: DepotId) -> list[int], annotated READ: plan_for(yard, depot).free_bays.
     - propose_move(booking_id: BookingId, bay: BayNumber) -> ProposalView, annotated DRAFT. A booking already at that
       bay raises ToolError("<id> is already at bay <bay>. Choose another bay.").
 

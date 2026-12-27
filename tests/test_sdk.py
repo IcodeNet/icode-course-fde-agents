@@ -191,3 +191,34 @@ def test_a_prompt_argument_that_breaks_its_type_is_refused_step_1_3():
         return "rendered"
 
     assert with_module_1(work) == "refused"
+
+
+def test_results_are_checked_against_the_output_schema_on_both_sides_step_1_2():
+    import dataclasses
+
+    from mcp.types import CallToolResult, TextContent
+    from pydantic import BaseModel
+
+    # The client checks a successful result against the tool's output schema unless told not to.
+    fields = {field.name: field for field in dataclasses.fields(Client)}
+    assert fields["validate_tool_results"].default is True
+
+    class Plan(BaseModel):
+        depot: str
+
+    server = MCPServer("acme-sdk-broken-promise", log_level="WARNING")
+
+    @server.tool()
+    async def plan() -> Plan:
+        """Promises a Plan, and sends something else."""
+        return CallToolResult(  # type: ignore[return-value]
+            content=[TextContent(type="text", text="{}")], structured_content={"bays": 8}
+        )
+
+    async def run():
+        async with Client(server) as client:
+            return await client.call_tool("plan", {})
+
+    # The server refuses to send a result that breaks its own schema: the caller gets an error result.
+    result = asyncio.run(run())
+    assert result.is_error and result.structured_content is None

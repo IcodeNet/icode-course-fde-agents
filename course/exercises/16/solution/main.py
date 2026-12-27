@@ -129,14 +129,24 @@ async def propose(client: httpx2.AsyncClient, booking_id: str, bay: int, day: st
     )
 
 
+async def fetch_free_bays(client: httpx2.AsyncClient, depot: str) -> list[int]:
+    """The bays at one depot with no booking: GET /v2/depots/<depot>/free-bays. Given."""
+    response = await client.get(f"/v2/depots/{depot}/free-bays")
+    if response.status_code != 200:
+        raise api_error(response)
+    return [int(bay) for bay in response.json()["bays"]]
+
+
 def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
-    """The "acme-dock" server, version "1.3.0", over the dock API, with two tools:
+    """The "acme-dock" server, version "1.3.0", over the dock API, with three tools:
 
     - bay_plan(depot: DepotId, cursor: Cursor | None = None) -> BookingPage, annotated READ.
+    - free_bays(depot: DepotId) -> list[int], annotated READ, from fetch_free_bays.
     - propose_move(booking_id: BookingId, bay: BayNumber) -> ProposalView, annotated DRAFT, for `day`.
 
-    A ToolError passes through. Any httpx2.HTTPError (the API cannot be reached, or does not answer in time) becomes
-    ToolError(UNEXPECTED), raised `from None`.
+    A ToolError passes through. Any httpx2.HTTPError (the API cannot be reached, or does not answer in time), and a
+    KeyError or ValueError (a success answer whose body is not what the API documents), becomes ToolError(UNEXPECTED),
+    raised `from None`.
     """
     server = MCPServer("acme-dock", version="1.3.0", log_level="WARNING")
 
@@ -145,7 +155,15 @@ def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
         """Today's bookings at one depot, 20 at a time. If next_cursor is set, call again with it to read on."""
         try:
             return await bookings_page(client, depot, cursor)
-        except httpx2.HTTPError:
+        except (httpx2.HTTPError, KeyError, ValueError):
+            raise ToolError(UNEXPECTED) from None
+
+    @server.tool(name="free_bays", annotations=READ)
+    async def free_bays_tool(depot: DepotId) -> list[int]:
+        """The bays at one depot that have no booking today."""
+        try:
+            return await fetch_free_bays(client, depot)
+        except (httpx2.HTTPError, KeyError, ValueError):
             raise ToolError(UNEXPECTED) from None
 
     @server.tool(name="propose_move", annotations=DRAFT)
@@ -153,7 +171,7 @@ def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
         """Propose moving a booking to another bay. It changes nothing until a supervisor approves it."""
         try:
             return await propose(client, booking_id, bay, day)
-        except httpx2.HTTPError:
+        except (httpx2.HTTPError, KeyError, ValueError):
             raise ToolError(UNEXPECTED) from None
 
     return server

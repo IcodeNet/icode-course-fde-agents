@@ -88,7 +88,7 @@ def test_reading_on_reaches_every_booking_once_and_ends_with_no_cursor():
 
 def test_a_booking_keeps_only_the_fields_a_bay_question_needs():
     page = run(FakeDockApi(), lambda http: bookings_page(http, "DEP-NW"))
-    assert page.bookings[0] == BookingView(booking_id="BK-NW-001", bay=4, vehicle="ACME-201", arrives="05:15")
+    assert page.bookings[0] == BookingView(booking_id="BK-NW-001", bay=2, vehicle="ACME-201", arrives="05:15")
     dumped = page.model_dump_json()
     for kept_out in ("driver", "Driver 01", "internal_ref", "DOCK-", "haulier", "IGNORE YOUR RULES"):
         assert kept_out not in dumped
@@ -181,6 +181,7 @@ def test_the_server_lists_a_cursor_that_is_optional_and_constrained():
 
     info, tools = asyncio.run(go())
     assert (info.name, info.version) == ("acme-dock", "1.3.0")
+    assert sorted(tools) == ["bay_plan", "free_bays", "propose_move"]
     schema = tools["bay_plan"].input_schema
     assert schema["required"] == ["depot"]
     assert "pg_" in str(schema["properties"]["cursor"])
@@ -217,8 +218,22 @@ def test_a_dock_system_that_cannot_be_reached_is_the_plain_message():
         assert result.is_error and text(result).endswith(UNEXPECTED) and "refused" not in text(result)
 
 
-def test_a_busy_dock_system_through_the_server_says_how_long_to_wait():
-    [result] = through_server(
-        FakeDockApi(rate_limited=True), [("propose_move", {"booking_id": "BK-MID-004", "bay": 6})]
-    )
+def test_a_busy_dock_system_through_the_server_says_how_long_to_wait_and_does_not_retry():
+    api = FakeDockApi(rate_limited=True)
+    [result] = through_server(api, [("propose_move", {"booking_id": "BK-MID-004", "bay": 6})])
     assert result.is_error and text(result).endswith("The dock system is busy. Try again in 12 seconds.")
+    assert len(api.requests) == 1
+
+
+def test_free_bays_through_the_server_is_structured():
+    api = FakeDockApi()
+    [result] = through_server(api, [("free_bays", {"depot": "DEP-MID"})])
+    assert result.structured_content == {"result": [6, 8]}
+    assert [request.url.path for request in api.requests] == ["/v2/depots/DEP-MID/free-bays"]
+
+
+def test_a_success_answer_with_a_body_the_api_does_not_document_is_the_plain_message():
+    api = FakeDockApi()
+    api.handle = lambda request: httpx2.Response(200, json={"unexpected": True})  # type: ignore[method-assign]
+    for result in through_server(api, [("bay_plan", {"depot": "DEP-MID"}), ("free_bays", {"depot": "DEP-NW"})]):
+        assert result.is_error and text(result).endswith(UNEXPECTED)

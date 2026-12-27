@@ -24,7 +24,7 @@ def _bookings() -> dict[str, dict[str, Any]]:
             items[booking_id] = {
                 "id": booking_id,
                 "depot": depot,
-                "bay": (number * 3) % 8 + 1,
+                "bay": (1, 2, 3, 4, 5, 7)[number % 6],  # bays 6 and 8 stay free
                 "vehicle": f"ACME-{offset + number:03d}",
                 "eta": f"{5 + number // 4:02d}:{number % 4 * 15:02d}",
                 "driver_name": f"Driver {number:02d}",
@@ -59,6 +59,11 @@ class FakeDockApi:
         parts = request.url.path.strip("/").split("/")
         if request.method == "GET" and len(parts) == 4 and parts[:2] == ["v2", "depots"] and parts[3] == "bookings":
             return self._page(parts[2], request)
+        if request.method == "GET" and len(parts) == 4 and parts[:2] == ["v2", "depots"] and parts[3] == "free-bays":
+            taken = {b["bay"] for b in self.bookings.values() if b["depot"] == parts[2]}
+            return httpx2.Response(
+                200, json={"depot": parts[2], "bays": [bay for bay in range(1, 9) if bay not in taken]}
+            )
         if request.method == "POST" and parts == ["v2", "proposals"]:
             return self._propose(request)
         return httpx2.Response(404, json={"error": "no_route"})

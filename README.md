@@ -1,10 +1,12 @@
 # MCP servers and agent skills for customer systems
 
+**The goal, what we build, and why.** By the end of this course you can give AI agents safe access to a customer's systems, and you have built the proof: the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) for Acme Freight, an invented haulier. Its agent sees a late lorry, re-plans the depot's bays, and proposes the change to a supervisor through MCP servers that let in only signed-in callers with the right rights. We build it because the first question a customer's security team asks about any agent is "what exactly can it touch, and who said yes?", and answering it in code is the work companies hire forward deployed engineers for.
+
 An agent on a laptop calls tools that live in its own program, over data you made up. At a customer, the tools are the customer's own systems: other teams own them, every call needs a sign-in, and a wrong change moves a real lorry to a real bay. This course teaches the work of a forward deployed engineer between an agent and those systems: what to expose, to whom, with which rights, and with which person approving each change.
 
 **The goal:** expose a customer's systems to AI agents the way production teams do, in Python: [MCP](https://modelcontextprotocol.io/) servers (Model Context Protocol, the open standard for giving agents tools) with narrow, typed tools and results that are safe to show a model; reached over HTTP only by callers who have signed in, each with the scopes its job needs; every change proposed by the agent and approved by a named person; driven by a LangGraph agent or by the [Claude Agent SDK](https://pypi.org/project/claude-agent-sdk/), with sub-agents for narrow jobs and agent skills for the customer's procedures.
 
-**What you build:** a review of the customer's demo server, then the depot's dock schedule server, secured and tested; a client that signs in to the customer's identity provider; approval that the server enforces, with escalation when nobody answers; and, in the capstone, the depot and fleet coordinator for Acme Freight: two MCP servers (lorry positions and the dock schedule), an agent with a delay-analysis sub-agent and a bay re-plan skill, and a supervisor's approval before any booking moves. It is the first version of Logistics 2 in iCode's logistics portfolio.
+**What you build:** a review of the customer's demo server, then the depot's dock schedule server, secured and tested; a client that signs in to the customer's identity provider; approval that the server enforces, with escalation when nobody answers; and, in the capstone, the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) for Acme Freight: two MCP servers (lorry positions and the dock schedule), an agent with a delay-analysis sub-agent and a bay re-plan skill, and a supervisor's approval before any booking moves. It is the first version of Logistics 2 in iCode's logistics portfolio.
 
 **Who it is for:** people who have finished [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) (its lessons 5 to 12: agents, middleware, persistence, human approval, supervisors and MCP tools) and [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), or who already work that way. This course links to those lessons rather than teaching them again.
 
@@ -40,7 +42,7 @@ It is course 3 of the **forward deployed AI engineer** track. A forward deployed
 
 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python): the engineering under every AI system.
 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models): calling hosted models safely.
-3. **This course:** giving agents safe access to a customer's systems. Its capstone builds the first version of the depot and fleet coordinator, a project in iCode's logistics portfolio.
+3. **This course:** giving agents safe access to a customer's systems. Its capstone builds the first version of the [depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), a project in iCode's logistics portfolio.
 4. Retrieval in the enterprise (planned).
 5. Eval gates and production monitoring (planned).
 6. Data pipelines for AI (planned).
