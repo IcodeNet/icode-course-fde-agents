@@ -218,9 +218,9 @@ def test_bumped_versions():
 # Today's server against the published listing.
 
 
-def test_the_published_listing_is_version_1_2_0_with_three_tools():
+def test_the_published_listing_is_version_1_1_0_with_three_tools():
     saved = published()
-    assert saved["version"] == "1.2.0" and sorted(saved["tools"]) == ["bay_plan", "free_bays", "propose_move"]
+    assert saved["version"] == "1.1.0" and sorted(saved["tools"]) == ["bay_plan", "free_bays", "propose_move"]
 
 
 def test_todays_server_drops_a_field_that_agents_read():
@@ -231,7 +231,7 @@ def test_todays_server_drops_a_field_that_agents_read():
 def test_todays_server_calls_itself_a_minor_release_and_needs_a_major_one():
     now = asyncio.run(current_listing())
     bump = required_bump(published()["tools"], now)
-    assert (VERSION, bump, bumped(published()["version"], bump)) == ("1.3.0", "major", "2.0.0")
+    assert (VERSION, bump, bumped(published()["version"], bump)) == ("1.2.0", "major", "2.0.0")
 
 
 def test_a_snapshot_of_the_server_compares_equal_to_itself():

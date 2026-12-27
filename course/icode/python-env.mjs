@@ -27,6 +27,10 @@ export const LIBRARIES = {
   pydantic: "pydantic",
   // The HTTP library under the MCP SDK. Step 1.4 calls the dock system's API with it, through httpx2.MockTransport.
   httpx2: "httpx2",
+  // Module 2: signed tokens (PyJWT, imported as jwt, with cryptography's RSA keys) and the HTTP app (Starlette).
+  pyjwt: "jwt",
+  cryptography: "cryptography",
+  starlette: "starlette",
 };
 // Ollama is optional: no test needs it. It runs a free model on this computer for a learner who wants to try a real
 // one, and `npm run local-model` prepares it. 11434 is Ollama's own default port.

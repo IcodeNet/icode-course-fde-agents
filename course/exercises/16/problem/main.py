@@ -107,7 +107,7 @@ async def fetch_free_bays(client: httpx2.AsyncClient, depot: str) -> list[int]:
 
 
 def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
-    """The "acme-dock" server, version "1.3.0", over the dock API, with three tools:
+    """The "acme-dock" server, version "1.2.0", over the dock API, with three tools:
 
     - bay_plan(depot: DepotId, cursor: Cursor | None = None) -> BookingPage, annotated READ.
     - free_bays(depot: DepotId) -> list[int], annotated READ, from fetch_free_bays.

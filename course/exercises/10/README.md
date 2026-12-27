@@ -43,7 +43,7 @@ They are still claims, as step 0.2 says. The tests are what make them true for t
 
 **Errors the model can act on.** `propose_move` raises `ToolError` for a booking that does not exist, with a message that says what to do next ("Call bay_plan to see the depot's bookings."). The SDK sends it to the client as an error result with that text. Step 1.2 builds on this.
 
-**Writing the server.** `MCPServer("acme-dock", version="1.0.0")` makes the server, and `@server.tool(name=..., annotations=...)` registers an async function as a tool. Define the tools inside `make_dock_server(yard)`, so each tool closes over its own yard and each test gets a fresh one. The function behind each tool, such as `bay_plan(yard, depot)`, is ordinary Python, tested without the protocol; the tool is a thin layer that calls it. If you know `FastMCP` from LangChain lesson 12: it is `MCPServer` in mcp 2.x, as step 0.2 says.
+**Writing the server.** `MCPServer("acme-dock", version="0.1.0")` makes the server, and `@server.tool(name=..., annotations=...)` registers an async function as a tool. Define the tools inside `make_dock_server(yard)`, so each tool closes over its own yard and each test gets a fresh one. The function behind each tool, such as `bay_plan(yard, depot)`, is ordinary Python, tested without the protocol; the tool is a thin layer that calls it. If you know `FastMCP` from LangChain lesson 12: it is `MCPServer` in mcp 2.x, as step 0.2 says. The version is 0.1.0: below 1.0.0, semantic versioning promises clients nothing, which suits a server whose listing changes in every step of this module; step 1.5 explains what a version promises.
 
 ## Check questions
 

@@ -75,7 +75,7 @@ def late_lorry(depot: str, vehicle: str) -> list[UserMessage]:
 
 
 def make_dock_server(yard: Yard) -> MCPServer:
-    """The "acme-dock" server, version "1.2.0": the three tools (add_dock_tools), and beside them
+    """The "acme-dock" server, version "1.1.0": the three tools (add_dock_tools), and beside them
 
     - the resource "depot://list" (name "depots", mime_type "text/plain"), from depot_list;
     - the resource template "depot://{depot}/config" (name "depot_config", mime_type "application/json"), from

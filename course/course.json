@@ -94,6 +94,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-02-securing",
+      "title": "Module 2 · Securing the server: HTTP, sign-in and least privilege",
+      "exercises": [
+        {
+          "id": "over-http",
+          "title": "Over HTTP",
+          "steps": [
+            "20"
+          ]
+        },
+        {
+          "id": "signed-in-only",
+          "title": "Signed-in callers only",
+          "steps": [
+            "22"
+          ]
+        },
+        {
+          "id": "scopes-and-depots",
+          "title": "Scopes per tool, one depot per caller",
+          "steps": [
+            "24"
+          ]
+        },
+        {
+          "id": "audit-and-limits",
+          "title": "An audit trail and limits per caller",
+          "steps": [
+            "26"
+          ]
+        },
+        {
+          "id": "module-02-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "29"
+          ]
+        }
+      ]
     }
   ]
 }

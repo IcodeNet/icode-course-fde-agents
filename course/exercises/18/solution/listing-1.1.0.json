@@ -1,5 +1,5 @@
 {
-  "_about": "The listing of acme-dock 1.2.0, the version agents use today, saved when it was released. Invented server, invented depots.",
+  "_about": "The listing of acme-dock 1.1.0, the version agents use today, saved when it was released. Invented server, invented depots.",
   "tools": {
     "bay_plan": {
       "annotations": {
@@ -183,5 +183,5 @@
       }
     }
   },
-  "version": "1.2.0"
+  "version": "1.1.0"
 }

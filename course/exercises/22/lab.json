@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Signed-in callers only",
+  "description": "Make the dock server a resource server: every HTTP request carries an access token from Acme Freight's identity provider, which the server checks for its signature, issuer, audience, expiry and required claims before any tool runs; a request without one is told where to sign in, and a token without the read scope is forbidden.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement read_token, to_access_token, auth_settings and make_secured_server in main.py, then run the tests."
+}

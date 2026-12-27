@@ -77,6 +77,10 @@ LEARNER_FUNCTIONS = {
     "14": ["depot_list", "config_text", "late_lorry", "make_dock_server"],
     "16": ["api_error", "bookings_page", "proposal_key", "propose", "make_dock_server"],
     "18": ["snapshot", "breaking_changes", "required_bump"],
+    "20": ["security_settings", "make_http_app"],
+    "22": ["read_token", "to_access_token", "auth_settings", "make_secured_server"],
+    "24": ["current_caller", "require_scope", "require_depot", "make_dock_server"],
+    "26": ["audit_line", "allow", "make_dock_server"],
 }
 
 
@@ -198,8 +202,8 @@ def test_the_offline_guard_refuses_a_connection_to_another_computer():
         socket.getaddrinfo("pydantic.dev", 443)
 
 
-# The dock server's versions agree across Module 1: step 1.3's server is the published 1.2.0, and step 1.4's server is
-# the 1.3.0 that step 1.5 checks.
+# The dock server's versions agree across Module 1: step 1.3's server is the published 1.1.0, and step 1.4's server is
+# the 1.2.0 that step 1.5 checks.
 
 STEP_MODULES = ("main", "yard", "dock_tools", "dock_api", "dock_server")
 
@@ -246,8 +250,8 @@ def listing_of(server):
 
 def test_step_1_3s_server_is_the_published_listing_of_step_1_5():
     main, yard = import_from("14", "main", "yard")
-    published = json.loads((EXERCISES / "18" / "solution" / "listing-1.2.0.json").read_text(encoding="utf-8"))
-    assert published["version"] == "1.2.0"
+    published = json.loads((EXERCISES / "18" / "solution" / "listing-1.1.0.json").read_text(encoding="utf-8"))
+    assert published["version"] == "1.1.0"
     assert listing_of(main.make_dock_server(yard.sample_yard())) == published["tools"]
 
 
@@ -257,4 +261,4 @@ def test_step_1_4s_server_is_the_server_that_step_1_5_checks():
     # Listing the tools makes no request, so the HTTP client is never used here.
     server16 = main.make_dock_server(dock_api.FakeDockApi().client(), "2027-01-18")
     assert listing_of(server16) == listing_of(dock_server.make_dock_server())
-    assert dock_server.VERSION == "1.3.0"
+    assert dock_server.VERSION == "1.2.0"

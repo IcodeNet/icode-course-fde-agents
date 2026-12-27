@@ -8,6 +8,8 @@ This step fixes both ends of a tool: results in a shape the client can check, an
 
 ## Theory
 
+**A first release.** This step's server is version 1.0.0: the first release that agents and the supervisors' screen use. Step 1.1's 0.1.0 promised nothing; from 1.0.0 on, every release keeps step 1.5's rules, so a change that breaks a client needs a new major version.
+
 **Structured results.** When a tool function's return type is a Pydantic model, `MCPServer` builds an **output schema** from it and lists it with the tool, beside the input schema. Each result then carries the value twice: as `structured_content`, a dictionary that matches the schema, and as a text block of the same JSON, for clients that only read text. `mcp.Client` checks `structured_content` against the output schema before it hands the result over, so a server that breaks its own promise is caught at the client.
 
 ```python

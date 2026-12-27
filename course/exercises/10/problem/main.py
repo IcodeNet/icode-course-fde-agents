@@ -57,7 +57,7 @@ def propose_move(yard: Yard, booking_id: str, bay: int) -> str:
 
 
 def make_dock_server(yard: Yard) -> MCPServer:
-    """The dock schedule server, named "acme-dock", over `yard`, with exactly three tools:
+    """The dock schedule server, named "acme-dock", version "0.1.0", over `yard`, with exactly three tools:
 
     - bay_plan(depot: DepotId) and free_bays(depot: DepotId), annotated READ;
     - propose_move(booking_id: BookingId, bay: BayNumber), annotated DRAFT.

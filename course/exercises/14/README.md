@@ -24,7 +24,7 @@ The [MCP specification](https://modelcontextprotocol.io/) describes them this wa
 
 **A prompt keeps to the tiers.** The prompt tells the model which resource to read, which tools to call, to propose at most one move, and never to say a booking has moved. A prompt is a request, not a rule: the rule that nothing moves without approval lives in the server, where `propose_move` changes nothing (step 1.1) and Module 4 adds the approval. The prompt makes the right path the easy one.
 
-**The tools are given.** `dock_tools.py` holds step 1.2's three tools, with their structured results, so this step's server is the whole dock server at version 1.2.0, the release that `listing-1.2.0.json` in step 1.5 records: `add_dock_tools(server, yard)` registers them.
+**The tools are given.** `dock_tools.py` holds step 1.2's three tools, with their structured results, so this step's server is the whole dock server at version 1.1.0, the release that `listing-1.1.0.json` in step 1.5 records: `add_dock_tools(server, yard)` registers them.
 
 ## Check questions
 

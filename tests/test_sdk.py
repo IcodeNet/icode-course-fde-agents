@@ -222,3 +222,127 @@ def test_results_are_checked_against_the_output_schema_on_both_sides_step_1_2():
     # The server refuses to send a result that breaks its own schema: the caller gets an error result.
     result = asyncio.run(run())
     assert result.is_error and result.structured_content is None
+
+
+# Module 2's facts.
+
+ACCEPT = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
+INIT = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "acme-sdk", "version": "1"}},
+}
+
+
+def http_post(app, base_url: str, headers: dict[str, str] | None = None):
+    import httpx2
+
+    async def run():
+        async with app.router.lifespan_context(app):
+            transport = httpx2.ASGITransport(app=app)
+            async with httpx2.AsyncClient(transport=transport, base_url=base_url) as http:
+                return await http.post("/mcp", json=INIT, headers={**ACCEPT, **(headers or {})})
+
+    return asyncio.run(run())
+
+
+def plain_server() -> MCPServer:
+    server = MCPServer("acme-sdk-http", log_level="WARNING")
+
+    @server.tool()
+    async def ping() -> str:
+        """Ping."""
+        return "pong"
+
+    return server
+
+
+def test_with_no_settings_only_localhost_names_are_allowed_step_2_1():
+    assert http_post(plain_server().streamable_http_app(), "http://127.0.0.1:8000").status_code == 200
+    assert http_post(plain_server().streamable_http_app(), "https://dock.acme-freight.example").status_code == 421
+
+
+def test_an_origin_outside_the_list_is_refused_with_403_step_2_1():
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    settings = TransportSecuritySettings(
+        allowed_hosts=["dock.acme-freight.example"], allowed_origins=["https://ops.example"]
+    )
+
+    def app():
+        return plain_server().streamable_http_app(transport_security=settings)
+
+    assert http_post(app(), "https://dock.acme-freight.example", {"Origin": "https://evil.example"}).status_code == 403
+    assert http_post(app(), "https://dock.acme-freight.example", {"Origin": "https://ops.example"}).status_code == 200
+
+
+def secured_app(scopes: list[str]):
+    from mcp.server.auth.provider import AccessToken
+    from mcp.server.auth.settings import AuthSettings
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    class Verifier:
+        async def verify_token(self, token: str) -> AccessToken | None:
+            if token != "good-test-token":
+                return None
+            return AccessToken(
+                token=token, client_id="acme", scopes=scopes, resource="https://dock.acme-freight.example/mcp"
+            )
+
+    settings = AuthSettings.model_validate(
+        {
+            "issuer_url": "https://login.acme-freight.example",
+            "resource_server_url": "https://dock.acme-freight.example/mcp",
+            "required_scopes": ["dock:read"],
+            "validate_token_resource": True,
+        }
+    )
+    server = MCPServer("acme-sdk-auth", log_level="WARNING", token_verifier=Verifier(), auth=settings)
+    security = TransportSecuritySettings(allowed_hosts=["dock.acme-freight.example"])
+    return server.streamable_http_app(transport_security=security)
+
+
+def test_no_token_is_a_401_that_points_to_the_protected_resource_metadata_step_2_2():
+    answer = http_post(secured_app(["dock:read"]), "https://dock.acme-freight.example")
+    assert answer.status_code == 401
+    assert answer.headers["www-authenticate"] == (
+        'Bearer resource_metadata="https://dock.acme-freight.example/.well-known/oauth-protected-resource/mcp"'
+    )
+
+
+def test_a_token_without_the_required_scope_is_a_403_step_2_2():
+    answer = http_post(
+        secured_app(["tms:read"]), "https://dock.acme-freight.example", {"Authorization": "Bearer good-test-token"}
+    )
+    assert answer.status_code == 403 and 'error="insufficient_scope"' in answer.headers["www-authenticate"]
+
+
+def test_a_tool_called_in_memory_has_no_access_token_step_2_3():
+    from mcp.server.auth.middleware.auth_context import get_access_token
+
+    server = MCPServer("acme-sdk-memory", log_level="WARNING")
+
+    @server.tool()
+    async def who() -> str:
+        """Who."""
+        return "nobody" if get_access_token() is None else "somebody"
+
+    async def run():
+        async with Client(server) as client:
+            return (await client.call_tool("who", {})).content[0].text
+
+    assert asyncio.run(run()) == "nobody"
+
+
+def test_auth_settings_keep_a_url_with_no_path_as_written_step_2_2():
+    from mcp.server.auth.settings import AuthSettings
+
+    settings = AuthSettings.model_validate(
+        {
+            "issuer_url": "https://login.acme-freight.example",
+            "resource_server_url": "https://dock.acme-freight.example/mcp",
+            "validate_token_resource": True,
+        }
+    )
+    assert str(settings.issuer_url) == "https://login.acme-freight.example"

@@ -88,7 +88,7 @@ def to_tool_error(error: Exception) -> ToolError:
 
 
 def make_dock_server(yard: Yard) -> MCPServer:
-    """The "acme-dock" server, version "1.1.0", with three tools whose results are structured:
+    """The "acme-dock" server, version "1.0.0", with three tools whose results are structured:
 
     - bay_plan(depot: DepotId) -> BayPlan, annotated READ.
     - free_bays(depot: DepotId) -> list[int], annotated READ: plan_for(yard, depot).free_bays.
@@ -98,7 +98,7 @@ def make_dock_server(yard: Yard) -> MCPServer:
     Every exception from the yard, or from anything else in a tool, is raised to the client as to_tool_error(error),
     `from None`, so no internal message travels with it.
     """
-    server = MCPServer("acme-dock", version="1.1.0", log_level="WARNING")
+    server = MCPServer("acme-dock", version="1.0.0", log_level="WARNING")
 
     @server.tool(name="bay_plan", annotations=READ)
     async def bay_plan_tool(depot: DepotId) -> BayPlan:

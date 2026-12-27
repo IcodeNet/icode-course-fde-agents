@@ -180,7 +180,7 @@ def test_the_server_lists_a_cursor_that_is_optional_and_constrained():
             return client.server_info, {t.name: t for t in (await client.list_tools()).tools}
 
     info, tools = asyncio.run(go())
-    assert (info.name, info.version) == ("acme-dock", "1.3.0")
+    assert (info.name, info.version) == ("acme-dock", "1.2.0")
     assert sorted(tools) == ["bay_plan", "free_bays", "propose_move"]
     schema = tools["bay_plan"].input_schema
     assert schema["required"] == ["depot"]
