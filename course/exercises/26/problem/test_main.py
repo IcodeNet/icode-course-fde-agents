@@ -7,7 +7,7 @@ import pytest
 from mcp import Client
 from mcp.server.auth.middleware.auth_context import auth_context_var
 
-from dock import sample_yard
+from dock import Booking, Yard, sample_yard
 from identity import issue
 from main import (
     CALLS_PER_MINUTE,
@@ -217,17 +217,48 @@ def test_the_limit_lifts_when_the_window_moves_on():
     assert held.is_error and text(held).endswith("Wait 30 seconds.") and not again.is_error
 
 
-@pytest.mark.parametrize("name", ["bay_plan", "free_bays", "propose_move"])
+class BrokenYard(Yard):
+    """A yard whose database fails in a way no tool expects."""
+
+    def at(self, depot: str) -> list[Booking]:
+        raise RuntimeError("disk full on yard-db")
+
+
+def test_an_unexpected_failure_writes_exactly_one_failed_line():
+    results, lines = run_calls(issue(), [("free_bays", {"depot": "DEP-MID"})], yard=BrokenYard(sample_yard().bookings))
+    assert results[0].is_error and "disk full" not in text(results[0])
+    assert [(line["tool"], line["outcome"]) for line in lines] == [("free_bays", "failed")]
+
+
+def test_a_call_the_schema_refuses_never_reaches_the_guard():
+    # The SDK checks the arguments before the tool runs, so such a call writes no audit line; an HTTP access log in
+    # front of the server records it.
+    results, lines = run_calls(issue(), [("free_bays", {"depot": "DEP-SOUTH"})])
+    assert results[0].is_error and lines == []
+
+
+def test_refused_calls_count_toward_the_limit():
+    calls = [("free_bays", {"depot": "DEP-NW"})] * 30 + [("free_bays", {"depot": "DEP-MID"})]
+    results, lines = run_calls(issue(client_id="acme-prober", depot="DEP-MID"), calls)
+    assert [line["outcome"] for line in lines] == ["refused"] * 30 + ["limited"]
+    assert results[-1].is_error
+
+
+@pytest.mark.parametrize("name", ["bay_plan", "free_bays", "propose_move", "whoami"])
 def test_every_tool_is_audited(name):
-    arguments = {"booking_id": "BK-MID-004", "bay": 6} if name == "propose_move" else {"depot": "DEP-MID"}
+    arguments: dict[str, Any] = {"depot": "DEP-MID"}
+    if name == "propose_move":
+        arguments = {"booking_id": "BK-MID-004", "bay": 6}
+    if name == "whoami":
+        arguments = {}
     _, lines = run_calls(issue(), [(name, arguments)])
     assert [line["tool"] for line in lines] == [name]
 
 
-def test_the_server_is_version_1_7():
+def test_the_server_is_version_1_6_with_whoami_kept():
     async def run():
         async with serving(http_app(make_dock_server(sample_yard(), AuditLog(), HandClock()))) as transport:
             async with mcp_client(transport, issue()) as client:
-                return client.server_info.version
+                return client.server_info.version, sorted(t.name for t in (await client.list_tools()).tools)
 
-    assert asyncio.run(run()) == "1.7.0"
+    assert asyncio.run(run()) == ("1.6.0", ["bay_plan", "free_bays", "propose_move", "whoami"])

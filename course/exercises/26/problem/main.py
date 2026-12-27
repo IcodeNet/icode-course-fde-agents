@@ -15,7 +15,7 @@ from typing import Any, Literal, TypeVar
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from access import DEPOT_OF, Refused, current_caller, require_depot, require_scope
+from access import DEPOT_OF, Caller, Refused, current_caller, require_depot, require_scope
 from dock import DRAFT, READ, BayNumber, BayPlan, BookingId, DepotId, ProposalView, Yard, plan, propose, sample_yard
 from identity import issue
 from signin import http_app, mcp_client, secured, serving
@@ -73,7 +73,7 @@ def wait_seconds(history: list[float], now: float, window: float = WINDOW_SECOND
 
 
 def make_dock_server(yard: Yard, audit: AuditLog, clock: Clock) -> MCPServer:
-    """The "acme-dock" server, version "1.7.0", from secured(), with step 2.3's three tools, each run through one
+    """The "acme-dock" server, version "1.6.0", from secured(), with step 2.3's three tools, each run through one
     guard that does, in order:
 
     1. caller = current_caller(). Refused here: write a line with client_id "unknown" and outcome "refused", re-raise.
@@ -81,10 +81,11 @@ def make_dock_server(yard: Yard, audit: AuditLog, clock: Clock) -> MCPServer:
        line with outcome "limited" and raise ToolError("Too many calls from <client_id>. Wait <wait_seconds> seconds.").
     3. The tool's own checks and work (require_scope, require_depot, then the yard).
        - Refused: outcome "refused", re-raise.
-       - Any other ToolError (such as no booking): outcome "failed", re-raise.
+       - Any other ToolError (such as no booking), or any other exception: outcome "failed", re-raise.
        - Success: outcome "done", return the result.
 
-    Every call writes exactly one line, with the tool's name and its arguments, and the time from clock.now().
+    Every call that reaches a tool writes exactly one line, with the tool's name and its arguments, and the time
+    from clock.now(). whoami() -> Caller (step 2.2's tool, kept) goes through the same guard, with no other check.
     """
     raise NotImplementedError("Not implemented: make_dock_server")
 

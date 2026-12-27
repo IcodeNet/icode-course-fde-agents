@@ -33,7 +33,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 1.5 · The listing is a contract
 
 - **The problem.** Each step changed the listing, and agents written against an older one break silently: a missing field is read as "nothing there".
-- **Our approach.** A snapshot of what clients depend on, a list of every breaking change against the published listing, and the version the release needs. Today's server drops `free_bays` and calls itself 1.3.0; it needs 2.0.0.
+- **Our approach.** A snapshot of what clients depend on, a list of every breaking change against the published listing, and the version the release needs. Today's server drops `free_bays` and calls itself 1.2.0; it needs 2.0.0.
 - **In production?** Yes, run in CI on every pull request, with the snapshot saved at each release.
 
 ## Check questions

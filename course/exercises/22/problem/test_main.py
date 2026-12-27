@@ -41,13 +41,13 @@ INITIALIZE = {
 HOUR = 3600
 
 
-def post(token: str | None) -> httpx2.Response:
-    headers = {**ACCEPT, **({"Authorization": f"Bearer {token}"} if token else {})}
+def post(token: str | None, extra: dict[str, str] | None = None, path: str = MCP_PATH) -> httpx2.Response:
+    headers = {**ACCEPT, **({"Authorization": f"Bearer {token}"} if token else {}), **(extra or {})}
 
     async def run():
         async with serving(make_app(sample_yard())) as transport:
             async with httpx2.AsyncClient(transport=transport, base_url=BASE_URL) as http:
-                return await http.post(MCP_PATH, json=INITIALIZE, headers=headers)
+                return await http.post(path, json=INITIALIZE, headers=headers)
 
     return asyncio.run(run())
 
@@ -121,6 +121,33 @@ def test_a_token_with_no_scope_or_no_client_id_is_refused():
     assert read_token(without("exp")) is None
 
 
+def test_a_token_signed_with_another_rsa_algorithm_is_refused():
+    assert read_token(issue(algorithm="RS384")) is None
+
+
+def test_a_token_that_expired_35_seconds_ago_is_refused():
+    assert read_token(issue(now=int(time.time()) - 60 - 35, minutes=1)) is None
+
+
+def test_a_token_with_no_sub_or_no_iat_is_refused():
+    assert read_token(without("sub")) is None
+    assert read_token(without("iat")) is None
+
+
+def test_an_issuer_with_a_trailing_slash_is_another_issuer():
+    assert read_token(issue(iss=ISSUER + "/")) is None
+
+
+def test_a_scope_claim_that_is_not_a_string_is_refused():
+    assert read_token(issue(scope=["dock:read", "dock:propose"])) is None
+
+
+def test_an_audience_list_that_holds_this_server_is_accepted_as_this_server():
+    token = issue(aud=["https://tms.acme-freight.example/mcp", AUDIENCE])
+    claims = read_token(token)
+    assert claims is not None and to_access_token(token, claims).resource == AUDIENCE
+
+
 def test_text_that_is_not_a_token_is_refused():
     assert read_token("not-a-token") is None and read_token("") is None
 
@@ -140,7 +167,7 @@ def test_the_access_token_carries_the_callers_rights():
         "acme-ops-screen",
         AUDIENCE,
     )
-    assert access.expires_at == claims["exp"] and (access.claims or {})["depot"] == "DEP-NW"
+    assert access.expires_at == claims["exp"] + LEEWAY_SECONDS and (access.claims or {})["depot"] == "DEP-NW"
 
 
 def test_every_scope_in_the_claim_is_its_own_scope():
@@ -173,7 +200,8 @@ def test_a_request_with_no_token_is_refused_and_told_where_to_sign_in():
     answer = post(None)
     assert answer.status_code == 401
     assert answer.headers["www-authenticate"] == (
-        'Bearer resource_metadata="https://dock.acme-freight.example/.well-known/oauth-protected-resource/mcp"'
+        'Bearer resource_metadata="https://dock.acme-freight.example/.well-known/oauth-protected-resource/mcp", '
+        'scope="dock:read dock:propose"'
     )
 
 
@@ -185,7 +213,7 @@ def test_the_protected_resource_metadata_names_the_identity_provider():
 
     metadata: dict[str, Any] = asyncio.run(run())
     assert metadata["resource"] == AUDIENCE and metadata["authorization_servers"] == [ISSUER]
-    assert metadata["scopes_supported"] == ["dock:read"]
+    assert metadata["scopes_supported"] == ["dock:read", "dock:propose"]
 
 
 def test_a_bad_token_is_refused_over_http():
@@ -195,6 +223,38 @@ def test_a_bad_token_is_refused_over_http():
         issue(aud="https://tms.acme-freight.example/mcp"),
     ):
         assert post(token).status_code == 401
+
+
+def test_the_leeway_holds_over_http_too():
+    now = int(time.time())
+    assert post(issue(now=now - 60 - 10, minutes=1)).status_code == 200
+    assert post(issue(now=now - 60 - 35, minutes=1)).status_code == 401
+
+
+def test_a_bad_tokens_401_says_invalid_token():
+    answer = post(issue(key=OTHER_KEY))
+    assert answer.status_code == 401 and 'error="invalid_token"' in answer.headers["www-authenticate"]
+
+
+def test_a_token_in_the_query_string_is_not_read():
+    # RFC 6750 allows a token in the URL, where it ends up in logs and browser history; this server reads only the
+    # Authorization header.
+    assert post(None, path=f"{MCP_PATH}?access_token={issue()}").status_code == 401
+
+
+def test_a_signed_in_request_from_another_web_page_is_refused():
+    assert post(issue(), {"Origin": "https://evil.example"}).status_code == 403
+    assert post(issue(), {"Origin": "https://ops.acme-freight.example"}).status_code == 200
+
+
+def test_step_2_1s_size_limit_still_holds():
+    async def run():
+        async with serving(make_app(sample_yard())) as transport:
+            async with httpx2.AsyncClient(transport=transport, base_url=BASE_URL) as http:
+                headers = {**ACCEPT, "Authorization": f"Bearer {issue()}"}
+                return await http.post(MCP_PATH, content=b" " * (64 * 1024 + 1), headers=headers)
+
+    assert asyncio.run(run()).status_code == 413
 
 
 def test_a_good_token_without_the_read_scope_is_forbidden():
@@ -214,7 +274,7 @@ def test_a_good_token_reaches_the_tools_and_whoami_knows_the_caller():
 
     who, tools, version = asyncio.run(run())
     assert who == {"client_id": "acme-ops-screen", "scopes": ["dock:read"], "depot": "DEP-NW"}
-    assert tools == ["bay_plan", "free_bays", "propose_move", "whoami"] and version == "1.5.0"
+    assert tools == ["bay_plan", "free_bays", "propose_move", "whoami"] and version == "1.4.0"
 
 
 def test_whoami_is_read_only():

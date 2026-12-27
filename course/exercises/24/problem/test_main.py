@@ -184,10 +184,15 @@ def test_a_proposal_records_who_asked_for_it():
     assert yard.bookings["BK-MID-004"].bay == 7
 
 
-def test_the_server_is_version_1_6_with_three_tools():
+def test_the_server_is_version_1_5_with_four_tools():
     async def run():
         async with serving(http_app(make_dock_server(sample_yard()))) as transport:
             async with mcp_client(transport, issue()) as client:
                 return client.server_info.version, sorted(t.name for t in (await client.list_tools()).tools)
 
-    assert asyncio.run(run()) == ("1.6.0", ["bay_plan", "free_bays", "propose_move"])
+    assert asyncio.run(run()) == ("1.5.0", ["bay_plan", "free_bays", "propose_move", "whoami"])
+
+
+def test_whoami_is_kept_and_answers_from_the_token():
+    [who] = over_http(issue(client_id="acme-ops-screen", scopes="dock:read", depot="DEP-NW"), [("whoami", {})])
+    assert who.structured_content == {"client_id": "acme-ops-screen", "scopes": ["dock:read"], "depot": "DEP-NW"}

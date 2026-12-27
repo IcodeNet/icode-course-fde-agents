@@ -138,7 +138,7 @@ async def fetch_free_bays(client: httpx2.AsyncClient, depot: str) -> list[int]:
 
 
 def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
-    """The "acme-dock" server, version "1.3.0", over the dock API, with three tools:
+    """The "acme-dock" server, version "1.2.0", over the dock API, with three tools:
 
     - bay_plan(depot: DepotId, cursor: Cursor | None = None) -> BookingPage, annotated READ.
     - free_bays(depot: DepotId) -> list[int], annotated READ, from fetch_free_bays.
@@ -148,7 +148,7 @@ def make_dock_server(client: httpx2.AsyncClient, day: str) -> MCPServer:
     KeyError or ValueError (a success answer whose body is not what the API documents), becomes ToolError(UNEXPECTED),
     raised `from None`.
     """
-    server = MCPServer("acme-dock", version="1.3.0", log_level="WARNING")
+    server = MCPServer("acme-dock", version="1.2.0", log_level="WARNING")
 
     @server.tool(name="bay_plan", annotations=READ)
     async def bay_plan_tool(depot: DepotId, cursor: Cursor | None = None) -> BookingPage:

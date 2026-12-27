@@ -274,20 +274,20 @@ PLANTED = [
     (
         "20",
         "the server keeps the SDK's localhost-only hosts",
-        "enable_dns_rebinding_protection=True, allowed_hosts=[host], allowed_origins=list(origins)",
-        "enable_dns_rebinding_protection=True, allowed_hosts=[host, '127.0.0.1:8000'], allowed_origins=list(origins)",
+        'enable_dns_rebinding_protection=True, allowed_hosts=[host, f"{host}:*"], allowed_origins=list(origins)',
+        'enable_dns_rebinding_protection=True, allowed_hosts=[host, f"{host}:*", "127.0.0.1:8000"], allowed_origins=list(origins)',
     ),
     (
         "20",
         "DNS rebinding protection is off",
-        "enable_dns_rebinding_protection=True, allowed_hosts=[host], allowed_origins=list(origins)",
-        "enable_dns_rebinding_protection=False, allowed_hosts=[host], allowed_origins=list(origins)",
+        'enable_dns_rebinding_protection=True, allowed_hosts=[host, f"{host}:*"], allowed_origins=list(origins)',
+        'enable_dns_rebinding_protection=False, allowed_hosts=[host, f"{host}:*"], allowed_origins=list(origins)',
     ),
     (
         "20",
         "every origin is allowed",
-        "enable_dns_rebinding_protection=True, allowed_hosts=[host], allowed_origins=list(origins)",
-        "enable_dns_rebinding_protection=True, allowed_hosts=[host], allowed_origins=[*origins, 'https://evil.example']",
+        'enable_dns_rebinding_protection=True, allowed_hosts=[host, f"{host}:*"], allowed_origins=list(origins)',
+        'enable_dns_rebinding_protection=True, allowed_hosts=[host, f"{host}:*"], allowed_origins=[*origins, "https://evil.example"]',
     ),
     (
         "20",
@@ -414,6 +414,54 @@ PLANTED = [
         "the limit is checked after the work",
         "        if not allow(history, now):",
         "        if False:",
+    ),
+    (
+        "20",
+        "a host with a port is refused",
+        'allowed_hosts=[host, f"{host}:*"]',
+        "allowed_hosts=[host]",
+    ),
+    (
+        "22",
+        "the SDK's own expiry check gets no leeway",
+        '        expires_at=int(claims["exp"]) + LEEWAY_SECONDS,',
+        '        expires_at=int(claims["exp"]),',
+    ),
+    (
+        "22",
+        "a scope that is not a string is read",
+        '    if not isinstance(claims["scope"], str):\n        return None\n',
+        "",
+    ),
+    (
+        "22",
+        "the metadata lists only the read scope",
+        '            "scopes_supported": SCOPES_SUPPORTED,\n',
+        "",
+    ),
+    (
+        "22",
+        "an audience list is taken as text",
+        '        resource=AUDIENCE if isinstance(claims["aud"], list) and AUDIENCE in claims["aud"] else str(claims["aud"]),',
+        '        resource=str(claims["aud"]),',
+    ),
+    (
+        "24",
+        "whoami is dropped",
+        '    @server.tool(name="whoami", annotations=READ)\n    async def whoami() -> Caller:\n        """Who this server thinks you are: your client id, your scopes and your depot."""\n        return current_caller()\n',
+        "",
+    ),
+    (
+        "26",
+        "an unexpected failure writes no line",
+        "        except Exception:\n",
+        "        except ToolError:\n",
+    ),
+    (
+        "26",
+        "whoami skips the guard",
+        '        return await guard("whoami", {}, work)',
+        "        return current_caller()",
     ),
 ]
 

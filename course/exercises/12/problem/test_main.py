@@ -112,13 +112,13 @@ def test_propose_move_has_the_proposals_output_schema():
     assert set(schema["properties"]) == {"proposal_id", "booking_id", "from_bay", "to_bay", "status"}
 
 
-def test_the_server_offers_three_tools_and_says_it_is_version_1_1():
+def test_the_server_offers_three_tools_and_says_it_is_version_1_0():
     async def run():
         async with Client(make_dock_server(sample_yard())) as client:
             return client.server_info, sorted(t.name for t in (await client.list_tools()).tools)
 
     info, names = asyncio.run(run())
-    assert (info.name, info.version, names) == ("acme-dock", "1.1.0", ["bay_plan", "free_bays", "propose_move"])
+    assert (info.name, info.version, names) == ("acme-dock", "1.0.0", ["bay_plan", "free_bays", "propose_move"])
 
 
 def test_annotations_keep_their_tiers():

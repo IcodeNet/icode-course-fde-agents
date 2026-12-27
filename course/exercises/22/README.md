@@ -6,9 +6,9 @@ Step 2.1 lets requests in only under the server's own name, and from web pages o
 
 ## Theory
 
-**Access tokens, and who issues them.** When the coordinator signs in to the identity provider, it receives an **access token**: a short-lived string that says who it is and what it may do, signed by the identity provider. It sends the token with every request, in the header `Authorization: Bearer <token>`. "Bearer" means whoever holds the token can use it, so a token is a secret, never logged and never put into an error message. The dock server is a **resource server**: it does not sign anyone in, it only checks the tokens the identity provider issued. This is the OAuth 2.1 shape that the [MCP specification's authorization section](https://modelcontextprotocol.io/specification/latest/basic/authorization) describes.
+**Access tokens, and who issues them.** When the coordinator signs in to the identity provider, it receives an **access token**: a short-lived string that says who it is and what it may do, signed by the identity provider. It sends the token with every request, in the header `Authorization: Bearer <token>`. "Bearer" means whoever holds the token can use it, so a token is a secret, never logged and never put into an error message. The dock server is a **resource server**: it does not sign anyone in, it only checks the tokens the identity provider issued. This is the OAuth 2.1 shape (OAuth is the standard way for one system to give another limited access on someone's behalf; 2.1 is its current version) that the [MCP specification's authorization section, version 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) describes.
 
-**What is inside a token.** Acme Freight's tokens are **JWTs** (JSON Web Tokens): three parts separated by dots, a header, the claims and a signature. A **claim** is one fact about the caller. RFC 9068, the standard for JWT access tokens, names them:
+**What is inside a token.** Acme Freight's tokens are **JWTs** (JSON Web Tokens): three parts separated by dots, a header, the claims and a signature. A **claim** is one fact about the caller. [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), the standard for JWT access tokens, names them. (An RFC, a "request for comments", is a numbered standard of the IETF, the body that writes the internet's standards.)
 
 | Claim | What it says | Example |
 |---|---|---|
@@ -22,9 +22,9 @@ Step 2.1 lets requests in only under the server's own name, and from web pages o
 **Every check, and why.** `read_token` decodes the token with PyJWT's `jwt.decode`, and refuses it unless all of these hold:
 
 - **The signature**, with the identity provider's public key. A public key can check a signature and cannot make one, so the dock server holds no secret. A token signed with any other key is refused, and so is a token changed after signing: the test swaps the claims of one token into another.
-- **The algorithm**, from a fixed list: only `RS256` (an RSA signature). A token's header names its own algorithm, so a server that believes the header can be fooled by `alg: none` (no signature at all) or by a token signed with a shared secret. Both are refused.
+- **The algorithm**, from a fixed list: only `RS256` (RSA with SHA-256: RSA is a public-key signature method, and SHA-256 the hash it signs). A token's header names its own algorithm, so a server that believes the header can be fooled by `alg: none` (no signature at all) or by a token signed with a shared secret. Both are refused.
 - **The issuer and the audience.** A token from another issuer, or one that Acme Freight's identity provider issued for its transport management system, is not for the dock server. Without the audience check, a token stolen from any other system would work here.
-- **The expiry**, with 30 seconds of **leeway** for clocks that differ a little between computers. A token five minutes old is refused. Short-lived tokens limit the damage a stolen one can do.
+- **The expiry**, with 30 seconds of **leeway** for clocks that differ a little between computers: a token that expired less than 30 seconds ago is still accepted. The SDK checks the expiry again, with no leeway of its own, so `to_access_token` gives it `exp` plus the leeway; a test checks both over HTTP. A token five minutes old is refused. Short-lived tokens limit the damage a stolen one can do.
 - **The required claims.** A token without `scope`, `client_id` or `exp` is refused, not read as "no rights".
 
 Any failure gives `None`, with no reason the caller could use to probe the server, and nothing about the token in a log.
@@ -34,14 +34,16 @@ Any failure gives `None`, with no reason the caller could use to probe the serve
 - the issuer;
 - the server's own address (`resource_server_url`);
 - the scope every caller needs (`dock:read`);
-- `validate_token_resource=True`, so that the SDK also checks each token's `resource` against this server.
+- `validate_token_resource=True`, so that the SDK also checks each token's `resource` (the server it was issued for, the "resource indicator" of [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) against this server. A token whose `aud` is a list that names this server counts as this server's.
 
 The SDK then answers:
 
-- **401 (unauthorized)** for a missing or bad token, with a `WWW-Authenticate` header that points to the server's **protected resource metadata**: a small JSON document at `/.well-known/oauth-protected-resource/mcp`, defined by RFC 9728, that names the identity provider where a client can get a token. Step 3.4 builds a client that follows it.
+- **401 (unauthorized)** for a missing or bad token, with a `WWW-Authenticate` header that points to the server's **protected resource metadata**: a small JSON document at `/.well-known/oauth-protected-resource/mcp`, defined by [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728), that names the identity provider where a client can get a token, and lists the scopes it can ask for (`dock:read` and `dock:propose`). Step 3.4, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), builds a client that follows it. The 401 says `error="invalid_token"` when a token was sent and is bad, as [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) (bearer tokens) asks. The server reads a token only from the `Authorization` header: RFC 6750 also allows one in the URL, where it ends up in logs and browser history, so `?access_token=` gets a 401.
 - **403 (forbidden)** for a good token without `dock:read`, with `error="insufficient_scope"`.
 
-**Tokens in this course.** `identity.py` is a pretend identity provider. It makes an RSA key when it is imported, in memory, for this process only, and signs tokens with it. No key or token in this course is real, and none leaves the test.
+**No token passthrough.** The token a caller sends is for the dock server (its audience). When the dock server calls another system, such as the dock API of step 1.4, it never forwards that token: the other system would be trusting a token that was not issued for it, and the dock server would be lending the caller's rights. It uses a token of its own, issued for that system. The MCP specification forbids passing a client's token through; Module 3, coming soon, shows how a server gets its own.
+
+**Tokens in this course.** `identity.py` is a pretend identity provider. It makes an RSA key when it is imported, in memory, for this process only, and signs tokens with it. A real identity provider publishes its public keys as a JWKS (a JSON Web Key Set, a list of keys at a fixed address), which a server fetches and caches. No key or token in this course is real, and none leaves the test.
 
 ## Check questions
 

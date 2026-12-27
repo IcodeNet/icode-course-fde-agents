@@ -27,10 +27,11 @@ MAX_BODY_BYTES = 64 * 1024  # no tool call needs more than 64 KiB, so a bigger r
 
 
 def security_settings(host: str, origins: Iterable[str]) -> TransportSecuritySettings:
-    """The checks on every HTTP request: DNS rebinding protection on, `host` the only Host header allowed, and
-    `origins` the only Origin headers allowed (a request with no Origin, from a program, passes this check)."""
+    """The checks on every HTTP request: DNS rebinding protection on, `host` the only Host header allowed, with or
+    without a port (the entries `host` and `host:*`), and `origins` the only Origin headers allowed (a request with no
+    Origin, from a program, passes this check)."""
     return TransportSecuritySettings(
-        enable_dns_rebinding_protection=True, allowed_hosts=[host], allowed_origins=list(origins)
+        enable_dns_rebinding_protection=True, allowed_hosts=[host, f"{host}:*"], allowed_origins=list(origins)
     )
 
 
@@ -45,8 +46,8 @@ def make_http_app(server: MCPServer, host: str = PUBLIC_HOST, origins: Iterable[
 
 
 def make_dock_server() -> MCPServer:
-    """Module 1's dock server, version 1.4.0. Given."""
-    server = MCPServer("acme-dock", version="1.4.0", log_level="WARNING")
+    """Module 1's dock server, version 1.3.0. Given."""
+    server = MCPServer("acme-dock", version="1.3.0", log_level="WARNING")
     add_dock_tools(server, sample_yard())
     return server
 

@@ -67,7 +67,7 @@ Module 0 leaves the demo server's tools in place. This module builds the dock sc
 | 1.2 | `12` | Results the agent can read | `BayPlan` and `ProposalView` as output schemas, no driver by type; `to_tool_error` for a missing booking, a closed depot and our own failure, built from the exception's fields and raised `from None` |
 | 1.3 | `14` | Resources and prompts | `depot://list` and the template `depot://{depot}/config`, a `ResourceError` that says where to look, and the `late_lorry` prompt with typed arguments that a form cannot inject through |
 | 1.4 | `16` | Wrapping a system you don't own | The server over the dock API (played by `httpx2.MockTransport`): pages of 20 with the API's cursor, four fields per booking and no haulier notes, not found (404), too many requests (429) and unavailable (503) as next steps with Retry-After, an idempotency key from day, booking and bay, no retries in the tool |
-| 1.5 | `18` | The listing is a contract | `snapshot`, `breaking_changes` (seven kinds, in a fixed order) and `required_bump` against the published `listing-1.2.0.json`; today's server drops `free_bays` and needs 2.0.0, not the 1.3.0 it claims |
+| 1.5 | `18` | The listing is a contract | `snapshot`, `breaking_changes` (seven kinds, in a fixed order) and `required_bump` against the published `listing-1.1.0.json`; today's server drops `free_bays` and needs 2.0.0, not the 1.2.0 it claims |
 | 1.6 | `19` | Recap | |
 
 ### Module 2 · Securing the server: HTTP, sign-in and least privilege (written)

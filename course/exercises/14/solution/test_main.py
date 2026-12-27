@@ -157,9 +157,9 @@ def test_prompt_arguments_that_break_their_types_never_reach_the_text(arguments:
     assert with_client(work) == "refused"
 
 
-def test_the_server_is_version_1_2():
+def test_the_server_is_version_1_1():
     async def work(client):
         return client.server_info
 
     info = with_client(work)
-    assert (info.name, info.version) == ("acme-dock", "1.2.0")
+    assert (info.name, info.version) == ("acme-dock", "1.1.0")

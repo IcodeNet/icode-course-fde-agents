@@ -33,6 +33,9 @@ REQUIRED_CLAIMS = ["iss", "aud", "sub", "client_id", "scope", "iat", "exp"]
 ALGORITHMS = ["RS256"]
 LEEWAY_SECONDS = 30  # how far the two computers' clocks may differ
 READ_SCOPE = "dock:read"  # every caller needs at least this
+SCOPES_SUPPORTED = ["dock:read", "dock:propose"]  # what the metadata tells a client it can ask for
+OPS_ORIGIN = "https://ops.acme-freight.example"
+MAX_BODY_BYTES = 64 * 1024
 
 
 class Caller(BaseModel):
@@ -48,14 +51,16 @@ def read_token(token: str, public_key: RSAPublicKey = PUBLIC_KEY) -> dict[str, A
 
     With jwt.decode: the signature checked with `public_key`, only ALGORITHMS accepted, the issuer ISSUER, the audience
     AUDIENCE, every claim in REQUIRED_CLAIMS present, the expiry and issue time checked with LEEWAY_SECONDS. Any
-    jwt.PyJWTError means None. A token is never logged or put into an error message.
+    jwt.PyJWTError means None, and so does a "scope" claim that is not a string (RFC 9068 says it is one string of
+    scopes separated by spaces). A token is never logged or put into an error message.
     """
     raise NotImplementedError("Not implemented: read_token")
 
 
 def to_access_token(token: str, claims: Mapping[str, Any]) -> AccessToken:
     """The SDK's AccessToken for a token's claims: client_id, the scopes (the "scope" claim split on spaces),
-    expires_at from exp, resource from aud, subject from sub, and every claim in `claims`."""
+    expires_at from exp plus LEEWAY_SECONDS (the SDK checks expires_at again, with no leeway of its own), resource
+    from aud (AUDIENCE when aud is a list that holds it), subject from sub, and every claim in `claims`."""
     raise NotImplementedError("Not implemented: to_access_token")
 
 
@@ -69,12 +74,13 @@ class DockTokenVerifier:
 
 def auth_settings() -> AuthSettings:
     """The server as a resource server: tokens come from ISSUER, the server is AUDIENCE, every token needs READ_SCOPE,
-    and the SDK checks that each token's resource is this server (validate_token_resource=True)."""
+    the metadata lists SCOPES_SUPPORTED, and the SDK checks that each token's resource is this server
+    (validate_token_resource=True)."""
     raise NotImplementedError("Not implemented: auth_settings")
 
 
 def make_secured_server(yard: Yard) -> MCPServer:
-    """The "acme-dock" server, version "1.5.0", with DockTokenVerifier and auth_settings(), Module 1's three tools
+    """The "acme-dock" server, version "1.4.0", with DockTokenVerifier and auth_settings(), Module 1's three tools
     (add_dock_tools) and one more, annotated read-only:
 
     - whoami() -> Caller: the client_id and scopes of the caller's token (get_access_token()), and its "depot" claim
@@ -84,9 +90,12 @@ def make_secured_server(yard: Yard) -> MCPServer:
 
 
 def make_app(yard: Yard) -> Starlette:
-    """The secured server's HTTP app, answering only to PUBLIC_HOST, as in step 2.1. Given."""
-    settings = TransportSecuritySettings(allowed_hosts=[PUBLIC_HOST], allowed_origins=[])
-    return make_secured_server(yard).streamable_http_app(streamable_http_path=MCP_PATH, transport_security=settings)
+    """The secured server's HTTP app with step 2.1's checks: PUBLIC_HOST (with any port), OPS_ORIGIN and
+    MAX_BODY_BYTES. Given."""
+    settings = TransportSecuritySettings(allowed_hosts=[PUBLIC_HOST, f"{PUBLIC_HOST}:*"], allowed_origins=[OPS_ORIGIN])
+    return make_secured_server(yard).streamable_http_app(
+        streamable_http_path=MCP_PATH, transport_security=settings, max_request_body_size=MAX_BODY_BYTES
+    )
 
 
 @asynccontextmanager

@@ -13,8 +13,8 @@ from mcp.types import Tool
 
 from dock_server import VERSION, make_dock_server
 
-# The listing that agents use today: a snapshot of version 1.2.0, saved when it was released.
-PUBLISHED = Path(__file__).with_name("listing-1.2.0.json")
+# The listing that agents use today: a snapshot of version 1.1.0, saved when it was released.
+PUBLISHED = Path(__file__).with_name("listing-1.1.0.json")
 HINTS = ("read_only_hint", "destructive_hint", "idempotent_hint", "open_world_hint")
 
 Bump = Literal["major", "minor", "patch"]
@@ -133,7 +133,7 @@ async def current_listing() -> dict[str, dict[str, Any]]:
 
 
 def published() -> dict[str, Any]:
-    """The saved listing of version 1.2.0: {"version": ..., "tools": snapshot}. Given."""
+    """The saved listing of version 1.1.0: {"version": ..., "tools": snapshot}. Given."""
     data: dict[str, Any] = json.loads(PUBLISHED.read_text(encoding="utf-8"))
     return data
 

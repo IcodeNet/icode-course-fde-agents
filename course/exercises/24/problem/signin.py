@@ -22,6 +22,9 @@ from identity import AUDIENCE, ISSUER, PUBLIC_KEY
 PUBLIC_HOST = "dock.acme-freight.example"
 BASE_URL = f"https://{PUBLIC_HOST}"
 MCP_PATH = "/mcp"
+OPS_ORIGIN = "https://ops.acme-freight.example"
+MAX_BODY_BYTES = 64 * 1024
+LEEWAY_SECONDS = 30
 
 
 class DockTokenVerifier:
@@ -35,17 +38,19 @@ class DockTokenVerifier:
                 algorithms=["RS256"],
                 audience=AUDIENCE,
                 issuer=ISSUER,
-                leeway=30,
+                leeway=LEEWAY_SECONDS,
                 options={"require": ["iss", "aud", "sub", "client_id", "scope", "iat", "exp"]},
             )
         except jwt.PyJWTError:
+            return None
+        if not isinstance(claims["scope"], str):
             return None
         return AccessToken(
             token=token,
             client_id=str(claims["client_id"]),
             scopes=str(claims["scope"]).split(),
-            expires_at=int(claims["exp"]),
-            resource=str(claims["aud"]),
+            expires_at=int(claims["exp"]) + LEEWAY_SECONDS,
+            resource=AUDIENCE if isinstance(claims["aud"], list) and AUDIENCE in claims["aud"] else str(claims["aud"]),
             subject=str(claims["sub"]),
             claims=claims,
         )
@@ -58,6 +63,7 @@ def secured(name: str, version: str) -> MCPServer:
             "issuer_url": ISSUER,
             "resource_server_url": AUDIENCE,
             "required_scopes": ["dock:read"],
+            "scopes_supported": ["dock:read", "dock:propose"],
             "validate_token_resource": True,
         }
     )
@@ -65,9 +71,11 @@ def secured(name: str, version: str) -> MCPServer:
 
 
 def http_app(server: MCPServer) -> Starlette:
-    """The server's HTTP app, answering only to PUBLIC_HOST."""
-    settings = TransportSecuritySettings(allowed_hosts=[PUBLIC_HOST], allowed_origins=[])
-    return server.streamable_http_app(streamable_http_path=MCP_PATH, transport_security=settings)
+    """The server's HTTP app with step 2.1's checks: PUBLIC_HOST (with any port), OPS_ORIGIN and MAX_BODY_BYTES."""
+    settings = TransportSecuritySettings(allowed_hosts=[PUBLIC_HOST, f"{PUBLIC_HOST}:*"], allowed_origins=[OPS_ORIGIN])
+    return server.streamable_http_app(
+        streamable_http_path=MCP_PATH, transport_security=settings, max_request_body_size=MAX_BODY_BYTES
+    )
 
 
 @asynccontextmanager

@@ -17,9 +17,13 @@ The order matters. `propose_move` checks the scope, then the depot of the bookin
 
 **Who the caller is, inside a tool.** `get_access_token()` returns the `AccessToken` that step 2.2's verifier made for the request that is running, or `None`. `current_caller()` turns it into a `Caller`. With no token it raises "Sign in first.", which a tool called in memory, without the HTTP layer, shows. A test checks that every tool does.
 
-**Who asked.** Each proposal records the client that made it (`proposed_by`), from the token and never from an argument. Module 4 shows it to the supervisor who approves, and step 2.4 writes it to the audit trail.
+**Who asked.** Each proposal records the client that made it (`proposed_by`), from the token and never from an argument. Module 4, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), shows it to the supervisor who approves, and step 2.4 writes it to the audit trail.
 
 **Testing behind the SDK.** Over HTTP, the SDK stops a token without `dock:read` before any tool runs, so a test cannot reach the tool's own check that way. The tests also call the server in memory, with the caller set by hand in `auth_context_var`, the place where the SDK's middleware puts it, so the check in the tool is tested too.
+
+**A choice: a tool error, not a 403.** The MCP specification describes a 403 with `error="insufficient_scope"` for a token that lacks a scope, which tells a client to ask the person for more rights and try again (a "step-up"). This server answers a missing `dock:propose` with a tool error instead: the coordinator cannot get more rights by itself, the model reads the message and tells the supervisor, and the session stays open. The SDK's 403 still guards `dock:read`, which every call needs.
+
+**`whoami` is kept.** Step 2.2 adds `whoami`; removing it would break a client that uses it, which by step 1.5's rule needs 2.0.0. So it stays, with no check beyond the sign-in.
 
 **What this does not change.** Every caller still sees every tool in the listing; a tool it may not use refuses with a clear message. Hiding tools per caller is possible and makes the listing differ between callers, so step 1.5's contract check would need a listing per scope. This course keeps one listing and refuses clearly.
 

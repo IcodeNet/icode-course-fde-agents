@@ -1,4 +1,4 @@
-"""The dock schedule server as it stands today, version 1.3.0: step 1.4's server, with the same listing. Given: step
+"""The dock schedule server as it stands today, version 1.2.0: step 1.4's server, with the same listing. Given: step
 1.5 checks its listing against the one that agents already use. Its tools here return fixed answers, because only
 their listing matters in this step."""
 
@@ -8,7 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
-VERSION = "1.3.0"
+VERSION = "1.2.0"
 DepotId = Annotated[
     Literal["DEP-MID", "DEP-NW"],
     Field(description="The depot: DEP-MID (the Midlands hub) or DEP-NW (the North West hub)."),

@@ -72,14 +72,16 @@ def require_depot(caller: Caller, depot: str) -> None:
 
 
 def make_dock_server(yard: Yard) -> MCPServer:
-    """The "acme-dock" server, version "1.6.0", from secured(), with three tools that check the caller first:
+    """The "acme-dock" server, version "1.5.0", from secured(), with three tools that check the caller first:
 
     - bay_plan(depot) and free_bays(depot), annotated READ: require_scope "dock:read", then require_depot(depot).
     - propose_move(booking_id, bay), annotated DRAFT: require_scope "dock:propose", then require_depot of the booking's
       depot (DEPOT_OF the middle of its id), before the yard is looked at; the proposal records the caller's
       client_id as proposed_by.
+    - whoami() -> Caller, annotated READ: current_caller(), with no other check (step 2.2's tool, kept, so that this
+      release removes nothing from the listing).
     """
-    server = secured("acme-dock", "1.6.0")
+    server = secured("acme-dock", "1.5.0")
 
     @server.tool(name="bay_plan", annotations=READ)
     async def bay_plan(depot: DepotId) -> BayPlan:
@@ -104,6 +106,11 @@ def make_dock_server(yard: Yard) -> MCPServer:
         require_scope(caller, "dock:propose")
         require_depot(caller, DEPOT_OF[booking_id.split("-")[1]])
         return propose(yard, booking_id, bay, proposed_by=caller.client_id)
+
+    @server.tool(name="whoami", annotations=READ)
+    async def whoami() -> Caller:
+        """Who this server thinks you are: your client id, your scopes and your depot."""
+        return current_caller()
 
     return server
 

@@ -27,7 +27,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 2.4 · An audit trail and limits per caller
 
 - **The problem.** Nobody can see what was asked, refused or done, and one caller in a loop can flood the server.
-- **Our approach.** One guard around every tool: an audit line per call, with only typed arguments and never the token, and a sliding-window limit of 30 calls a minute per caller that says how long to wait.
+- **Our approach.** One guard around every tool: an audit line per call that reaches a tool, with only typed arguments and never the token, and a sliding-window limit of 30 calls a minute per caller that says how long to wait.
 - **In production?** Yes, with the lines in the customer's log store and the rate histories shared by every copy of the server.
 
 ## Check questions
@@ -37,8 +37,8 @@ id: recap-layers
 prompt: A request reaches the dock server. Which checks does it meet, in order?
 options:
   - The token, then the Host header, then the scope
-  - The Host and Origin headers and the size, then the token (401 or 403), then the tool's own scope and depot checks, with an audit line for the call
-answer: The Host and Origin headers and the size, then the token (401 or 403), then the tool's own scope and depot checks, with an audit line for the call
+  - The Host and Origin headers and the size, then the token (401 or 403), then the tool's own scope and depot checks, with an audit line for each call that reaches a tool
+answer: The Host and Origin headers and the size, then the token (401 or 403), then the tool's own scope and depot checks, with an audit line for each call that reaches a tool
 explanation: >-
   Each layer answers a different question: where the request comes from, who is calling, and what that caller may do.
   The audit line records the answer.
@@ -64,14 +64,15 @@ answer: >-
   refusals.
 explanation: >-
   That is the one-page answer to "what can it touch, and who said yes?" that edition 6 of the Forward Deployed
-  newsletter describes, except for the "who said yes", which Module 4 adds.
+  newsletter describes, except for the "who said yes", which Module 4, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), adds.
 ```
 
 ## Further reading
 
-- [MCP specification: authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization), the server as an OAuth resource server
+- [MCP specification: authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), the server as an OAuth resource server
 - [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), JWT access tokens and their claims
 - [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728), protected resource metadata
+- [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750), bearer tokens, and [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707), resource indicators
 - [PyJWT](https://pyjwt.readthedocs.io/en/stable/), decoding and checking a token in Python
 
 **Next:** Module 3, coming soon, builds the client's side: the agent's own identity or a user's, tokens from the identity provider, and an MCP client that signs in. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.

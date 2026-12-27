@@ -6,22 +6,24 @@ Step 2.3 makes every tool check the caller's scope and depot. The checks work, a
 
 ## Theory
 
-**An audit trail.** A record of every call, written by the server, that answers four questions: **who** (the client id from the token), **what** (the tool and its arguments), **when** (the time, in UTC, coordinated universal time, so that lines from different computers sort together) and **with what outcome**. It is written for every call, allowed or not, because refusals are what a security team reads first: they show what an agent tried.
+**An audit trail.** A record of every call, written by the server, that answers four questions: **who** (the client id from the token), **what** (the tool and its arguments), **when** (the time, in UTC, coordinated universal time, so that lines from different computers sort together) and **with what outcome**. It is written for every call that reaches a tool, allowed or not, because refusals are what a security team reads first: they show what an agent tried. Two kinds of call never reach a tool, so the guard cannot write them: a request with no token or a bad one (the SDK answers 401 or 403 first), and arguments that break the schema (the SDK refuses them before the tool runs). An HTTP access log in front of the server, written by the customer's proxy, records those; a test shows that a schema failure writes no line here.
 
 | Outcome | It means |
 |---|---|
 | `done` | The tool ran and returned a result |
 | `refused` | The caller may not do this: no sign-in, a missing scope, another depot |
 | `limited` | The caller was over its rate limit; the tool did nothing |
-| `failed` | The caller may do this, and it did not work: a booking that does not exist |
+| `failed` | The caller may do this, and it did not work: a booking that does not exist, or a failure nobody expected, such as the yard's database |
 
 `access.py` raises `Refused`, a kind of `ToolError`, for the checks of step 2.3, so the guard can tell a refusal from a failure. Because `Refused` is a `ToolError`, the guard catches it first.
+
+**Who, exactly.** The line names the client, from `client_id`. When the agent acts for a signed-in person, the line should name that person too; Module 3, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), gives the agent a token for a user, and its `sub` claim then joins the line.
 
 **What a line never holds.** The token, which is a secret (step 2.2). And any argument that is not on a short list of typed values (`depot`, `booking_id`, `bay`): those come from fixed sets, so they cannot carry a name, a note or text that a model or a person wrote. An audit log is kept for a long time and read by many people, so what goes in it is chosen, not dumped.
 
 **One guard for every tool.** Writing the audit line inside each tool is easy to forget for the next tool. The guard wraps the work of all three tools, so every call writes exactly one line on every path: success, refusal, limit or failure. It also checks the rate limit before the tool's own checks, so a caller over its limit costs the server almost nothing.
 
-**A rate limit per caller.** Each caller may make 30 calls a minute. The limit is a **sliding window**: the server keeps the times of each caller's allowed calls, forgets those 60 seconds old or older, and allows a call only if fewer than 30 remain. A fixed window, such as "30 per clock minute", lets a caller make 60 calls in two seconds across the turn of a minute; a sliding window does not. A limited call is not added to the history, so a caller that keeps knocking is not locked out for longer. The message says how many seconds to wait, as step 1.4's busy dock system did, so the agent can pause instead of retrying at once.
+**A rate limit per caller.** Each caller may make 30 calls a minute. The limit is a **sliding window**: the server keeps the times of each caller's allowed calls, forgets those 60 seconds old or older, and allows a call only if fewer than 30 remain. A fixed window, such as "30 per clock minute", lets a caller make 60 calls in two seconds across the turn of a minute; a sliding window does not. A limited call is not added to the history, so a caller that keeps knocking is not locked out for longer. A refused call does count: it reached the server and did work, so a caller probing for other depots is limited like any other. The message says how many seconds to wait, as step 1.4's busy dock system did, so the agent can pause instead of retrying at once.
 
 Every caller has its own history, keyed by the client id from its token: one coordinator in a loop does not slow down the supervisors' screen.
 
@@ -99,4 +101,4 @@ It prints four audit lines: a plan read, another depot refused, a booking that d
 
 ## Recap and next
 
-Every call to the dock server leaves one line: who, what, when and how it ended. A refusal is in the log as clearly as a success, and no caller can flood the server. **Next:** the recap of Module 2. Then Module 3 builds the other side: a client that gets its token from the identity provider and signs in.
+Every call that reaches a tool leaves one line: who, what, when and how it ended. A refusal is in the log as clearly as a success, and no caller can flood the server. **Next:** the recap of Module 2. Then Module 3 builds the other side: a client that gets its token from the identity provider and signs in.

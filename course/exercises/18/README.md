@@ -8,7 +8,7 @@ The listing is the server's **contract**: the promise every client depends on. T
 
 ## Theory
 
-**What a client depends on.** For each tool: its name, its description (the model reads it), its input schema, its output schema and its annotations. `snapshot(tools)` keeps exactly those, so two snapshots can be compared as plain dictionaries. `listing-1.2.0.json` is the snapshot of the version in use today, saved when it was released, the way a team keeps one per release.
+**What a client depends on.** For each tool: its name, its description (the model reads it), its input schema, its output schema and its annotations. `snapshot(tools)` keeps exactly those, so two snapshots can be compared as plain dictionaries. `listing-1.1.0.json` is the snapshot of the version in use today, saved when it was released, the way a team keeps one per release.
 
 **Breaking or not.** A change **breaks** a client when something that worked before stops working:
 
@@ -27,7 +27,7 @@ The read-only rule matters most here: a client, or a reviewer's permission table
 
 **Versions that say what changed.** **Semantic versioning** writes a version as major.minor.patch. A breaking change needs a new **major** version (1.2.0 to 2.0.0), so clients know to check before they upgrade. An addition needs a **minor** one (1.3.0). Anything else is a **patch** (1.2.1). `required_bump` works out the least that a change needs, and `bumped` gives the version.
 
-**What the check finds.** Today's server says it is version 1.3.0: it adds a cursor to `bay_plan`, so it looks like a minor release. The comparison finds more. `bay_plan` returns a `BookingPage` and no longer returns `free_bays`, which 1.2.0 promised. That is a breaking change, so the release needs 2.0.0, or the field has to come back. Run in CI on every pull request, this check stops the release before an agent tells a supervisor that the Midlands hub is full.
+**What the check finds.** Today's server says it is version 1.2.0: it adds a cursor to `bay_plan`, so it looks like a minor release. The comparison finds more. `bay_plan` returns a `BookingPage` and no longer returns `free_bays`, which 1.1.0 promised. That is a breaking change, so the release needs 2.0.0, or the field has to come back. Run in CI on every pull request, this check stops the release before an agent tells a supervisor that the Midlands hub is full.
 
 **Where it sits.** Course 2's [step 7.2](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/72/README.md) holds every adapter to one contract written as tests. This is the other direction: a server's promise to clients it cannot see, checked against the last published listing.
 
@@ -83,7 +83,7 @@ explanation: >-
 
 ## Hands-on
 
-`dock_server.py` is today's server, and `listing-1.2.0.json` is the published listing, both given. `main.py` gives `HINTS`, the helpers `_kind`, `_values` and `bumped`, and `current_listing` and `published`. Write three functions, and read `test_main.py` first:
+`dock_server.py` is today's server, and `listing-1.1.0.json` is the published listing, both given. `main.py` gives `HINTS`, the helpers `_kind`, `_values` and `bumped`, and `current_listing` and `published`. Write three functions, and read `test_main.py` first:
 
 - `snapshot(tools)`: what a client depends on, by tool name.
 - `breaking_changes(old, new)`: every change that breaks a client, in a fixed order, in words a release note can use.

@@ -1,6 +1,7 @@
 """Tests for step 2.1. The HTTP app runs in-process through httpx2.ASGITransport: no port, no network, no key."""
 
 import asyncio
+import json
 from typing import Any
 
 import httpx2
@@ -48,7 +49,7 @@ def test_the_settings_allow_one_host_and_the_given_origins():
     settings = security_settings("dock.acme-freight.example", ["https://ops.acme-freight.example"])
     assert isinstance(settings, TransportSecuritySettings)
     assert settings.enable_dns_rebinding_protection is True
-    assert settings.allowed_hosts == ["dock.acme-freight.example"]
+    assert settings.allowed_hosts == ["dock.acme-freight.example", "dock.acme-freight.example:*"]
     assert settings.allowed_origins == ["https://ops.acme-freight.example"]
     assert settings.validate_host is True and settings.validate_origin is True
 
@@ -92,9 +93,41 @@ def test_a_program_that_sends_no_origin_is_allowed():
     assert post(headers={}).status_code == 200
 
 
-def test_a_body_over_the_limit_is_refused():
-    big = {**INITIALIZE, "params": {**INITIALIZE["params"], "padding": "x" * MAX_BODY_BYTES}}
-    assert post(body=big).status_code == 413
+def raw_post(content: bytes, base_url: str = BASE_URL, headers: dict[str, str] | None = None) -> httpx2.Response:
+    async def run():
+        async with serving(make_http_app(make_dock_server())) as transport:
+            async with httpx2.AsyncClient(transport=transport, base_url=base_url) as http:
+                return await http.post(MCP_PATH, content=content, headers={**ACCEPT, **(headers or {})})
+
+    return asyncio.run(run())
+
+
+def body_of(size: int) -> bytes:
+    """The initialize message, padded with spaces to exactly `size` bytes (spaces are still valid JSON)."""
+    text = json.dumps(INITIALIZE).encode()
+    return text + b" " * (size - len(text))
+
+
+def test_a_body_of_exactly_the_limit_is_read_and_one_byte_more_is_refused():
+    assert raw_post(body_of(MAX_BODY_BYTES)).status_code == 200
+    assert raw_post(body_of(MAX_BODY_BYTES + 1)).status_code == 413
+
+
+def test_the_host_with_a_port_is_answered():
+    assert post("https://dock.acme-freight.example:8443").status_code == 200
+
+
+def test_the_host_is_compared_without_regard_to_case():
+    assert post("https://DOCK.Acme-Freight.example").status_code == 200
+
+
+def test_another_name_with_a_port_is_still_refused():
+    assert post("https://dock.evil.example:8443").status_code == 421
+
+
+def test_an_origin_of_null_is_refused():
+    # A browser sends "Origin: null" from a sandboxed page or a local file.
+    assert post(headers={"Origin": "null"}).status_code == 403
 
 
 def test_the_limit_is_64_kib():
@@ -138,7 +171,7 @@ def test_an_mcp_client_over_http_calls_the_tools():
                 return tools, plan.structured_content, client.server_info.version
 
     tools, free, version = asyncio.run(run())
-    assert tools == ["bay_plan", "free_bays", "propose_move"] and free == {"result": [6, 8]} and version == "1.4.0"
+    assert tools == ["bay_plan", "free_bays", "propose_move"] and free == {"result": [6, 8]} and version == "1.3.0"
 
 
 def test_the_public_host_and_origin_are_invented_names_under_example():
