@@ -141,11 +141,11 @@ Module 5's agent does every job in one context. This module gives it a narrow he
 
 ## Ends with
 
-A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of Logistics 2 in iCode's logistics portfolio.
+A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of [Logistics 2](https://github.com/IcodeNet/icode-logistics-depot-coordinator) in iCode's logistics portfolio.
 
 ## Next
 
-[RAG and semantic search](https://github.com/IcodeNet/icode-course-rag-search) comes next on the track and teaches search by meaning. Then [course 4, Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval), applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals), turns the capstone's recorded runs into a regression gate. [Course 7, Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) deploys the servers into the customer's environment.
+[RAG and semantic search](https://github.com/IcodeNet/icode-course-rag-search) comes next on the track and teaches search by meaning. Then [course 4, Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) turns the capstone's recorded runs into a regression gate. [Course 7, Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) deploys the servers into the customer's environment.
 
 ## What's new here
 
