@@ -895,6 +895,12 @@ PLANTED = [
         '            app.invoke(None, thread(proposal_id), durability="sync")',
         "            app.invoke(None, thread(proposal_id))",
     ),
+    (
+        "46",
+        "an approval that expires writes no audit line",
+        '            audit.write(\n                audit_line(by, "approved", {"proposal_id": proposal.proposal_id}, "expired", run["at"]), event=event\n            )\n',
+        "",
+    ),
 ]
 
 

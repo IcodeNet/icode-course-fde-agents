@@ -494,3 +494,29 @@ def test_a_crash_after_the_notice_in_expire_does_not_tell_the_coordinator_twice(
         "escalated",
         "expired",
     ]
+
+
+def test_an_approval_that_expires_is_audited_even_when_the_check_finishes_it():
+    audit = AuditLog()
+    yard, outbox, saver, app = setup(audit=audit)
+    yard.bookings["BK-MID-001"].bay = 6  # bay 6 is taken, so the approval will expire
+    real_send, failures = outbox.send, []
+
+    def flaky(to, text, event=None):
+        if to == COORDINATOR and not failures:
+            failures.append(to)
+            raise RuntimeError("the mail server went away")
+        real_send(to, text, event)
+
+    outbox.send = flaky  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError):
+        decide(app, yard, "approve", audit=audit, now=T0 + MINUTE)
+    assert yard.proposals["PR-0001"].status == "waiting"
+    assert deadline_check(app, saver, T0 + 2 * MINUTE) == ["PR-0001"]
+    assert yard.proposals["PR-0001"].status == "expired"
+    assert [(line["tool"], line["subject"], line["outcome"]) for line in audit.lines] == [
+        ("answer", "emp-2214", "failed"),
+        ("approved", "emp-2214", "expired"),
+    ]
+    deadline_check(app, saver, T0 + 3 * MINUTE)
+    assert len(audit.lines) == 2 and [to for to, _ in outbox.sent].count(COORDINATOR) == 1

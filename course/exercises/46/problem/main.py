@@ -27,6 +27,7 @@ DEPOT_SUPERVISORS = {
 REGIONAL_MANAGER = "regional-transport@acme-freight.example"
 COORDINATOR = "coordinator@acme-freight.example"
 REGIONAL_SCOPE = "dock:approve-regional"  # who may decide once a run is escalated: the regional transport manager
+RUN_ID = "acme-dock-run"  # the proposal's run, as it appears in the audit trail when it ends a move itself
 # The scheduled deadline check is a program; its audit lines name it as the caller.
 SCHEDULER = Caller(client_id="acme-deadline-check", scopes=[], depot=None, subject="acme-deadline-check")
 
@@ -137,8 +138,10 @@ def build_graph(yard: Yard, outbox: Outbox, audit: AuditLog) -> StateGraph[Run]:
     - "approved", then END:
       1. Already done by this run (status "done" and decider and decided_at are the run's): outcome "done".
       2. Not "waiting": "already decided", as above.
-      3. still_true gives a reason: send COORDINATOR "<id> expired: <reason>" (event "<id>:expired"), then status
-         "expired"; outcome "expired" with the reason.
+      3. still_true gives a reason: send COORDINATOR "<id> expired: <reason>" (event "<id>:expired"), write the
+         audit line (a Caller with client id RUN_ID and the run's decider as subject, "approved", {"proposal_id":
+         id}, "expired", the run's at) with the same event, then status "expired"; outcome "expired" with the
+         reason.
       4. Otherwise record who decided and when (decided_by, decider, decided_at from the run) and carry_out;
          outcome "done".
     - "rejected", then END: already rejected by this run: outcome "rejected"; not "waiting": "already decided";
