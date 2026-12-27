@@ -103,7 +103,7 @@ Modules 2 and 3 decide who may call. This module makes every change wait for a n
 | 4.1 | `40` | Proposals, not actions | `propose_move` stores a proposal and changes nothing; only an approved proposal is carried out |
 | 4.2 | `42` | An approval bound to one exact change | An approval tied to a hash of the exact change, by a person with the right role, used once, and refused when it has expired or the booking has changed since |
 | 4.3 | `44` | Asking through the protocol | Elicitation: the server asks the person at the client to confirm, with a schema for the answer, and a client that answers |
-| 4.4 | `46` | Nobody answers | A LangGraph run paused at an interrupt with a checkpoint, a deadline of 15 minutes, and escalation to the regional transport manager; the pause survives a restart |
+| 4.4 | `46` | Nobody answers | A LangGraph run paused at an interrupt with a checkpoint and a deadline 15 minutes after the proposal. A deadline check, run on a schedule, finds every paused run past its deadline and resumes it with an escalation to the regional transport manager; it is tested with an injected clock, so no test waits. The pause survives a restart |
 | 4.5 | `49` | Recap | |
 
 ### Module 5 · The Claude Agent SDK
@@ -136,7 +136,7 @@ Module 5's agent does every job in one context. This module gives it a narrow he
 | 7.1 | `70` | The brief and the success criteria | The engagement's brief: a motorway delay, a late trunking lorry, bays to re-plan; success criteria written as tests |
 | 7.2 | `72` | Two servers | Telematics (lorry positions and arrival estimates, read-only resources and tools) and the dock schedule (reads and proposals), each secured with scopes |
 | 7.3 | `74` | The coordinator | An agent with the delay analyst as a sub-agent, the bay re-plan skill, a proposal for the supervisor, and escalation after 15 minutes |
-| 7.4 | `76` | Tested end to end, and handed over | About 30 recorded runs, the audit trail checked, and a written handover for the customer's team |
+| 7.4 | `76` | Tested end to end, and handed over | About 30 recorded runs, written in course 5's `cases.jsonl` and `outputs.jsonl` shape, with the adapter fields `name`, `outcomes` and `metrics`, and `tool_calls`, `fields`, `schema_valid`, `commit`, `trace_id`, `usage` and `latency_ms`; outcomes include `proposed`, `approved`, `rejected`, `escalated` and `no_change`. The audit trail is checked, and a written handover goes to the customer's team |
 | 7.5 | `79` | Recap | |
 
 ## Ends with
@@ -145,7 +145,7 @@ A coordinator that sees a lorry running late on a recorded telematics feed, work
 
 ## Next
 
-Course 4, Retrieval in the enterprise (planned), applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. Course 5, Eval gates and production monitoring (planned), turns the capstone's recorded runs into a regression gate. Course 7 (planned) deploys the servers into the customer's environment.
+RAG and semantic search (planned) comes next on the track and teaches search by meaning. Then course 4, Retrieval in the enterprise (planned), applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. Course 5, Eval gates and production monitoring (planned), turns the capstone's recorded runs into a regression gate. Course 7 (planned) deploys the servers into the customer's environment.
 
 ## What's new here
 
@@ -200,11 +200,11 @@ Each module adds the libraries it uses when it is written, in `pyproject.toml` a
 
 Each item is checked against the pinned package before its module is written; a module whose item fails changes its plan first.
 
-- **Module 1, 4 and 5: LangChain and mcp 2.** `langchain-mcp-adapters` 0.3.2, which LC 12 uses, requires `mcp<2`. The plan: a small bridge of our own from `Client` tools to LangChain tools, which also shows what the adapter does. The other way is to pin mcp 1.x, at the cost of teaching names that mcp 2 removes. To check: whether a release of the adapter supports mcp 2 by then.
+- **Modules 1, 4 and 5: LangChain and mcp 2.** `langchain-mcp-adapters` 0.3.2, which LC 12 uses, requires `mcp<2`. The plan: a small bridge of our own from `Client` tools to LangChain tools, which also shows what the adapter does. The other way is to pin mcp 1.x, at the cost of teaching names that mcp 2 removes. To check: whether a release of the adapter supports mcp 2 by then.
 - **Module 2:** the SDK's `TokenVerifier`, `AuthSettings` and protected resource metadata in mcp 2.4.1; the Host and Origin checks of its Streamable HTTP app.
 - **Module 3:** the MCP SDK's OAuth client support (`mcp.client.auth`) against a fake identity provider, with no browser.
 - **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`.
-- **Module 5:** the Claude Agent SDK's custom `Transport` and its `testing` module, so a recorded session replays with no Claude Code program; which options a custom transport ignores.
+- **Module 5:** claude-agent-sdk 0.2.205's `testing` package holds only `session_store_conformance`, so a recorded session replays through a custom `Transport` of our own passed to `query(transport=...)`, with no Claude Code program; to check which options a custom transport ignores (the SDK's docstring says those that become command-line flags). The SDK accepts mcp 2.x (`mcp>=1.23.0,<3.0.0`).
 - **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads.
 
 ## Facts checked, and how
@@ -219,7 +219,7 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 
 ## Departures from fde-track.md
 
-- **Python, not TypeScript, and no Temporal.** The logistics portfolio describes the coordinator with TypeScript MCP servers and a Temporal workflow. The track's rule is that every course is Python, so the servers are Python, and the durable pause with its 15-minute escalation uses LangGraph's checkpoints and interrupts (LC 9 and 10). Temporal is not taught; it is a question for the owner whether a later course should.
+- **Python, not TypeScript, and no Temporal.** The logistics portfolio describes the coordinator with TypeScript MCP servers and a Temporal workflow. The track's rule is that every course is Python, so the servers are Python, and the durable pause with its 15-minute escalation uses LangGraph's checkpoints and interrupts (LC 9 and 10). Temporal is not taught here; course 7 can name it as further reading.
 - **mcp 2.x.** LC 12 teaches mcp 1.x's `FastMCP`. This course uses the current major release, so a learner coming from LC 12 meets `MCPServer` and `Client` instead; step 0.2 and step 1.1 say so.
 
 ## Check the plan
@@ -227,5 +227,5 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - **After the goal alone**, a newcomer can say: I can give an agent safe, signed-in, approved access to a customer's systems through MCP servers, and drive it with LangGraph or the Claude Agent SDK.
 - **Each module needs the one before:** a server (1) before securing it (2); a secured server before a client that signs in to it (3); callers who are known before approvals by the right person (4); safe servers before a loop that runs on its own (5); one agent before helpers and skills (6); all of it in the capstone (7). Modules 5 and 6 could swap with 4 only if approval lived in the client, which this course rejects.
 - **Repeats:** none. Every lesson that touches an existing one names it above and adds only what it lacks.
-- **The next course uses it:** course 4 takes Module 2's rule to documents; course 5 takes the capstone's recorded runs.
+- **The next courses use it:** RAG and semantic search (planned) comes next; course 4 takes Module 2's rule to documents; course 5 takes the capstone's recorded runs.
 - **Every example is our own:** Acme Freight and its depots are invented for this course.

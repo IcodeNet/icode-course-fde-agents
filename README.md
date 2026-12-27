@@ -27,7 +27,7 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 6 | Sub-agents and agent skills | A narrow helper with its own tools and context; the customer's procedure as a skill; testing both | A delay-analysis sub-agent and a bay re-plan skill | Planned |
 | 7 | Capstone (advanced) | The acme-freight depot and fleet coordinator | Two servers, the coordinator, approval and escalation, tested end to end and handed over | Planned |
 
-The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A planned module is shown by its number until its steps are written.
+The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. A planned module is shown by its number; it is listed in the workshop once its steps are written.
 
 ## Where this course fits
 
@@ -42,7 +42,7 @@ It is course 3 of the **forward deployed AI engineer** track. A forward deployed
 7. Ship it in the customer's environment (planned).
 8. The field engagement capstone (planned).
 
-On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course, and the planned course 4 comes after it.
+On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course, and RAG and semantic search (planned) comes after it, then course 4.
 
 ## What you need
 

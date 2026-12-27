@@ -31,7 +31,7 @@ Module 0 is written. Modules 1 to 7 are planned in the course plan, `docs/course
 
 | Term | What it means | At Acme Freight |
 |---|---|---|
-| MCP server | A program that offers tools, and other things an agent can use, through the Model Context Protocol (MCP), the open standard for connecting agents to systems. Any MCP client can use any MCP server. [LangChain lesson 12](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/12/README.md) uses one; this course builds them | The dock schedule server, in front of the yard database |
+| MCP server | A program that offers tools, resources and prompts (templates a person picks) through the Model Context Protocol (MCP), the open standard for connecting agents to systems. Any MCP client can use any MCP server. [LangChain lesson 12](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/12/README.md) uses one; this course builds them | The dock schedule server, in front of the yard database |
 | Tool | One action a server offers: a name, a description the model reads, an input schema (the arguments, as JSON Schema) and code that runs | `bay_plan(depot)` returns today's bookings at one depot |
 | Resource | Read-only data a server offers by address (a URI), for the agent or the person to read, rather than an action to call | `depot://DEP-MID/config`, the depot's bays and opening hours |
 | Transport | The channel that carries MCP's messages: standard input and output of a child process (stdio), or HTTP for a server that runs elsewhere. Tests in this course connect in memory | The servers run over HTTP inside the customer's network |
@@ -65,7 +65,7 @@ How they differ:
 | 7. Ship it in the customer's environment | Containers and deployment where the customer runs things | Planned |
 | 8. The field engagement capstone | A whole engagement, from first meeting to handover | Planned |
 
-On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course: it teaches agents, tools, middleware, memory, human approval with interrupts, supervisors and using an MCP server's tools. This course takes each of those into a customer's environment and adds what that course leaves out: building and securing the server, signing in, approval that the server enforces, the Claude Agent SDK, sub-agents and skills. Course 4 comes next.
+On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course: it teaches agents, tools, middleware, memory, human approval with interrupts, supervisors and using an MCP server's tools. This course takes each of those into a customer's environment and adds what that course leaves out: building and securing the server, signing in, approval that the server enforces, the Claude Agent SDK, sub-agents and skills. RAG and semantic search (planned) comes next on the track, then course 4.
 
 **What it costs: nothing.** No step needs an API key. A step that *can* use one, for a learner who wants to see a paid model drive the agent, is marked **paid-optional**: its lesson says what a call costs, its tests still run without a key, and it reads the key from the environment, never from a file in the repository. Never commit a key; `.env` files are ignored by git here.
 
@@ -129,7 +129,7 @@ explanation: >-
 
 Before any server, agree what the agent may do. `main.py` holds `SCOPES`, the rights that Acme Freight's identity provider can grant; `CHANGES`, the scopes that change a system directly; `JOBS`, what the depot coordinator does and the scopes each job needs; and `DEMO_GRANT`, the rights the customer's IT team gave the demo before anyone asked. Write two functions, and read `test_main.py` first:
 
-- `scopes_for(jobs)` returns the least set of scopes that the jobs need, once each and in order, and refuses a job it does not know.
+- `scopes_for(jobs)` returns the least set of scopes that the jobs need, once each, in alphabetical order, and refuses a job it does not know.
 - `check_grant(granted, needed)` returns one line per problem with a grant: a scope the identity provider does not define, a scope the jobs need and the grant lacks, a scope that changes a system (never for an agent), and a scope no job needs. Each line says why it matters, in words a customer's security team reads.
 
 Press **Run tests**. Red at the start is normal.

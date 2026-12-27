@@ -103,10 +103,25 @@ describe("local-model", () => {
 
   it("starts and pulls with no provider keys in Ollama's environment", async () => {
     const { state, options } = ollama();
-    const env = { PATH: "/usr/bin", ANTHROPIC_API_KEY: "test-key-not-real", OPENAI_API_KEY: "test-key-not-real", ACME_AUTH_TOKEN: "x" };
+    const env = {
+      PATH: "/usr/bin",
+      HOME: "/home/a",
+      OLLAMA_MODELS: "/m",
+      ANTHROPIC_API_KEY: "test-key-not-real",
+      OPENAI_API_KEY: "test-key-not-real",
+      ACME_AUTH_TOKEN: "x",
+      AWS_ACCESS_KEY_ID: "x",
+      AWS_SECRET_ACCESS_KEY: "x",
+      AWS_SESSION_TOKEN: "x",
+      DOCK_API_TOKEN: "x",
+    };
     expect(await main({ ...options, env })).toBe(EXIT.ready);
+    // The three Ollama commands: the version check (run), then serve and pull (launch).
+    expect(state.calls).toEqual(["ollama serve", `ollama pull ${DEFAULT_MODEL}`]);
     for (const seen of [state.runEnv, ...state.envs]) {
       expect(seen.PATH).toBe("/usr/bin");
+      expect(seen.HOME).toBe("/home/a");
+      expect(seen.OLLAMA_MODELS).toBe("/m");
       expect(Object.keys(seen).filter((name) => /KEY|TOKEN/.test(name))).toEqual([]);
     }
     expect(state.envs).toHaveLength(2);
@@ -114,5 +129,10 @@ describe("local-model", () => {
 
   it("keeps the variables Ollama needs", () => {
     expect(withoutProviderKeys({ HOME: "/home/a", OLLAMA_MODELS: "/m", OPENAI_BASE_URL: "x", GOOGLE_API_KEY: "y" })).toEqual({ HOME: "/home/a", OLLAMA_MODELS: "/m" });
+  });
+
+  it("strips cloud credentials and API tokens too", () => {
+    const env = { PATH: "/usr/bin", AWS_ACCESS_KEY_ID: "a", AWS_SECRET_ACCESS_KEY: "b", AWS_SESSION_TOKEN: "c", AWS_REGION: "eu-west-2", DOCK_API_TOKEN: "d" };
+    expect(withoutProviderKeys(env)).toEqual({ PATH: "/usr/bin", AWS_REGION: "eu-west-2" });
   });
 });

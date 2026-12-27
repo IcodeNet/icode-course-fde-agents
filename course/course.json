@@ -46,41 +46,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "module-01-server",
-      "title": "Module 1 · An MCP server for the customer's system (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-02-securing",
-      "title": "Module 2 · Securing the server: HTTP, sign-in and least privilege (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-03-sign-in",
-      "title": "Module 3 · Signing in to the customer's systems (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-04-approval",
-      "title": "Module 4 · Human approval for changes to real systems (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-05-agent-sdk",
-      "title": "Module 5 · The Claude Agent SDK (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-06-subagents-skills",
-      "title": "Module 6 · Sub-agents and agent skills (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-07-capstone",
-      "title": "Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator (planned)",
-      "exercises": []
     }
   ]
 }

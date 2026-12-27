@@ -33,6 +33,8 @@ None of this is the model misbehaving. Each reply is a reasonable reading of the
 - **The listing** (`tools/list`): each tool's name, description, input schema and **annotations**. Annotations are hints the server gives about a tool: `read_only_hint` (it changes nothing), `destructive_hint` (it can delete or overwrite), `idempotent_hint` (calling it twice is the same as once) and `open_world_hint` (it reaches outside systems). They are claims, not guarantees: `bay_plan` says it is read-only, which is true, and it still returns another depot's data. A tool that makes no claim at all is the first thing to ask the customer about.
 - **A call** (`tools/call`): what a result really holds. The review calls only harmless probes (`PROBES`): a `SELECT` on a table that does not exist, and one bay plan.
 
+If you come from LangChain lesson 12: that lesson uses mcp 1.x. In mcp 2.x, `FastMCP` is `MCPServer` (from `mcp.server.mcpserver`), you connect with `mcp.Client` instead of `MultiServerMCPClient`, and annotation fields are snake_case in Python (`read_only_hint`, where the protocol and lesson 12 say `readOnlyHint`).
+
 In the [MCP Python SDK](https://pypi.org/project/mcp/) 2.x, `Client(server)` connects to an `MCPServer` object in memory, with no child process and no network, which is how every test in this course talks to a server. `await client.list_tools()` returns a result whose `.tools` is a list of `Tool`, with `.name`, `.input_schema` (a dictionary of JSON Schema) and `.annotations` (a `ToolAnnotations`, or `None`). `await client.call_tool(name, arguments)` returns a result whose `.content` is a list of content blocks; `result_text` joins the text ones. `server.settings.auth` is `None` when the server asks no caller to sign in.
 
 **The five kinds of finding.** Each names the module that fixes it.
@@ -99,7 +101,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds `Finding`, the rules as constants (`FREE_FORM_NAMES`, `MAX_RESULT_CHARS`, `SECRET`, `PROBES`), and the given helpers `tool_calls`, `result_text`, `replay` and `recorded`. The first four tests pass from the start: they show what the model does with the demo server. Write two functions, and read `test_main.py` first:
+`main.py` holds `Finding`, the rules as constants (`FREE_FORM_NAMES`, `MAX_RESULT_CHARS`, `SECRET`, `PROBES`), and the given helpers `tool_calls`, `result_text`, `replay` and `recorded`. Six tests pass from the start: four show what the model does with the demo server, and two check the rules you are given (each finding's module, and that the probes only read). Write two functions, and read `test_main.py` first:
 
 - `listing_findings(tools)` checks the listing alone, tool by tool: free-form input, and a change the tool does not declare.
 - `review(server, probes)` is async: it connects with `Client(server)`, lists the tools, refuses a probe for a tool that is not listed, calls each probe, checks each result for a secret and for size, and ends with the sign-in check.

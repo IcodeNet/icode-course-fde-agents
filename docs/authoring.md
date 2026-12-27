@@ -34,7 +34,7 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `02` | 0.2 | The demo server the depot already has |
 | `09` | 0.3 | Recap: what we learned (Module 0) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 7; they are reserved here as each module is written. Until then, `course/course.json` lists each planned module with no steps and "(planned)" at the end of its title, and `tests/test_steps.py` checks it.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 7; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
 
 ## Plan the course
 
@@ -61,7 +61,7 @@ The workshop also has a home page, which opens before any step. It shows `course
    - `README.md`: `# <title>`, then `## Concept`, `## Theory`, `## Check questions` (3–5 `question` blocks), `## Hands-on` and `## Recap and next`.
    - `problem/main.py`: every function to write raises `NotImplementedError("Not implemented: <name>")`.
    - `problem/test_main.py`: pytest tests that are the specification. They need no network, no key and no money: the model is played by recorded replies or replies made in the test (below).
-   - `problem/recorded.json`, when the step replays replies: each entry is `{"status": ..., "headers": {...}, "body": {...}}`, with the body in the exact shape the provider's API sends and synthetic ids (`msg_acme_…`, `req_acme_…`).
+   - `problem/recorded.json`, when the step replays model replies: a top-level `"_about"` note that says the replies are invented, and one entry per recorded turn, `{"asked": "<what the person asked>", "reply": {...}}`, with the reply in the exact shape of the Anthropic Messages API (`type` "message", `role` "assistant", `content` blocks of `text` and `tool_use`, a `stop_reason`) and synthetic ids (`msg_acme_…`, `toolu_acme_…`). `tests/test_steps.py` reads exactly this shape. A step that plays a model through an SDK's fake HTTP transport keeps its HTTP fixtures (`{"status", "headers", "body"}`) in a file of its own, and extends that test when it is written.
    - `problem/pytest.ini`: `[pytest]` with `addopts = --tb=short`.
    - `solution/`: the same files, with a passing `main.py`. Every other file is identical to `problem/`; `tests/test_steps.py` checks it.
 2. List the step in its module in `course/course.json`, in ascending ID order, before the module's recap.

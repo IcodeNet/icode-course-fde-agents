@@ -1,6 +1,7 @@
 """The shape of every step: shared tests and given files, starters that say "Not implemented", module blocks and
 recaps, sizes, recorded replies with synthetic ids, and no secrets."""
 
+import ast
 import json
 import re
 from pathlib import Path
@@ -40,14 +41,11 @@ def test_every_listed_step_that_is_not_a_recap_has_tests():
     assert sorted(set(listed_steps()) - set(recaps)) == HANDS_ON
 
 
-def test_each_written_module_owns_its_block_of_ids_and_ends_with_its_recap():
+def test_each_module_owns_its_block_of_ids_and_ends_with_its_recap():
     for number, module in enumerate(course()["modules"]):
         steps = [step for exercise in module["exercises"] for step in exercise["steps"]]
         assert module["title"].startswith(f"Module {number} · ")
-        if not steps:
-            # A module that is planned and not yet written is listed with no steps, and says so in its title.
-            assert module["title"].endswith("(planned)"), module["title"]
-            continue
+        assert steps, module["title"]
         assert all(step[0] == str(number) for step in steps), module["title"]
         assert steps == sorted(steps) and steps[-1] == f"{number}9", module["title"]
         assert lab(steps[-1]).get("isRecap") is True
@@ -69,13 +67,58 @@ def test_problem_and_solution_share_their_tests_and_given_files(step):
             assert path.read_bytes() == (solution / path.name).read_bytes(), f"{step}: {path.name}"
 
 
+# The functions the learner writes in each step. Every other function in a starter is given, and is the same as in the
+# solution. A new step adds its line here.
+LEARNER_FUNCTIONS = {
+    "01": ["scopes_for", "check_grant"],
+    "02": ["listing_findings", "review"],
+}
+
+
+def functions(path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+
+def only_raises_not_implemented(node, name):
+    body = node.body[1:] if ast.get_docstring(node) is not None else node.body
+    if len(body) != 1 or not isinstance(body[0], ast.Raise):
+        return False
+    call = body[0].exc
+    return (
+        isinstance(call, ast.Call)
+        and getattr(call.func, "id", None) == "NotImplementedError"
+        and len(call.args) == 1
+        and isinstance(call.args[0], ast.Constant)
+        and call.args[0].value == f"Not implemented: {name}"
+    )
+
+
+def test_every_hands_on_step_names_its_learner_functions():
+    assert sorted(LEARNER_FUNCTIONS) == HANDS_ON
+
+
 @pytest.mark.parametrize("step", HANDS_ON)
-def test_every_starter_function_says_not_implemented(step):
-    source = (EXERCISES / step / "problem" / "main.py").read_text(encoding="utf-8")
-    names = re.findall(r'raise NotImplementedError\("Not implemented: (\w+)"\)', source)
-    assert names
-    for name in names:
-        assert re.search(rf"def {name}[\[(]", source), name
+def test_every_learner_function_in_the_starter_only_says_not_implemented(step):
+    starter = functions(EXERCISES / step / "problem" / "main.py")
+    solution = functions(EXERCISES / step / "solution" / "main.py")
+    for name in LEARNER_FUNCTIONS[step]:
+        assert name in starter and name in solution, f"{step}: {name}"
+        assert only_raises_not_implemented(starter[name], name), f"{step}: {name} in the starter"
+        assert not only_raises_not_implemented(solution[name], name), f"{step}: {name} in the solution"
+    # Every other function is given: the same in the starter and the solution.
+    for name, node in starter.items():
+        if name not in LEARNER_FUNCTIONS[step]:
+            assert not only_raises_not_implemented(node, name), f"{step}: {name} is a stub but not a learner function"
+            assert ast.dump(node) == ast.dump(solution[name]), f"{step}: the given {name} differs from the solution"
+
+
+def test_the_stub_check_tells_a_stub_from_a_solution():
+    stub = ast.parse('def f():\n    """Doc."""\n    raise NotImplementedError("Not implemented: f")\n').body[0]
+    done = ast.parse('def f():\n    """Doc."""\n    return 1\n').body[0]
+    wrong_name = ast.parse('def f():\n    raise NotImplementedError("Not implemented: g")\n').body[0]
+    assert only_raises_not_implemented(stub, "f")
+    assert not only_raises_not_implemented(done, "f") and not only_raises_not_implemented(wrong_name, "f")
 
 
 @pytest.mark.parametrize("step", HANDS_ON)
