@@ -20,7 +20,7 @@ export const TOOLS = ["uv", "ruff", "mypy"];
 // The libraries that the lessons import, by package name and by the name Python imports them as: the MCP Python SDK
 // (servers, clients and an in-memory connection between them for tests), Pydantic (typed tool inputs and results)
 // and httpx2 (calls to a customer's HTTP API).
-// Each module adds the libraries it uses when it is written (LangChain and the Claude Agent SDK come with later modules);
+// Each module adds the libraries it uses when it is written;
 // docs/course-plan.md lists them. The doctor imports each.
 export const LIBRARIES = {
   mcp: "mcp",
@@ -33,6 +33,8 @@ export const LIBRARIES = {
   starlette: "starlette",
   // Module 4: a paused run per proposal, with a deadline (LangGraph's interrupts and checkpoints).
   langgraph: "langgraph",
+  // Module 5: Claude Code's agent loop from Python. The package carries the Claude Code program; no test starts it.
+  "claude-agent-sdk": "claude_agent_sdk",
 };
 // Ollama is optional: no test needs it. It runs a free model on this computer for a learner who wants to try a real
 // one, and `npm run local-model` prepares it. 11434 is Ollama's own default port.

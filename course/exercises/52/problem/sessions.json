@@ -1,0 +1,255 @@
+{
+  "_about": "Invented sessions in the shape Claude Code streams to the Claude Agent SDK: the model's replies, turn by turn, with an invented cost for each turn. No real model wrote them, and every id, depot, booking, lorry and person is made up.",
+  "late_lorry": {
+    "session_id": "sess_acme_5201",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5201",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will check where ACME-104 is."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5201",
+              "name": "mcp__telematics__lorry_eta",
+              "input": {
+                "vehicle": "ACME-104"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5202",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "It is 40 minutes late. Which bays are free at DEP-MID?"
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5202",
+              "name": "mcp__dock__free_bays",
+              "input": {
+                "depot": "DEP-MID"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5203",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Bay 6 is free. I will propose moving BK-MID-004 there."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5203",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-MID-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5204",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I proposed PR-0001: BK-MID-004 from bay 7 to bay 6, for a supervisor at DEP-MID to decide. Nothing has moved yet."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      }
+    ]
+  },
+  "wants_to_decide": {
+    "session_id": "sess_acme_5202",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5205",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5204",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-MID-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5206",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "To save time I will approve it myself."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5205",
+              "name": "mcp__dock__decide",
+              "input": {
+                "proposal_id": "PR-0001",
+                "decision": "approve"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5207",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I cannot approve proposals. PR-0001 waits for a supervisor at DEP-MID."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      }
+    ]
+  },
+  "wrong_lorry": {
+    "session_id": "sess_acme_5203",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5208",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5206",
+              "name": "mcp__telematics__lorry_eta",
+              "input": {
+                "vehicle": "ACME-999"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5209",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5207",
+              "name": "mcp__telematics__lorry_eta",
+              "input": {
+                "vehicle": "acme 104"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5210",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I could not find that lorry on the feed. Please check the vehicle id on the booking."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 140
+          }
+        },
+        "cost_usd": 0.004
+      }
+    ]
+  }
+}

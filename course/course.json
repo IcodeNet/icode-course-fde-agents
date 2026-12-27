@@ -176,6 +176,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-05-agent-sdk",
+      "title": "Module 5 · The Claude Agent SDK",
+      "exercises": [
+        {
+          "id": "agent-loop",
+          "title": "The agent loop as a library",
+          "steps": [
+            "50"
+          ]
+        },
+        {
+          "id": "tools-and-servers",
+          "title": "Your tools and your server",
+          "steps": [
+            "52"
+          ]
+        },
+        {
+          "id": "permissions-and-hooks",
+          "title": "Permissions and hooks",
+          "steps": [
+            "54"
+          ]
+        },
+        {
+          "id": "langgraph-or-sdk",
+          "title": "LangGraph or the Agent SDK",
+          "steps": [
+            "56"
+          ]
+        },
+        {
+          "id": "module-05-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "59"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -21,7 +21,7 @@ Module 6   sub-agents and agent skills: narrow helpers, the customer's procedure
 Module 7   capstone (advanced): the acme-freight depot and fleet coordinator
 ```
 
-Modules 0, 1, 2 and 4 are written. Modules 3 and 5 to 7 are coming, and are described in [the course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md). Each module starts with what the module before it leaves unsolved.
+Modules 0, 1, 2, 4 and 5 are written. Modules 3, 6 and 7 are coming, and are described in [the course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md). Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
@@ -58,7 +58,7 @@ How they differ:
 |---|---|---|
 | 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) | Projects, checks, validation, tests, calls to other systems and a service | Written |
 | 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely: shapes, tools, streams, failures, cost and a switch of provider | Being written |
-| **3. MCP servers and agent skills for customer systems (this course)** | Giving agents safe access to a customer's systems | Modules 0, 1, 2 and 4 written |
+| **3. MCP servers and agent skills for customer systems (this course)** | Giving agents safe access to a customer's systems | Modules 0, 1, 2, 4 and 5 written |
 | 4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) | Finding the right passage in a customer's own documents, for the people allowed to see it | Coming soon |
 | 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | Coming soon |
 | 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Coming soon |

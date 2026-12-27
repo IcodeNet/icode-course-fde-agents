@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "LangGraph or the Agent SDK",
+  "description": "Build the depot task as a LangGraph graph, the loop that Claude Code runs for the Agent SDK written out, play the same recorded replies both ways against the same dock server, and compare the two runs call by call, their cost, and what each gives you: control, testing and where it can run.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement build_graph, sdk_trace, graph_trace and graph_cost in main.py, then run the tests."
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Permissions and hooks",
+  "description": "Decide in code what the Agent SDK coordinator may do: a can_use_tool callback for the calls no rule allows, a PreToolUse hook that refuses the act tier whatever the permission mode, set to block when it fails, and PostToolUse and PostToolUseFailure hooks that write one line per tool call in the agent's own log, once, with typed arguments only.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement agent_line, make_check_tool, make_refuse_act, make_record_outcome and coordinator_options in main.py, then run the tests."
+}

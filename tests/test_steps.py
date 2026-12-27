@@ -87,6 +87,10 @@ LEARNER_FUNCTIONS = {
     "42": ["fingerprint", "still_true", "decide_exact"],
     "44": ["confirmation_message", "outcome_of", "make_dock_server"],
     "46": ["build_graph", "answer", "deadline_check"],
+    "50": ["coordinator_options", "run_agent", "summary_line"],
+    "52": ["make_telematics_server", "full_name", "coordinator_options", "remote_dock_config", "describe"],
+    "54": ["agent_line", "make_check_tool", "make_refuse_act", "make_record_outcome", "coordinator_options"],
+    "56": ["build_graph", "sdk_trace", "graph_trace", "graph_cost"],
 }
 
 
@@ -195,6 +199,56 @@ def test_every_recorded_reply_is_invented_with_synthetic_ids(step):
             assert block["type"] in {"text", "tool_use"}, f"{step}: {name}"
             if block["type"] == "tool_use":
                 assert block["id"].startswith("toolu_acme_") and isinstance(block["input"], dict), f"{step}: {name}"
+
+
+@pytest.mark.parametrize(
+    "step", [step for step in HANDS_ON if (EXERCISES / step / "problem" / "sessions.json").exists()]
+)
+def test_every_recorded_session_is_invented_with_synthetic_ids(step):
+    # A recorded Claude Code session (Module 5 on): turns of model replies, each with an invented cost.
+    sessions = json.loads((EXERCISES / step / "problem" / "sessions.json").read_text(encoding="utf-8"))
+    assert "Invented" in sessions.pop("_about", ""), f"{step}: sessions.json has no _about note"
+    for name, session in sessions.items():
+        assert session["session_id"].startswith("sess_acme_"), f"{step}: {name}"
+        assert session["turns"], f"{step}: {name} has no turns"
+        for turn in session["turns"]:
+            reply = turn["reply"]
+            assert reply["type"] == "message" and reply["role"] == "assistant", f"{step}: {name}"
+            assert reply["id"].startswith("msg_acme_"), f"{step}: {name} uses a synthetic id"
+            assert reply["stop_reason"] in {"end_turn", "tool_use", "max_tokens"}, f"{step}: {name}"
+            assert isinstance(turn["cost_usd"], float) and 0 <= turn["cost_usd"] < 1, f"{step}: {name}"
+            for block in reply["content"]:
+                assert block["type"] in {"text", "tool_use"}, f"{step}: {name}"
+                if block["type"] == "tool_use":
+                    assert block["id"].startswith("toolu_acme_") and isinstance(block["input"], dict)
+            ends_with_a_tool = reply["content"][-1]["type"] == "tool_use"
+            assert (reply["stop_reason"] == "tool_use") == ends_with_a_tool, f"{step}: {name}"
+
+
+# Module 5 gives the same files to each of its steps: one recorded Claude Code, and step 4.1's dock server.
+MODULE_5_GIVEN = {
+    "replay.py": ["50", "52", "54", "56"],
+    "dock.py": ["40", "52", "54", "56"],
+    "access.py": ["40", "52", "54", "56"],
+    "audit.py": ["40", "52", "54", "56"],
+    "dock_server.py": ["52", "54", "56"],
+    "sessions.json": ["54", "56"],
+}
+
+
+@pytest.mark.parametrize("name", sorted(MODULE_5_GIVEN))
+def test_module_5_gives_the_same_files_to_each_step(name):
+    copies = {(EXERCISES / step / "solution" / name).read_bytes() for step in MODULE_5_GIVEN[name]}
+    assert len(copies) == 1, name
+
+
+def test_step_5_4s_coordinator_is_step_5_3s_solution():
+    import ast
+
+    given = functions(EXERCISES / "56" / "solution" / "coordinator.py")
+    solved = functions(EXERCISES / "54" / "solution" / "main.py")
+    for name, node in given.items():
+        assert ast.dump(node) == ast.dump(solved[name]), name
 
 
 def test_the_offline_guard_refuses_a_connection_to_another_computer():
