@@ -279,3 +279,25 @@ def test_an_approval_through_the_server_without_a_fingerprint_is_refused():
         "An approval needs the fingerprint that show_change gives. Call show_change first."
     )
     assert yard.proposals["PR-0001"].status == "waiting" and yard.bookings["BK-MID-004"].bay == 7
+
+
+# The proposal's own rule: who may decide and until when (step 4.4 sets it).
+
+
+def test_after_an_escalation_a_depot_supervisor_may_not_decide_exactly_either():
+    yard = sample_yard()
+    proposal = proposed(yard)
+    proposal.needs = "dock:approve-regional"
+    with pytest.raises(Refused, match="needs the scope dock:approve-regional"):
+        decide_exact(yard, "PR-0001", "approve", fp(yard, proposal), SUP, T0 + 60)
+    regional = SUP.model_copy(update={"subject": "emp-0907", "scopes": ["dock:approve", "dock:approve-regional"]})
+    assert decide_exact(yard, "PR-0001", "approve", fp(yard, proposal), regional, T0 + 60).status == "done"
+
+
+def test_a_decision_after_the_proposals_deadline_does_not_count_exactly_either():
+    yard = sample_yard()
+    proposal = proposed(yard)
+    proposal.decide_by = T0 + 15 * 60
+    with pytest.raises(ToolError, match=r"^PR-0001 passed its deadline; the deadline check passes it on\.$"):
+        decide_exact(yard, "PR-0001", "approve", fp(yard, proposal), SUP, T0 + 15 * 60 + 1)
+    assert yard.bookings["BK-MID-004"].bay == 7

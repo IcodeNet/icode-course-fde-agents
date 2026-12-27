@@ -56,6 +56,10 @@ class Proposal:
     decider: str | None = None  # the deciding person's subject, for the record and the four-eyes rule
     decided_at: float | None = None  # seconds since 1 January 1970
     proposed_at: float = 0.0  # seconds since 1 January 1970
+    # Who may decide, and until when. Every way to decide checks both. Step 4.4 sets them: decide_by when a
+    # proposal's run starts, and, when nobody decides in time, needs becomes the regional scope with a new decide_by.
+    needs: str = "dock:approve"  # the scope a decider must hold
+    decide_by: float | None = None  # no decision counts after this time; None means no deadline
 
 
 @dataclass

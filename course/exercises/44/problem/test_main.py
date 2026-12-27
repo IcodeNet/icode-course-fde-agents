@@ -289,3 +289,28 @@ def test_a_refusal_before_the_form_and_a_decision_after_it_each_write_one_line()
         ("emp-2214", "failed"),
         ("emp-2214", "done"),
     ]
+
+
+# The proposal's own rule: who may decide and until when (step 4.4 sets it).
+
+
+def test_after_an_escalation_a_depot_supervisor_is_not_asked():
+    yard = waiting_yard()
+    yard.proposals["PR-0001"].needs = "dock:approve-regional"
+    seen: list[types.ElicitRequestParams] = []
+    result = confirm(yard, person("accept", {"approve": True}, seen))
+    assert result.is_error and "needs the scope dock:approve-regional" in text(result) and seen == []
+    regional = ("acme-ops-chat", "dock:approve dock:approve-regional", "DEP-MID", "emp-0907", "R. Manager")
+    assert confirm(yard, person("accept", {"approve": True}), who=regional).structured_content["status"] == "done"
+
+
+def test_a_yes_after_the_proposals_deadline_does_not_count():
+    yard = waiting_yard()
+    yard.proposals["PR-0001"].decide_by = T0 + 30
+
+    async def late(context: Any, params: types.ElicitRequestParams) -> types.ElicitResult:
+        return types.ElicitResult(action="accept", content={"approve": True})
+
+    result = confirm(yard, late, now=T0 + 60)
+    assert result.is_error and text(result).endswith("PR-0001 passed its deadline; the deadline check passes it on.")
+    assert yard.bookings["BK-MID-004"].bay == 7

@@ -71,9 +71,10 @@ def still_true(yard: Yard, proposal: Proposal) -> str | None:
     raise NotImplementedError("Not implemented: still_true")
 
 
-def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
+def check_decider(yard: Yard, proposal_id: str, caller: Caller, at: float) -> Proposal:
     """Step 4.1's checks: the approve scope, a named person, the proposal, its depot, not the same person (by
-    subject), still waiting. Given."""
+    subject), still waiting. Then the proposal's own rule (step 4.4): require_scope(caller, proposal.needs), and no
+    decision after proposal.decide_by. Given."""
     require_scope(caller, "dock:approve")
     if not caller.name:
         raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
@@ -85,6 +86,9 @@ def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")
     if proposal.status != "waiting":
         raise ToolError(f"{proposal_id} is already {proposal.status}.")
+    require_scope(caller, proposal.needs)
+    if proposal.decide_by is not None and at > proposal.decide_by:
+        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
     return proposal
 
 

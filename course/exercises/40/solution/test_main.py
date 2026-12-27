@@ -267,3 +267,35 @@ def test_each_tool_says_its_tier():
     assert hints["waiting"].read_only_hint is True
     assert hints["propose_move"].read_only_hint is False and hints["propose_move"].destructive_hint is False
     assert hints["decide"].destructive_hint is True
+
+
+# The proposal's own rule: who may decide and until when (step 4.4 sets it).
+
+REGIONAL = SUP.model_copy(
+    update={"subject": "emp-0907", "name": "R. Manager", "scopes": ["dock:approve", "dock:approve-regional"]}
+)
+
+
+def test_after_an_escalation_a_depot_supervisor_may_not_decide_on_the_screen():
+    yard = sample_yard()
+    proposal = proposed(yard)
+    proposal.needs = "dock:approve-regional"
+    with pytest.raises(Refused, match="needs the scope dock:approve-regional"):
+        decide(yard, "PR-0001", "approve", SUP, T0)
+    assert proposal.status == "waiting" and yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_after_an_escalation_the_regional_manager_decides_on_the_screen():
+    yard = sample_yard()
+    proposal = proposed(yard)
+    proposal.needs = "dock:approve-regional"
+    assert decide(yard, "PR-0001", "approve", REGIONAL, T0).decider == "emp-0907"
+
+
+def test_a_decision_after_the_proposals_deadline_does_not_count():
+    yard = sample_yard()
+    proposal = proposed(yard)
+    proposal.decide_by = T0
+    with pytest.raises(ToolError, match=r"^PR-0001 passed its deadline; the deadline check passes it on\.$"):
+        decide(yard, "PR-0001", "approve", SUP, T0 + 1)
+    assert decide(yard, "PR-0001", "reject", SUP, T0).status == "rejected"  # exactly at the deadline is in time

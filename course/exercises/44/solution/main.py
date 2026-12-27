@@ -54,8 +54,10 @@ def change_of(yard: Yard, proposal: Proposal) -> dict[str, Any]:
     }
 
 
-def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
-    """Step 4.1's checks of who may decide, with the four-eyes rule by subject, and that it is still waiting. Given."""
+def check_decider(yard: Yard, proposal_id: str, caller: Caller, at: float) -> Proposal:
+    """Step 4.1's checks of who may decide, with the four-eyes rule by subject, and that it is still waiting. Then
+    the proposal's own rule (step 4.4): require_scope(caller, proposal.needs), and no decision after
+    proposal.decide_by. Given."""
     require_scope(caller, "dock:approve")
     if not caller.name:
         raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
@@ -67,6 +69,9 @@ def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")
     if proposal.status != "waiting":
         raise ToolError(f"{proposal_id} is already {proposal.status}.")
+    require_scope(caller, proposal.needs)
+    if proposal.decide_by is not None and at > proposal.decide_by:
+        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
     return proposal
 
 
@@ -141,7 +146,7 @@ def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = tim
             capabilities = ctx.client_capabilities
             if capabilities is None or capabilities.elicitation is None:
                 raise ToolError(NO_FORM)
-            proposal = check_decider(yard, proposal_id, caller)
+            proposal = check_decider(yard, proposal_id, caller, now())
         except ToolError as error:
             outcome: Outcome = "refused" if isinstance(error, Refused) else "failed"
             audit.write(audit_line(caller, "confirm_move", {"proposal_id": proposal_id}, outcome, now()))
@@ -155,7 +160,7 @@ def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = tim
         """Ask the supervisor using this client to approve or reject a proposal, here and now."""
 
         async def work(caller: Caller) -> Confirmation:
-            proposal = check_decider(yard, proposal_id, caller)
+            proposal = check_decider(yard, proposal_id, caller, now())
             outcome = outcome_of(answer)
             if outcome == "approved":
                 reason = no_longer_true(yard, proposal, now())

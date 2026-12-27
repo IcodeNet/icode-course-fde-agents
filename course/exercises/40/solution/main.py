@@ -86,6 +86,8 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
     5. The caller's subject is the proposal's proposer, whatever program either of them used:
        Refused("You proposed <id>; another person decides it.").
     6. A proposal that is not "waiting": ToolError("<id> is already <status>.").
+    7. require_scope(caller, proposal.needs): after an escalation (step 4.4) only the regional transport manager.
+    8. A proposal past its decide_by: ToolError("<id> passed its deadline; the deadline check passes it on.").
     Then "reject" sets the status to "rejected"; "approve" calls carry_out. Either way decided_by is the caller's
     name, decider the caller's subject and decided_at `at`.
     """
@@ -100,6 +102,9 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")
     if proposal.status != "waiting":
         raise ToolError(f"{proposal_id} is already {proposal.status}.")
+    require_scope(caller, proposal.needs)
+    if proposal.decide_by is not None and at > proposal.decide_by:
+        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
     proposal.decided_by = caller.name
     proposal.decider = caller.subject
     proposal.decided_at = at

@@ -646,13 +646,13 @@ PLANTED = [
     (
         "44",
         "the person is asked before the checks",
-        "            proposal = check_decider(yard, proposal_id, caller)\n        except",
+        "            proposal = check_decider(yard, proposal_id, caller, now())\n        except",
         "            proposal = yard.proposals[proposal_id]\n        except",
     ),
     (
         "44",
         "the body does not check who decides again",
-        "            proposal = check_decider(yard, proposal_id, caller)\n            outcome",
+        "            proposal = check_decider(yard, proposal_id, caller, now())\n            outcome",
         "            proposal = yard.proposals[proposal_id]\n            outcome",
     ),
     (
@@ -724,7 +724,7 @@ PLANTED = [
     (
         "46",
         "an expired proposal keeps waiting",
-        '        yard.proposals[proposal_id].status = "expired"\n',
+        '        yard.proposals[proposal_id].status = "expired"  # last, after the notice and the line\n',
         "",
     ),
     (
@@ -736,8 +736,8 @@ PLANTED = [
     (
         "46",
         "a depot supervisor decides after the escalation",
-        '        if run["level"] == 2:\n            require_scope(caller, REGIONAL_SCOPE)\n',
-        "",
+        "        require_scope(caller, proposal.needs)\n        reply",
+        "        reply",
     ),
     (
         "46",
@@ -766,8 +766,8 @@ PLANTED = [
     (
         "46",
         "expire overwrites a decision made on the screen",
-        '        elsewhere = decided_elsewhere(yard.proposals[proposal_id])\n        if elsewhere is not None:\n            return elsewhere\n        yard.proposals[proposal_id].status = "expired"',
-        '        yard.proposals[proposal_id].status = "expired"',
+        '        elsewhere = decided_elsewhere(yard.proposals[proposal_id])\n        if elsewhere is not None:\n            return elsewhere\n        event = f"{proposal_id}:expired"',
+        '        event = f"{proposal_id}:expired"',
     ),
     (
         "46",
@@ -784,8 +784,8 @@ PLANTED = [
     (
         "46",
         "a retried escalation writes a second audit line",
-        '        audit.write(line, event=event)\n        return {"level"',
-        '        audit.write(line)\n        return {"level"',
+        "        audit.write(line, event=event)\n        proposal = yard.proposals[proposal_id]",
+        "        audit.write(line)\n        proposal = yard.proposals[proposal_id]",
     ),
     (
         "46",
@@ -796,14 +796,14 @@ PLANTED = [
     (
         "46",
         "an escalation writes no audit line",
-        '        audit.write(line, event=event)\n        return {"level"',
-        '        return {"level"',
+        "        audit.write(line, event=event)\n        proposal = yard.proposals[proposal_id]",
+        "        proposal = yard.proposals[proposal_id]",
     ),
     (
         "46",
         "an expiry writes no audit line",
-        '        audit.write(line, event=event)\n        return {"outcome": "expired"}',
-        '        return {"outcome": "expired"}',
+        '        audit.write(line, event=event)\n        yard.proposals[proposal_id].status = "expired"',
+        '        yard.proposals[proposal_id].status = "expired"',
     ),
     (
         "46",
@@ -828,6 +828,72 @@ PLANTED = [
         "an answer resumes without durability sync",
         'thread(proposal_id), durability="sync"))',
         "thread(proposal_id)))",
+    ),
+    (
+        "40",
+        "the escalated scope is not checked on the screen",
+        "    require_scope(caller, proposal.needs)\n    if proposal.decide_by",
+        "    if proposal.decide_by",
+    ),
+    (
+        "40",
+        "a decision after the deadline counts on the screen",
+        '    if proposal.decide_by is not None and at > proposal.decide_by:\n        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")\n    proposal.decided_by',
+        "    proposal.decided_by",
+    ),
+    (
+        "42",
+        "decide_exact ignores the escalated scope",
+        "    require_scope(caller, proposal.needs)\n",
+        "",
+    ),
+    (
+        "42",
+        "decide_exact ignores the proposal's deadline",
+        '    if proposal.decide_by is not None and at > proposal.decide_by:\n        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")\n',
+        "",
+    ),
+    (
+        "44",
+        "confirm_move ignores the escalated scope",
+        "    require_scope(caller, proposal.needs)\n",
+        "",
+    ),
+    (
+        "44",
+        "confirm_move ignores the proposal's deadline",
+        '    if proposal.decide_by is not None and at > proposal.decide_by:\n        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")\n',
+        "",
+    ),
+    (
+        "46",
+        "the escalation does not hand the decision on",
+        '        proposal.needs, proposal.decide_by = REGIONAL_SCOPE, run["deadline"] + DEADLINE_SECONDS\n',
+        "",
+    ),
+    (
+        "46",
+        "an answer checked at an older level counts",
+        '        if run.get("checked_level") != run["level"]:',
+        "        if False:",
+    ),
+    (
+        "46",
+        "expire sets the status before the notice",
+        '        event = f"{proposal_id}:expired"\n        text = f"{proposal_id} expired: nobody decided in 30 minutes.',
+        '        yard.proposals[proposal_id].status = "expired"\n        event = f"{proposal_id}:expired"\n        text = f"{proposal_id} expired: nobody decided in 30 minutes.',
+    ),
+    (
+        "46",
+        "rejected is not safe to run twice",
+        '        if proposal.status == "rejected" and by_this_run(proposal, run):\n            return {"outcome": "rejected"}\n',
+        "",
+    ),
+    (
+        "46",
+        "the carry-on resume is not durable",
+        '            app.invoke(None, thread(proposal_id), durability="sync")',
+        "            app.invoke(None, thread(proposal_id))",
     ),
 ]
 

@@ -16,7 +16,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** An approval by id can carry out a change the yard no longer matches: a booking that has moved, or a bay that was taken.
 - **Our approach.** The supervisor's decision carries a fingerprint of the exact change, including the booking's version; the server refuses a different change, a changed booking, a taken bay, a proposal older than an hour, and a second use. The fingerprint ties the decision to the content on file; who may decide is still the token's job.
-- **In production?** Yes, with the version check and the write as one step in the database (`UPDATE … WHERE version = n`). Expect "propose again" now and then, and show the agent's next proposal quickly.
+- **In production?** Yes, with the version check and the bay check part of the write: `UPDATE … WHERE version = n`, and a unique constraint on the depot, bay and time slot (or a lock on the bay), so a second booking into the same bay fails. Expect "propose again" now and then, and show the agent's next proposal quickly.
 
 ### 4.3 · Asking through the protocol
 
@@ -61,9 +61,10 @@ explanation: >-
 id: recap-permission-table
 prompt: In your own words, what does the permission table for the dock server look like at the end of Module 4?
 answer: >-
-  Read (bay plan, free bays, waiting proposals, the change on file): runs freely, for the caller's own depot. Draft
-  (propose a move): the coordinator, logged. Act (decide): a named supervisor of the depot, not the proposer, for the
-  exact change, once, logged, with escalation after 15 minutes.
+  Read (free bays, whoami): dock:read, for the caller's own depot. Waiting proposals and the change on file: the
+  supervisors (dock:approve). Draft (propose a move): the coordinator, with dock:propose, logged. Act (decide): a
+  named supervisor of the depot, not the proposer, for the exact change, once, logged; after 15 minutes the regional
+  transport manager (dock:approve-regional) instead, and after 30 nobody. Every call, refusals included, is logged.
 explanation: >-
   Tier, scope, who approves and what is logged: the four columns that edition 6 of the Forward Deployed newsletter
   asks for.

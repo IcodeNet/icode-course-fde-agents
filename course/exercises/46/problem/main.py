@@ -43,6 +43,7 @@ class Run(TypedDict, total=False):
     decided_by: str | None  # the person's name, for display
     decider: str | None  # the person's subject
     at: float  # when the run was resumed: the decision, or the deadline check
+    checked_level: int | None  # the level that answer checked the decider against
     outcome: Literal["done", "rejected", "expired", "already decided"]
     reason: str  # why an approved move expired, or how the proposal was decided outside the run
 
@@ -88,12 +89,38 @@ def carry_out(yard: Yard, proposal: Proposal) -> Booking:
     return booking
 
 
+def decide_on_screen(
+    yard: Yard, proposal_id: str, decision: Literal["approve", "reject"], caller: Caller, at: float
+) -> Proposal:
+    """Step 4.1's decide, as the supervisors' screen calls it, outside any run, with the proposal's own rule: its
+    needs scope and its decide_by. Given."""
+    require_scope(caller, "dock:approve")
+    if not caller.name:
+        raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
+    proposal = yard.proposals[proposal_id]
+    require_depot(caller, yard.bookings[proposal.booking_id].depot)
+    if caller.subject == proposal.proposer:
+        raise Refused(f"You proposed {proposal_id}; another person decides it.")
+    if proposal.status != "waiting":
+        raise ToolError(f"{proposal_id} is already {proposal.status}.")
+    require_scope(caller, proposal.needs)
+    if proposal.decide_by is not None and at > proposal.decide_by:
+        raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
+    proposal.decided_by, proposal.decider, proposal.decided_at = caller.name, caller.subject, at
+    if decision == "reject":
+        proposal.status = "rejected"
+    else:
+        carry_out(yard, proposal)
+    return proposal
+
+
 def build_graph(yard: Yard, outbox: Outbox, audit: AuditLog) -> StateGraph[Run]:
     """The graph of one proposal's run, uncompiled. Nodes and edges:
 
     Add each node with graph.add_node(name, node(function)). A node runs again from its start when a run resumes
     or is retried, so each one must be safe to run twice: a move happens once, and each notice and audit line is
-    sent with an event id, so it is sent once.
+    sent with an event id, so it is sent once. A node sends its notices and writes its lines first and changes the
+    proposal's status last, so a crash between the two leaves the proposal waiting and the node is retried in full.
 
     A proposal can be decided outside the run, on the supervisors' screen (step 4.1). So "approved", "rejected",
     "escalate" and "expire" each start by checking that the proposal is still "waiting" (after "approved" and
@@ -101,26 +128,30 @@ def build_graph(yard: Yard, outbox: Outbox, audit: AuditLog) -> StateGraph[Run]:
     nothing: outcome "already decided", reason "<id> is already <status>.", then END.
 
     - "wait": interrupt({"proposal_id": ..., "deadline": ..., "level": ...}), with nothing before it; the value it
-      resumes with is {"answer": Answer, "decided_by": str | None, "decider": str | None, "at": float}, which the
-      node returns into the state.
-    - After "wait": "approve" goes to "approved", "reject" to "rejected", "timeout" at level 1 to "escalate", and
-      "timeout" at level 2 to "expire".
+      resumes with is {"answer": Answer, "decided_by": str | None, "decider": str | None, "at": float, "level": the
+      level answer checked, or None for a timeout}, which the node returns into the state (the level as
+      checked_level).
+    - After "wait": "timeout" at level 1 goes to "escalate", and at level 2 to "expire". An "approve" or "reject"
+      whose checked_level is not the run's level goes back to "wait": the run was escalated after the decider was
+      checked. Otherwise "approve" goes to "approved" and "reject" to "rejected".
     - "approved", then END:
       1. Already done by this run (status "done" and decider and decided_at are the run's): outcome "done".
       2. Not "waiting": "already decided", as above.
-      3. still_true gives a reason: status "expired"; send COORDINATOR "<id> expired: <reason>" (event
-         "<id>:expired"); outcome "expired" with the reason.
+      3. still_true gives a reason: send COORDINATOR "<id> expired: <reason>" (event "<id>:expired"), then status
+         "expired"; outcome "expired" with the reason.
       4. Otherwise record who decided and when (decided_by, decider, decided_at from the run) and carry_out;
          outcome "done".
     - "rejected", then END: already rejected by this run: outcome "rejected"; not "waiting": "already decided";
       otherwise status "rejected", who decided and when; outcome "rejected".
     - "escalate": not "waiting": "already decided", then END. Otherwise send REGIONAL_MANAGER "<id> at <depot> waits
       for a decision: nobody decided in 15 minutes." (event "<id>:1:escalated"), write the audit line (SCHEDULER,
-      "deadline_check", {"proposal_id": id}, "escalated", the run's at) with the same event, and set level 2 and
-      deadline + DEADLINE_SECONDS; then back to "wait".
-    - "expire": not "waiting": "already decided". Otherwise status "expired"; send COORDINATOR "<id> expired:
-      nobody decided in 30 minutes. Propose again if it is still needed." (event "<id>:expired"); the audit line as
-      for escalate, with "expired" (event "<id>:expired"); outcome "expired". Then END.
+      "deadline_check", {"proposal_id": id}, "escalated", the run's at) with the same event, then hand the
+      decision on: the proposal's needs becomes REGIONAL_SCOPE and its decide_by deadline + DEADLINE_SECONDS, and
+      the run's level 2 and deadline + DEADLINE_SECONDS; then back to "wait". (The 1 in the event id is the level
+      that timed out.)
+    - "expire": not "waiting": "already decided". Otherwise send COORDINATOR "<id> expired: nobody decided in 30
+      minutes. Propose again if it is still needed." (event "<id>:expired"), write the audit line as for escalate,
+      with "expired" (event "<id>:expired"), then status "expired"; outcome "expired". Then END.
     START goes to "wait".
     """
     raise NotImplementedError("Not implemented: build_graph")
@@ -132,9 +163,11 @@ def thread(proposal_id: str) -> RunnableConfig:
 
 
 def start(app: CompiledStateGraph[Run], yard: Yard, outbox: Outbox, proposal_id: str, now: float) -> None:
-    """Start a proposal's run: level 1, deadline now + DEADLINE_SECONDS, and tell the depot's supervisors. Given."""
+    """Start a proposal's run: level 1, deadline now + DEADLINE_SECONDS (on the run and on the proposal's
+    decide_by), and tell the depot's supervisors. Given."""
     depot = yard.bookings[yard.proposals[proposal_id].booking_id].depot
     outbox.send(DEPOT_SUPERVISORS[depot], f"{proposal_id} at {depot} waits for your decision within 15 minutes.")
+    yard.proposals[proposal_id].decide_by = now + DEADLINE_SECONDS  # every way to decide stops counting then
     first: Run = {"proposal_id": proposal_id, "deadline": now + DEADLINE_SECONDS, "level": 1}
     app.invoke(first, thread(proposal_id), durability="sync")
 
@@ -185,9 +218,12 @@ def answer(
     (otherwise ToolError("<id> is not waiting for a decision.")); require_depot of the proposal's booking; not the
     same person as the proposer, by subject (Refused("You proposed <id>; another person decides it.")); `now` not
     after the run's deadline (otherwise ToolError("<id> passed its deadline; the deadline check passes it on."));
-    at level 2, where the run is escalated, require_scope REGIONAL_SCOPE, so only the regional transport manager
-    decides. Then resume the run with Command(resume={"answer": decision, "decided_by": the caller's name,
-    "decider": the caller's subject, "at": now}), with durability="sync", and return the run's final state.
+    require_scope(caller, proposal.needs), which escalate raises to REGIONAL_SCOPE, so after the escalation only the
+    regional transport manager decides. Then resume the run with Command(resume={"answer": decision, "decided_by":
+    the caller's name, "decider": the caller's subject, "at": now, "level": the run's level that was checked}), with
+    durability="sync". If the run was escalated in between, it goes back to "wait" with no outcome: raise
+    ToolError("<id> was escalated while you decided; the regional transport manager decides it."). Otherwise return
+    the run's final state.
     """
     raise NotImplementedError("Not implemented: answer")
 
