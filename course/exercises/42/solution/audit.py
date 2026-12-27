@@ -18,9 +18,17 @@ T = TypeVar("T")
 
 @dataclass
 class AuditLog:
-    lines: list[dict[str, Any]] = field(default_factory=list)
+    """The audit trail. A line written with an `event` id is written once, so a step that runs again after a crash
+    writes no second line for the same event."""
 
-    def write(self, line: dict[str, Any]) -> None:
+    lines: list[dict[str, Any]] = field(default_factory=list)
+    events: set[str] = field(default_factory=set)
+
+    def write(self, line: dict[str, Any], event: str | None = None) -> None:
+        if event is not None:
+            if event in self.events:
+                return
+            self.events.add(event)
         self.lines.append(line)
 
 

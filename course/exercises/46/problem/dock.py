@@ -18,7 +18,7 @@ DepotId = Annotated[
     Field(description="The depot: DEP-MID (the Midlands hub) or DEP-NW (the North West hub)."),
 ]
 BookingId = Annotated[str, Field(pattern=r"^BK-(MID|NW)-\d{3}$", description="A booking id, such as BK-MID-004.")]
-ProposalId = Annotated[str, Field(pattern=r"^PR-\d{4}$", description="A proposal id, such as PR-0001.")]
+ProposalId = Annotated[str, Field(pattern=r"^PR-\d{4,}$", description="A proposal id, such as PR-0001.")]
 BayNumber = Annotated[int, Field(ge=1, le=8, description="A bay number, from 1 to 8.")]
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 DRAFT = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
@@ -103,7 +103,7 @@ def propose(yard: Yard, booking_id: str, bay: int, proposed_by: str, proposer: s
     """Record a proposal and change nothing else, as in Modules 1 and 2. `proposer` is the caller's subject."""
     booking = yard.bookings.get(booking_id)
     if booking is None:
-        raise ToolError(f"No booking {booking_id} today. Call bay_plan to see the depot's bookings.")
+        raise ToolError(f"No booking {booking_id} today. Check the booking id and propose again.")
     if booking.bay == bay:
         raise ToolError(f"{booking_id} is already at bay {bay}. Choose another bay.")
     proposal_id = f"PR-{len(yard.proposals) + 1:04d}"

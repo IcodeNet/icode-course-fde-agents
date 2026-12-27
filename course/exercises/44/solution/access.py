@@ -12,6 +12,7 @@ SCOPES = {
     "dock:read": "see the bays and the bookings at a depot",
     "dock:propose": "suggest a change to a booking for a person to approve",
     "dock:approve": "approve or reject a change to a booking, as a supervisor",
+    "dock:approve-regional": "decide a change that waited too long at its depot, as the regional transport manager",
 }
 ASK_IT = "Ask Acme Freight's IT team."
 DEPOT_OF = {"MID": "DEP-MID", "NW": "DEP-NW"}

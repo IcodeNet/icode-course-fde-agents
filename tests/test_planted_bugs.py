@@ -551,7 +551,7 @@ PLANTED = [
         "40",
         "a decision writes no audit line",
         'await run("decide", {"proposal_id": proposal_id, "decision": decision}, work)',
-        "await work(current_caller())",
+        'await guard(AuditLog(), now)("decide", {"proposal_id": proposal_id, "decision": decision}, work)',
     ),
     (
         "42",
@@ -606,6 +606,18 @@ PLANTED = [
         "an approval does not record when",
         "    proposal.decided_by, proposal.decider, proposal.decided_at = caller.name, caller.subject, now\n    carry_out",
         "    proposal.decided_by, proposal.decider = caller.name, caller.subject\n    carry_out",
+    ),
+    (
+        "42",
+        "an approval without a fingerprint reaches decide_exact",
+        '            if decision == "approve" and fingerprint is None:\n                raise ToolError("An approval needs the fingerprint that show_change gives. Call show_change first.")\n',
+        "",
+    ),
+    (
+        "40",
+        "the read tools are not audited",
+        'await run("free_bays", {"depot": depot}, work)',
+        'await guard(AuditLog(), time.time)("free_bays", {"depot": depot}, work)',
     ),
     (
         "44",
@@ -688,7 +700,7 @@ PLANTED = [
     (
         "46",
         "the regional manager is not told",
-        "        outbox.send(REGIONAL_MANAGER, text)\n",
+        "        outbox.send(REGIONAL_MANAGER, text, event=event)\n",
         "",
     ),
     (
@@ -712,7 +724,7 @@ PLANTED = [
     (
         "46",
         "an expired proposal keeps waiting",
-        '        yard.proposals[run["proposal_id"]].status = "expired"\n',
+        '        yard.proposals[proposal_id].status = "expired"\n',
         "",
     ),
     (
@@ -723,35 +735,75 @@ PLANTED = [
     ),
     (
         "46",
-        "the approved node trusts the yard",
-        "        reason = reason or still_true(yard, proposal)\n",
+        "a depot supervisor decides after the escalation",
+        '        if run["level"] == 2:\n            require_scope(caller, REGIONAL_SCOPE)\n',
         "",
     ),
     (
         "46",
-        "the approved node does not check the status",
-        '        reason = f"{proposal.proposal_id} is already {proposal.status}." if proposal.status != "waiting" else None\n',
+        "the approved node trusts the yard",
+        "        reason = still_true(yard, proposal)\n",
         "        reason = None\n",
     ),
     (
         "46",
+        "approved overwrites a decision made on the screen",
+        "        elsewhere = decided_elsewhere(proposal)\n        if elsewhere is not None:\n            return elsewhere\n        reason = still_true",
+        "        reason = still_true",
+    ),
+    (
+        "46",
+        "rejected overwrites a decision made on the screen",
+        '        elsewhere = decided_elsewhere(proposal)\n        if elsewhere is not None:\n            return elsewhere\n        proposal.status = "rejected"',
+        '        proposal.status = "rejected"',
+    ),
+    (
+        "46",
+        "escalate ignores a decision made on the screen",
+        '        elsewhere = decided_elsewhere(yard.proposals[proposal_id])\n        if elsewhere is not None:\n            return elsewhere\n        event = f"{proposal_id}:1:escalated"',
+        '        event = f"{proposal_id}:1:escalated"',
+    ),
+    (
+        "46",
+        "expire overwrites a decision made on the screen",
+        '        elsewhere = decided_elsewhere(yard.proposals[proposal_id])\n        if elsewhere is not None:\n            return elsewhere\n        yard.proposals[proposal_id].status = "expired"',
+        '        yard.proposals[proposal_id].status = "expired"',
+    ),
+    (
+        "46",
         "the approved node is not safe to run twice",
-        '        if proposal.status == "done" and (proposal.decider, proposal.decided_at) == (run.get("decider"), run["at"]):\n            return {"outcome": "done"}\n',
+        '        if proposal.status == "done" and by_this_run(proposal, run):\n            return {"outcome": "done"}\n',
         "",
+    ),
+    (
+        "46",
+        "a retried escalation tells the regional manager again",
+        "        outbox.send(REGIONAL_MANAGER, text, event=event)",
+        "        outbox.send(REGIONAL_MANAGER, text)",
+    ),
+    (
+        "46",
+        "a retried escalation writes a second audit line",
+        '        audit.write(line, event=event)\n        return {"level"',
+        '        audit.write(line)\n        return {"level"',
+    ),
+    (
+        "46",
+        "a retried expiry tells the coordinator again",
+        "        outbox.send(COORDINATOR, text, event=event)",
+        "        outbox.send(COORDINATOR, text)",
     ),
     (
         "46",
         "an escalation writes no audit line",
-        "        audit.write(\n"
-        '            audit_line(SCHEDULER, "deadline_check", {"proposal_id": run["proposal_id"]}, "escalated", run["at"])\n'
-        "        )\n",
-        "",
+        '        audit.write(line, event=event)\n        return {"level"',
+        '        return {"level"',
     ),
     (
         "46",
         "an expiry writes no audit line",
-        '        audit.write(audit_line(SCHEDULER, "deadline_check", {"proposal_id": run["proposal_id"]}, "expired", run["at"]))\n',
-        "",
+        '        audit.write(line, event=event)\n        return {"outcome": "expired"}',
+        '        return {"outcome": "expired"}',
     ),
     (
         "46",
@@ -764,6 +816,18 @@ PLANTED = [
         "the answer does not say who decided",
         '"decider": caller.subject, "at": now}',
         '"decider": None, "at": now}',
+    ),
+    (
+        "46",
+        "a run stopped midway is never carried on",
+        '        if stopped_midway(app, proposal_id):\n            app.invoke(None, thread(proposal_id), durability="sync")\n            resumed.append(proposal_id)\n            continue\n',
+        "",
+    ),
+    (
+        "46",
+        "an answer resumes without durability sync",
+        'thread(proposal_id), durability="sync"))',
+        "thread(proposal_id)))",
     ),
 ]
 

@@ -26,6 +26,7 @@ DEPOT_SUPERVISORS = {
 }
 REGIONAL_MANAGER = "regional-transport@acme-freight.example"
 COORDINATOR = "coordinator@acme-freight.example"
+REGIONAL_SCOPE = "dock:approve-regional"  # who may decide once a run is escalated: the regional transport manager
 # The scheduled deadline check is a program; its audit lines name it as the caller.
 SCHEDULER = Caller(client_id="acme-deadline-check", scopes=[], depot=None, subject="acme-deadline-check")
 
@@ -37,22 +38,28 @@ class Run(TypedDict, total=False):
 
     proposal_id: str
     deadline: float  # seconds since 1 January 1970
-    level: int  # 1: the depot's supervisors; 2: the regional transport manager
+    level: int  # 1: the depot's supervisors decide; 2: escalated, only the regional transport manager decides
     answer: Answer
     decided_by: str | None  # the person's name, for display
     decider: str | None  # the person's subject
     at: float  # when the run was resumed: the decision, or the deadline check
-    outcome: Literal["done", "rejected", "expired"]
-    reason: str  # why an approved move expired instead
+    outcome: Literal["done", "rejected", "expired", "already decided"]
+    reason: str  # why an approved move expired, or how the proposal was decided outside the run
 
 
 @dataclass
 class Outbox:
-    """Where notifications go. At a customer, their email or chat; here, a list of (to, text). Given."""
+    """Where notifications go. At a customer, their email or chat; here, a list of (to, text). A notice sent with an
+    `event` id is sent once: a node that runs again sends the same id, and the outbox skips it. Given."""
 
     sent: list[tuple[str, str]] = field(default_factory=list)
+    events: set[str] = field(default_factory=set)
 
-    def send(self, to: str, text: str) -> None:
+    def send(self, to: str, text: str, event: str | None = None) -> None:
+        if event is not None:
+            if event in self.events:
+                return
+            self.events.add(event)
         self.sent.append((to, text))
 
 
@@ -85,28 +92,35 @@ def build_graph(yard: Yard, outbox: Outbox, audit: AuditLog) -> StateGraph[Run]:
     """The graph of one proposal's run, uncompiled. Nodes and edges:
 
     Add each node with graph.add_node(name, node(function)). A node runs again from its start when a run resumes
-    or is retried, so each one must be safe to run twice.
+    or is retried, so each one must be safe to run twice: a move happens once, and each notice and audit line is
+    sent with an event id, so it is sent once.
+
+    A proposal can be decided outside the run, on the supervisors' screen (step 4.1). So "approved", "rejected",
+    "escalate" and "expire" each start by checking that the proposal is still "waiting" (after "approved" and
+    "rejected" have checked whether this run itself decided it). If it is not, the node changes nothing and sends
+    nothing: outcome "already decided", reason "<id> is already <status>.", then END.
 
     - "wait": interrupt({"proposal_id": ..., "deadline": ..., "level": ...}), with nothing before it; the value it
       resumes with is {"answer": Answer, "decided_by": str | None, "decider": str | None, "at": float}, which the
       node returns into the state.
     - After "wait": "approve" goes to "approved", "reject" to "rejected", "timeout" at level 1 to "escalate", and
       "timeout" at level 2 to "expire".
-    - "approved", checked again at the moment of the move, then END:
-      1. Already done by this run (status "done" and decider and decided_at are the run's): outcome "done", and
-         nothing else, so running it twice moves the booking once.
-      2. Not "waiting" any more: reason "<id> is already <status>."; or still_true gives a reason. Either way the
-         status becomes "expired" (unless it is already decided), the coordinator is sent "<id> expired: <reason>",
-         and the outcome is "expired" with that reason.
-      3. Otherwise record who decided and when (decided_by, decider, decided_at from the run) and carry_out;
+    - "approved", then END:
+      1. Already done by this run (status "done" and decider and decided_at are the run's): outcome "done".
+      2. Not "waiting": "already decided", as above.
+      3. still_true gives a reason: status "expired"; send COORDINATOR "<id> expired: <reason>" (event
+         "<id>:expired"); outcome "expired" with the reason.
+      4. Otherwise record who decided and when (decided_by, decider, decided_at from the run) and carry_out;
          outcome "done".
-    - "rejected": the proposal's status "rejected" and who decided and when; outcome "rejected"; then END.
-    - "escalate": send REGIONAL_MANAGER "<id> at <depot> waits for a decision: nobody decided in 15 minutes.",
-      write the audit line (SCHEDULER, "deadline_check", {"proposal_id": id}, "escalated", the run's at), and set
-      level 2 and deadline + DEADLINE_SECONDS; then back to "wait".
-    - "expire": the proposal's status "expired"; send COORDINATOR "<id> expired: nobody decided in 30 minutes.
-      Propose again if it is still needed."; the audit line as for escalate, with "expired"; outcome "expired";
-      then END.
+    - "rejected", then END: already rejected by this run: outcome "rejected"; not "waiting": "already decided";
+      otherwise status "rejected", who decided and when; outcome "rejected".
+    - "escalate": not "waiting": "already decided", then END. Otherwise send REGIONAL_MANAGER "<id> at <depot> waits
+      for a decision: nobody decided in 15 minutes." (event "<id>:1:escalated"), write the audit line (SCHEDULER,
+      "deadline_check", {"proposal_id": id}, "escalated", the run's at) with the same event, and set level 2 and
+      deadline + DEADLINE_SECONDS; then back to "wait".
+    - "expire": not "waiting": "already decided". Otherwise status "expired"; send COORDINATOR "<id> expired:
+      nobody decided in 30 minutes. Propose again if it is still needed." (event "<id>:expired"); the audit line as
+      for escalate, with "expired" (event "<id>:expired"); outcome "expired". Then END.
     START goes to "wait".
     """
     raise NotImplementedError("Not implemented: build_graph")
@@ -131,9 +145,17 @@ def waiting_at(app: CompiledStateGraph[Run], proposal_id: str) -> Run | None:
     return state.values if state.next == ("wait",) else None  # type: ignore[return-value]
 
 
+def stopped_midway(app: CompiledStateGraph[Run], proposal_id: str) -> bool:
+    """True when a run stopped between two nodes, for example after a crash in "approved": it has a next node, and
+    that node is not "wait". Such a run waits for nobody, so only the deadline check picks it up again. Given."""
+    state = app.get_state(thread(proposal_id))
+    return bool(state.next) and state.next != ("wait",)
+
+
 def audited(audit: AuditLog, caller: Caller, arguments: dict[str, Any], now: float, work: Callable[[], Run]) -> Run:
     """Step 2.4's one line per call, for a decision made through answer: "refused" for a Refused, "failed" for
-    another error, "expired" when the run ends expired, otherwise "done". Given."""
+    another error or for a run that finds the proposal already decided, "expired" when the run ends expired,
+    otherwise "done". Given."""
     try:
         result = work()
     except Refused:
@@ -142,7 +164,8 @@ def audited(audit: AuditLog, caller: Caller, arguments: dict[str, Any], now: flo
     except Exception:
         audit.write(audit_line(caller, "answer", arguments, "failed", now))
         raise
-    outcome: Outcome = "expired" if result.get("outcome") == "expired" else "done"
+    ended = result.get("outcome")
+    outcome: Outcome = "expired" if ended == "expired" else "failed" if ended == "already decided" else "done"
     audit.write(audit_line(caller, "answer", arguments, outcome, now))
     return result
 
@@ -161,18 +184,21 @@ def answer(
     (Refused("A decision needs a named person. Sign in as yourself, not as a program.")); a run paused at "wait"
     (otherwise ToolError("<id> is not waiting for a decision.")); require_depot of the proposal's booking; not the
     same person as the proposer, by subject (Refused("You proposed <id>; another person decides it.")); `now` not
-    after the run's deadline (otherwise ToolError("<id> passed its deadline; the deadline check passes it on.")).
-    Then resume the run with Command(resume={"answer": decision, "decided_by": the caller's name, "decider": the
-    caller's subject, "at": now}), with durability="sync", and return the run's final state.
+    after the run's deadline (otherwise ToolError("<id> passed its deadline; the deadline check passes it on."));
+    at level 2, where the run is escalated, require_scope REGIONAL_SCOPE, so only the regional transport manager
+    decides. Then resume the run with Command(resume={"answer": decision, "decided_by": the caller's name,
+    "decider": the caller's subject, "at": now}), with durability="sync", and return the run's final state.
     """
     raise NotImplementedError("Not implemented: answer")
 
 
 def deadline_check(app: CompiledStateGraph[Run], saver: InMemorySaver, now: float) -> list[str]:
-    """The check that runs on a schedule, every minute at a customer. For every run in `saver` that is paused at
-    "wait" with its deadline at or before `now`, in order of proposal id, resume it with
-    Command(resume={"answer": "timeout", "decided_by": None, "decider": None, "at": now}), with durability="sync".
-    Return the ids it resumed.
+    """The check that runs on a schedule, every minute at a customer. For every run in `saver`, in order of
+    proposal id:
+    - stopped_midway: carry it on from where it stopped, with app.invoke(None, thread(id), durability="sync");
+    - paused at "wait" with its deadline at or before `now`: resume it with Command(resume={"answer": "timeout",
+      "decided_by": None, "decider": None, "at": now}), with durability="sync".
+    Return the ids it carried on or resumed.
     """
     raise NotImplementedError("Not implemented: deadline_check")
 
@@ -186,9 +212,14 @@ if __name__ == "__main__":
     print("At 14 minutes, resumed:", deadline_check(app, saver, t0 + 14 * 60))
     print("At 15 minutes, resumed:", deadline_check(app, saver, t0 + 15 * 60))
     restarted = build_graph(yard, outbox, audit).compile(checkpointer=saver)  # a new process, the same saved runs
-    # The regional manager signs in through the supervisors' screen too; emp-0907 is her subject.
+    # The regional manager signs in through the supervisors' screen too; emp-0907 is her subject, and her token holds
+    # the regional scope that an escalated run needs.
     manager = Caller(
-        client_id="acme-ops-screen", scopes=["dock:approve"], depot="DEP-MID", subject="emp-0907", name="R. Manager"
+        client_id="acme-ops-screen",
+        scopes=["dock:approve", REGIONAL_SCOPE],
+        depot="DEP-MID",
+        subject="emp-0907",
+        name="R. Manager",
     )
     final = answer(restarted, yard, audit, "PR-0001", "approve", manager, t0 + 20 * 60)
     print("The regional manager decides:", final.get("outcome"))

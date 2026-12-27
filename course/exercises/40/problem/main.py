@@ -6,8 +6,8 @@ Everything runs offline, in memory: the tests set the signed-in caller where the
 
 import asyncio
 import time
-from collections.abc import Callable
-from typing import Literal
+from collections.abc import Awaitable, Callable
+from typing import Any, Literal
 
 from mcp import Client
 from mcp.server.auth.middleware.auth_context import auth_context_var
@@ -16,7 +16,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from access import DEPOT_OF, Caller, Refused, current_caller, require_depot, require_scope
+from access import DEPOT_OF, Caller, Refused, require_depot, require_scope
 from audit import AuditLog, guard
 from dock import (
     ACT,
@@ -38,21 +38,31 @@ from dock import (
 Decision = Literal["approve", "reject"]
 
 
-def add_module_2_tools(server: MCPServer, yard: Yard) -> None:
-    """free_bays and whoami, with step 2.3's checks, so the listing keeps what agents use. Given."""
+def add_module_2_tools(server: MCPServer, yard: Yard, run: Callable[..., Awaitable[Any]]) -> None:
+    """free_bays and whoami, with step 2.3's checks, so the listing keeps what agents use, each through `run`
+    (step 2.4's guard), so they are audited as every other tool is. Given."""
 
     @server.tool(name="free_bays", annotations=READ)
     async def free_bays(depot: DepotId) -> list[int]:
         """The bays at your depot that have no booking today."""
-        caller = current_caller()
-        require_scope(caller, "dock:read")
-        require_depot(caller, depot)
-        return yard.free_bays(depot)
+
+        async def work(caller: Caller) -> list[int]:
+            require_scope(caller, "dock:read")
+            require_depot(caller, depot)
+            return yard.free_bays(depot)
+
+        result: list[int] = await run("free_bays", {"depot": depot}, work)
+        return result
 
     @server.tool(name="whoami", annotations=READ)
     async def whoami() -> Caller:
         """Who this server thinks you are: your client id, your scopes, your depot, your subject and your name."""
-        return current_caller()
+
+        async def work(caller: Caller) -> Caller:
+            return caller
+
+        result: Caller = await run("whoami", {}, work)
+        return result
 
 
 def carry_out(yard: Yard, proposal: Proposal) -> Booking:
@@ -79,8 +89,8 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
 
 
 def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = time.time) -> MCPServer:
-    """The "acme-dock" server, version "1.7.0": free_bays and whoami (add_module_2_tools), and three tools, one per
-    tier, each run through guard(audit, now), so every call writes one audit line:
+    """The "acme-dock" server, version "1.7.0": free_bays and whoami (add_module_2_tools, given `run`), and three
+    tools, one per tier, all five run through run = guard(audit, now), so every call writes one audit line:
 
     - propose_move(booking_id, bay) -> ProposalView, DRAFT: require_scope "dock:propose", require_depot of the
       booking (DEPOT_OF the middle of its id), then propose() with the caller's client_id as proposed_by, the

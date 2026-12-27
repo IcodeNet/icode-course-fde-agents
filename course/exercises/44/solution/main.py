@@ -61,7 +61,7 @@ def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
         raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
     proposal = yard.proposals.get(proposal_id)
     if proposal is None:
-        raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
+        raise ToolError(f"No proposal {proposal_id}. Check the proposal id on the supervisors' screen.")
     require_depot(caller, yard.bookings[proposal.booking_id].depot)
     if caller.subject == proposal.proposer:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")

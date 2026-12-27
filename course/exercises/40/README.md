@@ -14,7 +14,8 @@ This step adds the **act** tier the safe way. The agent proposes. A named person
 
 | Tier | Tool | Who calls it | What it changes |
 |---|---|---|---|
-| Read | `free_bays`, `whoami`, `waiting` | The agent, the supervisors' screen | Nothing |
+| Read | `free_bays`, `whoami` | The agent, the supervisors' screen (`dock:read`) | Nothing |
+| Read | `waiting` | The supervisors' screen (`dock:approve`) | Nothing |
 | Draft | `propose_move` | The agent (`dock:propose`) | A new proposal, status "waiting" |
 | Act | `decide` | A supervisor (`dock:approve`) | Approve: the booking moves, once. Reject: nothing moves |
 
@@ -25,14 +26,14 @@ This step adds the **act** tier the safe way. The agent proposes. A named person
 1. **The scope.** `dock:approve` is a supervisor's scope. The coordinator does not hold it, so the agent cannot approve anything, its own proposals or anyone else's. This is step 0.1's access map, enforced.
 2. **A named person.** The approval is a person's word, so the token must be a person's. It carries a `name` claim, which a program's token, from the client credentials of Module 3 (coming soon, see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), does not. A program that was somehow given `dock:approve` still cannot decide.
 3. **The proposal, and its depot.** A supervisor of the North West hub decides only North West proposals.
-4. **Not their own.** Whoever proposed a change does not decide it. This is called the **four-eyes rule**: two people see every change. The rule compares **people, not programs**. Every token names two things: the program that asked for it, its **client id** (`client_id`), and who signed in, its **subject** (the `sub` claim, an id from the identity provider that never changes for that person). The supervisors' screen is one program, `acme-ops-screen`, for every supervisor at every depot, so comparing client ids would refuse a second supervisor on the same screen, and would let A. Supervisor (subject `emp-2214`, an employee number) approve a move she asked the coordinator to propose for her. So each proposal records both: `proposed_by`, the program, and `proposer`, the person. `decide` compares the caller's subject with `proposer`.
+4. **Not their own.** Whoever proposed a change does not decide it. This is called the **four-eyes rule**: two people see every change. The rule compares **people, not programs**. Every token names two things: the program that asked for it, its **client id** (`client_id`), and who signed in, its **subject** (the `sub` claim, an id from the identity provider that never changes for that person). The supervisors' screen is one program, `acme-ops-screen`, for every supervisor at every depot, so comparing client ids would refuse a second supervisor on the same screen, and would let A. Supervisor (subject `emp-2214`, an employee number) approve a move that the coordinator proposed for her, acting with her token (step 3.3's token exchange gives it one with her subject; a coordinator signed in as itself records its own subject, `acme-coordinator`). So each proposal records both: `proposed_by`, the program, and `proposer`, the person. `decide` compares the caller's subject with `proposer`.
 5. **Once.** A proposal that is no longer "waiting" cannot be decided again. A second approval does not move the booking twice.
 
 Each refusal is a `Refused` with a message the caller can act on.
 
 **What is recorded.** Each proposal keeps who proposed it (program and person), who decided it (`decided_by`, the name to show on a screen, and `decider`, the subject), and when (`decided_at`). The booking's `version` goes up with every change; step 4.2 uses it.
 
-**The audit trail.** Every tool runs through step 2.4's `guard`, given in `audit.py`, which writes exactly one line per call: the time in UTC, the client id, the subject, the tool, the typed arguments, and the outcome, "done", "refused" (a `Refused`, or no sign-in) or "failed" (any other error, such as an unknown proposal). A refusal is written too: a program that keeps trying to approve is worth knowing about. With the proposal's record and this line, the answer to "who said yes, and when?" is one lookup.
+**The audit trail.** Every tool on this server, the read tools included, runs through step 2.4's `guard`, given in `audit.py`, which writes exactly one line per call: the time in UTC, the client id, the subject, the tool, the typed arguments, and the outcome, "done", "refused" (a `Refused`, or no sign-in) or "failed" (any other error, such as an unknown proposal). A refusal is written too: a program that keeps trying to approve is worth knowing about. With the proposal's record and this line, the answer to "who said yes, and when?" is one lookup.
 
 **Testing.** The server runs in memory. Each test sets the signed-in caller with `signed_in(...)` where the SDK's sign-in puts it, as step 2.3's tests do. At a customer the same tools sit behind step 2.2's sign-in.
 

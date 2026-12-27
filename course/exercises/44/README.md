@@ -90,18 +90,6 @@ explanation: >-
 ```
 
 ```question
-id: facts-only
-prompt: Why is the question built only from the change's typed facts?
-options:
-  - To keep it short
-  - So that what the person reads is exactly what will happen, with no text from a model or a haulier that could mislead them
-answer: So that what the person reads is exactly what will happen, with no text from a model or a haulier that could mislead them
-explanation: >-
-  A person says yes to what they read. A booking note or a model's summary in the question could describe a different
-  change from the one the server carries out.
-```
-
-```question
 id: no-form-client
 prompt: In your own words, what should happen when the supervisor's client cannot show forms, and why?
 answer: >-

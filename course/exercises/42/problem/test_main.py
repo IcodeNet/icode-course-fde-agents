@@ -262,3 +262,20 @@ def test_every_call_writes_an_audit_line_with_the_person():
         ("decide", "emp-2214", "failed"),
         ("decide", "emp-2214", "done"),
     ]
+
+
+def test_a_rejection_through_the_server_needs_no_fingerprint():
+    yard = sample_yard()
+    proposed(yard)
+    [result] = call(yard, [("decide", {"proposal_id": "PR-0001", "decision": "reject"})])
+    assert not result.is_error and result.structured_content["status"] == "rejected"
+
+
+def test_an_approval_through_the_server_without_a_fingerprint_is_refused():
+    yard = sample_yard()
+    proposed(yard)
+    [result] = call(yard, [("decide", {"proposal_id": "PR-0001", "decision": "approve"})])
+    assert result.is_error and text(result).endswith(
+        "An approval needs the fingerprint that show_change gives. Call show_change first."
+    )
+    assert yard.proposals["PR-0001"].status == "waiting" and yard.bookings["BK-MID-004"].bay == 7

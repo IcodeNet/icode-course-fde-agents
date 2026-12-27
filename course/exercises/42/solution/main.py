@@ -84,7 +84,7 @@ def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
         raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
     proposal = yard.proposals.get(proposal_id)
     if proposal is None:
-        raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
+        raise ToolError(f"No proposal {proposal_id}. Check the proposal id on the supervisors' screen.")
     require_depot(caller, yard.bookings[proposal.booking_id].depot)
     if caller.subject == proposal.proposer:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")
@@ -141,7 +141,8 @@ def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = tim
     to keep this step short, and two tools for the supervisor, each through step 2.4's guard. Given:
 
     - show_change(proposal_id) -> ChangeView, READ: the exact change and its fingerprint.
-    - decide(proposal_id, decision, fingerprint) -> ProposalView, ACT: decide_exact at now().
+    - decide(proposal_id, decision, fingerprint=None) -> ProposalView, ACT: decide_exact at now(); an approval
+      without a fingerprint is refused before it, and a rejection needs none.
     """
     server = MCPServer("acme-dock", version="1.8.0", log_level="WARNING")
     run = guard(audit, now)
@@ -154,7 +155,7 @@ def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = tim
             require_scope(caller, "dock:approve")
             proposal = yard.proposals.get(proposal_id)
             if proposal is None:
-                raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
+                raise ToolError(f"No proposal {proposal_id}. Check the proposal id on the supervisors' screen.")
             require_depot(caller, yard.bookings[proposal.booking_id].depot)
             change = change_of(yard, proposal)
             return ChangeView.model_validate({**change, "fingerprint": fingerprint(change)})
@@ -166,12 +167,15 @@ def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = tim
     async def decide(
         proposal_id: ProposalId,
         decision: Decision,
-        fingerprint: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$", description="From show_change.")],
+        fingerprint: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$", description="From show_change.")] | None = None,
     ) -> ProposalView:
-        """Approve or reject the exact change that show_change gave you. Approving moves the booking at once."""
+        """Approve or reject the exact change that show_change gave you. Approving moves the booking at once, and
+        needs the fingerprint; rejecting needs none."""
 
         async def work(caller: Caller) -> ProposalView:
-            return view(yard, decide_exact(yard, proposal_id, decision, fingerprint, caller, now()))
+            if decision == "approve" and fingerprint is None:
+                raise ToolError("An approval needs the fingerprint that show_change gives. Call show_change first.")
+            return view(yard, decide_exact(yard, proposal_id, decision, fingerprint or "", caller, now()))
 
         result: ProposalView = await run("decide", {"proposal_id": proposal_id, "decision": decision}, work)
         return result

@@ -32,7 +32,10 @@ SUP = Caller(
     subject="emp-2214",
     name="A. Supervisor",
 )
-MANAGER = SUP.model_copy(update={"subject": "emp-0907", "name": "R. Manager"})
+# The regional transport manager's token holds the regional scope that an escalated run needs.
+MANAGER = SUP.model_copy(
+    update={"subject": "emp-0907", "name": "R. Manager", "scopes": ["dock:approve", "dock:approve-regional"]}
+)
 
 
 def setup(*bookings: str, audit: AuditLog | None = None):
@@ -162,7 +165,7 @@ def test_a_new_process_with_the_same_saved_runs_carries_on():
     restarted = build_graph(yard, outbox, AuditLog()).compile(checkpointer=saver)
     assert waiting_at(restarted, "PR-0001") is not None
     assert deadline_check(restarted, saver, T0 + 15 * MINUTE) == ["PR-0001"]
-    assert decide(restarted, yard, "approve", now=T0 + 16 * MINUTE)["outcome"] == "done"
+    assert decide(restarted, yard, "approve", MANAGER, now=T0 + 16 * MINUTE)["outcome"] == "done"
     assert yard.bookings["BK-MID-004"].bay == 6
 
 
@@ -200,7 +203,7 @@ def test_an_approval_of_a_proposal_decided_elsewhere_moves_nothing():
     yard, _, _, app = setup()
     yard.proposals["PR-0001"].status = "rejected"  # decided through step 4.1's decide tool meanwhile
     final = decide(app, yard, "approve")
-    assert final["outcome"] == "expired" and final["reason"] == "PR-0001 is already rejected."
+    assert final["outcome"] == "already decided" and final["reason"] == "PR-0001 is already rejected."
     assert yard.proposals["PR-0001"].status == "rejected" and yard.bookings["BK-MID-004"].bay == 7
 
 
@@ -250,3 +253,131 @@ def test_answers_escalations_and_expiries_each_write_one_line():
         ("deadline_check", "acme-deadline-check", "expired", "2027-01-15T08:30:00+00:00"),
     ]
     assert [line["arguments"]["proposal_id"] for line in audit.lines] == ["PR-0001", "PR-0001", "PR-0002", "PR-0002"]
+
+
+# A decision made outside the run is never overwritten.
+
+
+def screen_decides(yard, status):
+    """B. Supervisor decides PR-0001 on the supervisors' screen (step 4.1), outside the run."""
+    proposal = yard.proposals["PR-0001"]
+    proposal.decided_by, proposal.decider, proposal.decided_at = "B. Supervisor", "emp-3051", T0 + 2 * MINUTE
+    if status == "done":
+        yard.bookings["BK-MID-004"].bay, yard.bookings["BK-MID-004"].version = 6, 2
+    proposal.status = status
+
+
+def test_a_late_reject_does_not_overwrite_an_approval_made_on_the_screen():
+    yard, outbox, _, app = setup()
+    screen_decides(yard, "done")
+    final = decide(app, yard, "reject", now=T0 + 3 * MINUTE)
+    assert final["outcome"] == "already decided" and final["reason"] == "PR-0001 is already done."
+    proposal = yard.proposals["PR-0001"]
+    assert (proposal.status, proposal.decider) == ("done", "emp-3051") and yard.bookings["BK-MID-004"].bay == 6
+    assert len(outbox.sent) == 1 and waiting_at(app, "PR-0001") is None
+
+
+def test_a_deadline_after_a_rejection_on_the_screen_changes_nothing_and_tells_nobody():
+    audit = AuditLog()
+    yard, outbox, saver, app = setup(audit=audit)
+    screen_decides(yard, "rejected")
+    assert deadline_check(app, saver, T0 + 15 * MINUTE) == ["PR-0001"]
+    assert waiting_at(app, "PR-0001") is None and deadline_check(app, saver, T0 + 30 * MINUTE) == []
+    assert yard.proposals["PR-0001"].status == "rejected" and yard.proposals["PR-0001"].decider == "emp-3051"
+    assert len(outbox.sent) == 1 and audit.lines == []
+
+
+def test_an_expiry_after_a_decision_on_the_screen_changes_nothing():
+    yard, outbox, saver, app = setup()
+    deadline_check(app, saver, T0 + 15 * MINUTE)
+    screen_decides(yard, "done")
+    deadline_check(app, saver, T0 + 30 * MINUTE)
+    assert yard.proposals["PR-0001"].status == "done" and len(outbox.sent) == 2
+
+
+# Escalation hands the decision to the regional transport manager.
+
+
+def test_after_the_escalation_a_depot_supervisor_may_not_decide():
+    yard, _, saver, app = setup()
+    deadline_check(app, saver, T0 + 15 * MINUTE)
+    with pytest.raises(Refused, match="needs the scope dock:approve-regional"):
+        decide(app, yard, "approve", SUP, now=T0 + 20 * MINUTE)
+    assert waiting_at(app, "PR-0001") is not None and yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_before_the_escalation_a_depot_supervisor_needs_no_regional_scope():
+    yard, _, _, app = setup()
+    assert decide(app, yard, "approve", SUP, now=T0 + 5 * MINUTE)["outcome"] == "done"
+
+
+# A node that runs again sends each notice once.
+
+
+def test_an_escalation_run_twice_tells_the_regional_manager_once_and_writes_one_line():
+    yard, outbox, audit = sample_yard(), Outbox(), AuditLog()
+    propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
+    escalate = build_graph(yard, outbox, audit).compile().nodes["escalate"]
+    state: Run = {"proposal_id": "PR-0001", "deadline": T0 + DEADLINE_SECONDS, "level": 1, "at": T0 + DEADLINE_SECONDS}
+    escalate.invoke(state)
+    escalate.invoke(state)
+    assert [to for to, _ in outbox.sent] == [REGIONAL_MANAGER] and len(audit.lines) == 1
+
+
+def test_an_expiry_run_twice_tells_the_coordinator_once_and_writes_one_line():
+    yard, outbox, audit = sample_yard(), Outbox(), AuditLog()
+    propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
+    expire = build_graph(yard, outbox, audit).compile().nodes["expire"]
+    state: Run = {"proposal_id": "PR-0001", "deadline": T0 + 30 * MINUTE, "level": 2, "at": T0 + 30 * MINUTE}
+    expire.invoke(state)
+    yard.proposals["PR-0001"].status = "waiting"  # as if the crash came before the status was saved
+    expire.invoke(state)
+    assert [to for to, _ in outbox.sent] == [COORDINATOR] and len(audit.lines) == 1
+
+
+# A run that stopped midway is carried on by the deadline check.
+
+
+def test_a_run_that_crashed_in_approved_is_carried_on_by_the_next_check():
+    yard, _, saver, app = setup()
+    real_free_bays = yard.free_bays
+    calls = []
+
+    def flaky(depot):
+        calls.append(depot)
+        if len(calls) == 1:
+            raise RuntimeError("the dock system went away")
+        return real_free_bays(depot)
+
+    yard.free_bays = flaky  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError):
+        decide(app, yard, "approve", now=T0 + MINUTE)
+    assert waiting_at(app, "PR-0001") is None and yard.bookings["BK-MID-004"].bay == 7
+    assert deadline_check(app, saver, T0 + 2 * MINUTE) == ["PR-0001"]
+    assert yard.bookings["BK-MID-004"].bay == 6 and yard.bookings["BK-MID-004"].version == 2
+    assert deadline_check(app, saver, T0 + 60 * MINUTE) == []
+
+
+# Every resume saves its checkpoint before the next step starts.
+
+
+class Watched:
+    """A compiled graph that records the keyword arguments of every invoke."""
+
+    def __init__(self, app):
+        self.app, self.durability = app, []
+
+    def invoke(self, *args, **kwargs):
+        self.durability.append(kwargs.get("durability"))
+        return self.app.invoke(*args, **kwargs)
+
+    def get_state(self, *args, **kwargs):
+        return self.app.get_state(*args, **kwargs)
+
+
+def test_answers_and_checks_resume_with_durability_sync():
+    yard, _, saver, app = setup("BK-MID-004", "BK-MID-001")
+    watched = Watched(app)
+    decide(watched, yard, "approve", now=T0 + MINUTE)
+    deadline_check(watched, saver, T0 + 15 * MINUTE)
+    assert watched.durability == ["sync", "sync"]

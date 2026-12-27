@@ -243,7 +243,12 @@ def test_every_outcome_of_decide_is_written_with_the_person():
 
 @pytest.mark.parametrize(
     ("tool", "arguments"),
-    [("propose_move", {"booking_id": "BK-MID-004", "bay": 6}), ("waiting", {"depot": "DEP-MID"})],
+    [
+        ("propose_move", {"booking_id": "BK-MID-004", "bay": 6}),
+        ("waiting", {"depot": "DEP-MID"}),
+        ("free_bays", {"depot": "DEP-MID"}),
+        ("whoami", {}),
+    ],
 )
 def test_proposing_and_listing_are_audited_too(tool, arguments):
     audit = AuditLog()
