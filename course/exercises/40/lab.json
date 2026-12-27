@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Proposals, not actions",
+  "description": "Give the dock server its act tier the safe way: the agent proposes a move and changes nothing, a named supervisor of the same depot approves or rejects it, nobody decides their own proposal, and only then does the server move the booking, once. The rule lives in the server, so no prompt can get round it.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement carry_out, decide and make_dock_server in main.py, then run the tests."
+}
