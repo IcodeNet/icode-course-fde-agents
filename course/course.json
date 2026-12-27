@@ -1,62 +1,86 @@
 {
   "schemaVersion": 1,
-  "title": "Course title · Replace with your course's subject",
-  "subtitle": "Replace with one sentence: what the learner can do at the end.",
-  "repository": "https://github.com/IcodeNet/icode-course-template",
+  "title": "MCP servers and agent skills for customer systems",
+  "subtitle": "Expose a customer's systems to AI agents safely: MCP servers with narrow tools, sign-in and scopes, human approval for every change, the Claude Agent SDK, sub-agents and agent skills, for a synthetic freight company, tested offline at no cost.",
+  "repository": "https://github.com/IcodeNet/icode-course-fde-agents",
   "tracks": [
     {
-      "id": "typescript",
-      "title": "TypeScript",
-      "language": "TypeScript",
-      "runtime": "node",
-      "description": "TypeScript on Node.js 22 with Vitest: the course's default track, with every step.",
+      "id": "python",
+      "title": "Python",
+      "language": "Python",
+      "runtime": "python",
+      "description": "Python 3.12 or later with the MCP Python SDK, Pydantic, pytest, uv, ruff and mypy, installed by npm run setup. Every test runs the MCP servers inside the test and plays the model with recorded replies, so it runs offline, with no API key and at no cost.",
+      "setup": "setup:python",
+      "doctor": "doctor:python",
       "requires": {
-        "tool": "Node.js",
-        "minVersion": "22.13.0",
-        "installUrl": "https://nodejs.org/en/download"
+        "tool": "Python",
+        "minVersion": "3.12",
+        "installUrl": "https://www.python.org/downloads/"
       }
     }
   ],
   "modules": [
     {
-      "id": "module-00-welcome",
-      "title": "Module 0 · Welcome",
+      "id": "module-00-start-here",
+      "title": "Module 0 · Start here",
       "exercises": [
         {
-          "id": "course-orientation",
-          "title": "How this course works",
+          "id": "start-here",
+          "title": "Start here: the goal, the terms and the path",
           "steps": [
             "01"
           ]
         },
         {
-          "id": "module-recap",
-          "title": "Recap: what we learned",
+          "id": "demo-server-review",
+          "title": "The demo server the depot already has",
           "steps": [
             "02"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "module-01-first-topic",
-      "title": "Module 1 · Your first topic",
-      "exercises": [
-        {
-          "id": "slugify",
-          "title": "Turn titles into URL slugs",
-          "steps": [
-            "03"
           ]
         },
         {
           "id": "module-recap",
           "title": "Recap: what we learned",
           "steps": [
-            "04"
+            "09"
           ]
         }
       ]
+    },
+    {
+      "id": "module-01-server",
+      "title": "Module 1 · An MCP server for the customer's system (planned)",
+      "exercises": []
+    },
+    {
+      "id": "module-02-securing",
+      "title": "Module 2 · Securing the server: HTTP, sign-in and least privilege (planned)",
+      "exercises": []
+    },
+    {
+      "id": "module-03-sign-in",
+      "title": "Module 3 · Signing in to the customer's systems (planned)",
+      "exercises": []
+    },
+    {
+      "id": "module-04-approval",
+      "title": "Module 4 · Human approval for changes to real systems (planned)",
+      "exercises": []
+    },
+    {
+      "id": "module-05-agent-sdk",
+      "title": "Module 5 · The Claude Agent SDK (planned)",
+      "exercises": []
+    },
+    {
+      "id": "module-06-subagents-skills",
+      "title": "Module 6 · Sub-agents and agent skills (planned)",
+      "exercises": []
+    },
+    {
+      "id": "module-07-capstone",
+      "title": "Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator (planned)",
+      "exercises": []
     }
   ]
 }

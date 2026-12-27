@@ -1,21 +1,27 @@
-This is the course home page, the first thing a learner sees. Say in one or two sentences which problem the course solves. Keep the page short, so that the outline below stays in view. Step 01 explains everything in full.
+An agent on a laptop calls tools in its own program. At a customer, the tools are the customer's own systems: other teams own them, every call needs a sign-in, and a wrong change moves a real lorry to a real bay. This course teaches how to give agents access to those systems that is narrow, signed in and approved, in Python, for a synthetic freight company, with every test offline and at no cost.
 
-**The goal.** Say in one sentence what the learner can do at the end.
+**The goal.** Expose a customer's systems to AI agents the way production teams do: MCP servers with narrow, typed tools, callers signed in with only the scopes their job needs, every change approved by a named person, driven by LangGraph or the Claude Agent SDK, with sub-agents and agent skills.
 
 **The main terms.**
 
 | Term | The question it answers |
 |---|---|
-| First term | Replace with a plain question |
-| Second term | Replace with a plain question |
+| MCP server, tool and resource | How does an agent reach a customer's system, and what may it do or read there? |
+| Transport | How do the agent and the server talk: in memory, as a child process, or over HTTP? |
+| Access token and scope | Who is calling, and which rights does it have? |
+| Least privilege | How little can each caller have and still do its job? |
+| Human approval | Who agreed to this change, and when? |
+| Claude Agent SDK | How do we run Claude Code's agent loop from our own program? |
+| Sub-agent and agent skill | How does an agent hand one job to a helper, or load a procedure only when it needs it? |
+| Recorded reply | How do we test all of it with no network, no key and no money? |
 
-**Where this course fits.** Show the path to becoming an AI engineer, with this course on it.
+**Where this course fits.** It is course 3 of the forward deployed AI engineer track, after [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) and [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models). On the track it comes straight after [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course), whose lessons 5 to 12 (agents, middleware, human approval, supervisors and MCP tools) it builds on and does not teach again. Course 4, Retrieval in the enterprise, is planned and comes next.
 
-1. The course before, with a link: what it gives the learner.
-2. **This course:** what it adds.
-3. The course after, with a link: what it builds on top.
+**What is ready:** Module 0, the opening, an access map for the depot coordinator, and a review of the demo MCP server the customer already has. Modules 1 to 7 are planned: an MCP server for the customer's system, securing it, signing in to the customer's systems, human approval, the Claude Agent SDK, sub-agents and agent skills, and the capstone, the acme-freight depot and fleet coordinator.
 
-**Before you start:** say what the learner needs to know and install, with a link for each program and the command that checks it.
+**Before you start:** you need LangChain and LangGraph and course 1, or the same skills, and Python 3.12 or later from [python.org](https://www.python.org/downloads/) (`python3 --version` checks it). `npm run setup` installs the MCP Python SDK and the course's tools into its own environment, and `npm run doctor` checks them. No API key is needed. Step 0.1, **Start here**, explains everything in full.
+
+**Optional, free: a real model on your computer.** [Ollama](https://ollama.com/download) runs open models locally. No test needs it, and no step of Module 0 uses it. `npm run local-model` checks it, starts it, and downloads the course's model, llama3.2; if Ollama is missing, it says how to install it.
 
 **Not sure what is set up?** Run `npm run help` in the `course` folder. It shows what is done, explains each step and gives the next command. It changes nothing.
 

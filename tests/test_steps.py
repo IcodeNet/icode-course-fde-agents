@@ -1,0 +1,139 @@
+"""The shape of every step: shared tests and given files, starters that say "Not implemented", module blocks and
+recaps, sizes, recorded replies with synthetic ids, and no secrets."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+EXERCISES = ROOT / "course" / "exercises"
+HANDS_ON = sorted(path.name for path in EXERCISES.iterdir() if (path / "problem" / "test_main.py").exists())
+# Each file in a step stays under this size, so the workshop's editor and the engine's checks handle it.
+MAX_FILE_BYTES = 100_000
+# Text that looks like a real key or token: Anthropic keys start "sk-ant-", OpenAI keys "sk-", GitHub tokens "ghp_" or
+# "github_pat_", and a signed JWT is three base64url parts that start "eyJ". Test placeholders are short on purpose.
+KEY_PATTERN = re.compile(
+    r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|eyJ[\w-]{20,}\.eyJ[\w-]{20,}\.[\w-]{20,}"
+)
+# The only password a file may hold: step 0.2's invented one, on a host under example (which never resolves), or the
+# word "password" itself, where a lesson shows the shape scheme://user:password@host.
+INVENTED_PASSWORD = "acme-demo-not-a-real-password"
+CONNECTION_WITH_PASSWORD = re.compile(r"://[^\s/:@\"']*:([^\s/@\"']+)@([^\s/:\"']+)")
+
+
+def course():
+    return json.loads((ROOT / "course" / "course.json").read_text(encoding="utf-8"))
+
+
+def listed_steps():
+    return [step for module in course()["modules"] for exercise in module["exercises"] for step in exercise["steps"]]
+
+
+def lab(step):
+    return json.loads((EXERCISES / step / "lab.json").read_text(encoding="utf-8"))
+
+
+def test_every_listed_step_that_is_not_a_recap_has_tests():
+    recaps = [step for step in listed_steps() if lab(step).get("isRecap")]
+    assert sorted(set(listed_steps()) - set(recaps)) == HANDS_ON
+
+
+def test_each_written_module_owns_its_block_of_ids_and_ends_with_its_recap():
+    for number, module in enumerate(course()["modules"]):
+        steps = [step for exercise in module["exercises"] for step in exercise["steps"]]
+        assert module["title"].startswith(f"Module {number} · ")
+        if not steps:
+            # A module that is planned and not yet written is listed with no steps, and says so in its title.
+            assert module["title"].endswith("(planned)"), module["title"]
+            continue
+        assert all(step[0] == str(number) for step in steps), module["title"]
+        assert steps == sorted(steps) and steps[-1] == f"{number}9", module["title"]
+        assert lab(steps[-1]).get("isRecap") is True
+
+
+def test_every_step_folder_is_listed():
+    folders = sorted(path.name for path in EXERCISES.iterdir() if path.is_dir() and not path.name.startswith("."))
+    assert folders == sorted(listed_steps())
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_problem_and_solution_share_their_tests_and_given_files(step):
+    problem, solution = EXERCISES / step / "problem", EXERCISES / step / "solution"
+    assert sorted(path.name for path in problem.iterdir() if path.is_file()) == sorted(
+        path.name for path in solution.iterdir() if path.is_file()
+    )
+    for path in problem.iterdir():
+        if path.is_file() and path.name != "main.py":
+            assert path.read_bytes() == (solution / path.name).read_bytes(), f"{step}: {path.name}"
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_every_starter_function_says_not_implemented(step):
+    source = (EXERCISES / step / "problem" / "main.py").read_text(encoding="utf-8")
+    names = re.findall(r'raise NotImplementedError\("Not implemented: (\w+)"\)', source)
+    assert names
+    for name in names:
+        assert re.search(rf"def {name}[\[(]", source), name
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_every_lab_runs_python(step):
+    assert lab(step)["runtime"] == "python" and lab(step)["entry"] == "main.py"
+
+
+def test_every_file_in_a_step_is_under_the_size_limit():
+    for path in EXERCISES.rglob("*"):
+        if path.is_file() and not any(part.startswith((".", "__")) for part in path.relative_to(EXERCISES).parts):
+            assert path.stat().st_size < MAX_FILE_BYTES, path.relative_to(ROOT)
+
+
+def text_files():
+    for folder in ("course/exercises", "docs", "tests", "README.md", "AGENTS.md"):
+        base = ROOT / folder
+        for path in [base] if base.is_file() else base.rglob("*"):
+            if (
+                path.is_file()
+                and path.suffix in {".py", ".json", ".md", ".ini", ".toml"}
+                and "__pycache__" not in path.parts
+            ):
+                yield path
+
+
+def test_no_file_holds_something_that_looks_like_a_real_key_or_token():
+    for path in text_files():
+        assert not KEY_PATTERN.search(path.read_text(encoding="utf-8")), path.relative_to(ROOT)
+
+
+def test_the_only_password_in_a_connection_string_is_the_invented_one_on_an_example_host():
+    for path in text_files():
+        if path.name == "test_steps.py":
+            continue
+        for password, host in CONNECTION_WITH_PASSWORD.findall(path.read_text(encoding="utf-8")):
+            if password != "password":
+                assert password == INVENTED_PASSWORD and host.endswith(".example"), path.relative_to(ROOT)
+
+
+def test_the_key_check_finds_keys_and_tokens():
+    for text in ("sk-ant-" + "a" * 30, "ghp_" + "b" * 36, "eyJ" + "c" * 20 + ".eyJ" + "d" * 20 + "." + "e" * 20):
+        assert KEY_PATTERN.search(text)
+    assert not KEY_PATTERN.search("sk-ant-test-0000")
+
+
+@pytest.mark.parametrize(
+    "step", [step for step in HANDS_ON if (EXERCISES / step / "problem" / "recorded.json").exists()]
+)
+def test_every_recorded_reply_is_invented_with_synthetic_ids(step):
+    recorded = json.loads((EXERCISES / step / "problem" / "recorded.json").read_text(encoding="utf-8"))
+    # Each file says what it holds: invented replies, in the provider's shape, never a real model's words.
+    assert "Invented" in recorded.pop("_about", ""), f"{step}: recorded.json has no _about note"
+    for name, turn in recorded.items():
+        reply = turn["reply"]
+        assert reply["type"] == "message" and reply["role"] == "assistant", f"{step}: {name}"
+        assert reply["id"].startswith("msg_acme_"), f"{step}: {name} uses a synthetic id"
+        assert reply["stop_reason"] in {"end_turn", "tool_use", "max_tokens", "stop_sequence", "refusal"}
+        for block in reply["content"]:
+            assert block["type"] in {"text", "tool_use"}, f"{step}: {name}"
+            if block["type"] == "tool_use":
+                assert block["id"].startswith("toolu_acme_") and isinstance(block["input"], dict), f"{step}: {name}"

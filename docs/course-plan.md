@@ -1,0 +1,231 @@
+# Course plan: MCP servers and agent skills for customer systems
+
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Module 0 is written; Modules 1 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
+
+Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
+
+## Problem
+
+An agent built in a course calls tools that live in its own program, over data that its author made up. At a customer, the tools are the customer's systems: the dock schedule of each depot, the tracker in every lorry, the system that knows what each load carries. Other teams own them, every call needs a sign-in, and the customer's security team must agree to every right an agent holds. The quick way, a demo MCP server over the database with free-form SQL, works on the day of the demo, and then lets a model delete bookings, move one when it was only asked a question, read another depot's data and see the database password. Nobody can say who changed what, or who approved it.
+
+## Goal
+
+Expose a customer's systems to AI agents the way production teams do, in Python: MCP servers with narrow, typed tools, results that are safe to show a model and resources for what is only read; reached over HTTP only by callers who have signed in, each with the scopes its job needs and one depot's data; a client that signs in to the customer's identity provider with the agent's own identity or a user's; every change proposed by the agent, approved by a named person and carried out by the server only then, with escalation when nobody answers; driven by a LangGraph agent or by the Claude Agent SDK, with sub-agents for narrow jobs and agent skills for the customer's procedures. Every test runs offline, at no cost. The capstone is the first version of the acme-freight depot and fleet coordinator.
+
+## Main terms
+
+| Term | The question it answers |
+|---|---|
+| MCP server, tool, resource and prompt | How does an agent reach a customer's system, and what may it do, read, or be told how to do there? |
+| Transport (in memory, stdio, Streamable HTTP) | How do the client and the server talk, and where does the server run? |
+| Annotations | What does a tool say about itself: read-only, destructive, idempotent, reaching outside? |
+| Access token, identity provider and scope | Who is calling, who vouches for it, and which rights does it have? |
+| Resource server | How does an MCP server check a token before any tool runs? |
+| Client credentials and token exchange | Does the agent act as itself, or for a user, and with which narrower token per system? |
+| Least privilege | How little can each caller have and still do its job? |
+| Proposal and approval | How does a change wait for a person, and how is an approval tied to one exact change? |
+| Elicitation | How does a server ask the person at the client a question in the middle of a call? |
+| Claude Agent SDK, permissions and hooks | How do we run Claude Code's agent loop from our program, and decide in code what it may do? |
+| Sub-agent | How does an agent hand one job to a helper with its own tools and context? |
+| Agent skill | How does an agent load a procedure, and its scripts, only when a task needs it? |
+| Recorded reply | How do we test all of it with no network, no key and no money? |
+
+How they differ: a tool does, a resource is read, a prompt is a template a person picks; a scope says what a caller may do, an approval says a person agreed to one change; client credentials make the agent act as itself, token exchange makes it act for a user; a sub-agent has its own context, a skill loads into the agent's own; LangGraph gives you the graph to build, the Agent SDK gives you a finished loop to shape.
+
+## Before
+
+- **[LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course), lessons 5 to 12**, are assumed and linked, never taught again: `create_agent` (5), middleware and approval middleware (6), retrieval (7), graphs (8), checkpoints and memory (9), interrupts and resuming (10), a supervisor with subgraphs (11), and an agent that uses an MCP server's tools over stdio, with an allow-list, untrusted descriptions, three kinds of error and time limits (12).
+- **[Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python)** (course 1): uv, the course-wide venv, typed Pydantic v2, settings and secrets from the environment, pytest with fakes, httpx with timeouts and retries, a FastAPI service with an API-key check, structured logs.
+- **[Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models)** (course 2): tool use with the Anthropic and OpenAI SDKs, tool input and results treated as untrusted, a bounded loop whose changes wait for staff, recorded replies played through the SDKs' fake transports, one log line per call.
+
+## How it runs: £0, offline by default
+
+- Every MCP server in a test runs inside the test, connected to its client in memory with `Client(server)` from the MCP Python SDK. A step about HTTP serves the server's ASGI app through an in-process transport, with no port.
+- Every model is played by recorded replies with synthetic ids. A step with a provider SDK plays them through its fake transport; a step with the Claude Agent SDK replays its messages through a custom `Transport`, so the Claude Code program never runs in a test.
+- Access tokens are signed in the test with a key made in the test. The identity provider is a fake served through an in-process transport.
+- Trying a real model is optional: free with Ollama (`npm run local-model`) for the LangGraph steps, or with a key in a step marked paid-optional. CI has no key and no Ollama.
+
+## Lessons
+
+Each module starts with what the module before it leaves unsolved. Folder IDs follow the module blocks of [authoring.md](authoring.md).
+
+### Module 0 · Start here (written)
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 0.1 | `01` | Start here: the goal, the terms and the path | **The goal.**, **The main terms.** and **Where this course fits.**; `scopes_for` (the least set of scopes the coordinator's jobs need) and `check_grant` (unknown, missing, change and too-wide scopes in a grant, in words a security team reads) |
+| 0.2 | `02` | The demo server the depot already has | Three recorded replies against the customer's demo server: a model deletes three bookings with `run_sql`, moves a booking when only asked a question, and reads every depot's plan. `listing_findings` and `review` (async, through `Client`): free-form input, undeclared changes, a secret in a result, too much data and no sign-in, each naming the module that fixes it, with the yard unchanged |
+| 0.3 | `09` | Recap: what we learned | |
+
+### Module 1 · An MCP server for the customer's system
+
+Module 0 leaves the demo server's tools in place. This module builds the dock schedule server that replaces it.
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 1.1 | `10` | Tools an agent can use safely | `MCPServer` tools with typed, narrow inputs (depot and booking ids as constrained types, `Literal` choices), descriptions written for a model, and annotations that say what each tool does |
+| 1.2 | `12` | Results the agent can read | Structured results with an output schema; errors as tool results that say what to do next, with no stack trace, connection string or internal id; nothing secret in any result |
+| 1.3 | `14` | Resources and prompts | Each depot's configuration as a resource with a URI template, today's bay plan as a resource, and one prompt a supervisor picks; when each is the right primitive |
+| 1.4 | `16` | Wrapping a system you don't own | The server over the dock system's HTTP API (played by `httpx2.MockTransport`): results capped and paged with a cursor, a write with an idempotency key so a retried call changes nothing twice, the dock system's errors mapped to tool results |
+| 1.5 | `18` | The listing is a contract | Tests that pin every tool's name, schema and annotations, and fail on a breaking change; a version in the server's info |
+| 1.6 | `19` | Recap | |
+
+### Module 2 · Securing the server: HTTP, sign-in and least privilege
+
+Module 1's server trusts every caller. This module lets only signed-in callers in, with only their own rights.
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 2.1 | `20` | Over HTTP | The server's Streamable HTTP app, tested through an in-process ASGI transport; sessions; the SDK's checks of the `Host` and `Origin` headers against DNS rebinding; bound to the inside of the network |
+| 2.2 | `22` | Signed-in callers only | A token verifier: a signed JWT (JSON Web Token) checked for its signature, issuer, audience and expiry; 401 with the address of the server's protected resource metadata, so a client knows where to sign in |
+| 2.3 | `24` | Scopes per tool, one depot per caller | Each tool checks the caller's scopes (`dock:read`, `dock:propose`); a caller's depot comes from its token, never from the model's arguments |
+| 2.4 | `26` | An audit trail and limits per caller | One audit line per call (who, which tool, which depot, the outcome, never the token); a rate limit per caller |
+| 2.5 | `29` | Recap | |
+
+### Module 3 · Signing in to the customer's systems
+
+Module 2's server checks tokens. This module is the agent's side: getting the right token, for the right identity.
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 3.1 | `30` | Whose rights | A decision per system: the agent's own identity (a service account) or the user's, with the reasons a security team asks for |
+| 3.2 | `32` | Tokens from the identity provider | The client credentials flow against a fake identity provider: a token cached until shortly before it expires, refreshed once on a 401, the client secret read from the environment and never logged |
+| 3.3 | `34` | Acting for a user | Token exchange: the supervisor's token swapped for a narrower one for one system, so the agent never holds more than the person it acts for |
+| 3.4 | `36` | An MCP client that signs in | The MCP SDK's OAuth client support against Module 2's server: discovery from the protected resource metadata, and a token per server |
+| 3.5 | `39` | Recap | |
+
+### Module 4 · Human approval for changes to real systems
+
+Modules 2 and 3 decide who may call. This module makes every change wait for a named person, enforced by the server.
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 4.1 | `40` | Proposals, not actions | `propose_move` stores a proposal and changes nothing; only an approved proposal is carried out |
+| 4.2 | `42` | An approval bound to one exact change | An approval tied to a hash of the exact change, by a person with the right role, used once, and refused when it has expired or the booking has changed since |
+| 4.3 | `44` | Asking through the protocol | Elicitation: the server asks the person at the client to confirm, with a schema for the answer, and a client that answers |
+| 4.4 | `46` | Nobody answers | A LangGraph run paused at an interrupt with a checkpoint, a deadline of 15 minutes, and escalation to the regional transport manager; the pause survives a restart |
+| 4.5 | `49` | Recap | |
+
+### Module 5 · The Claude Agent SDK
+
+Modules 1 to 4 build servers that any agent can use safely. This module drives them with Claude Code's own loop.
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 5.1 | `50` | The agent loop as a library | `query` with `ClaudeAgentOptions` (system prompt, allowed tools, `max_turns`, permission mode), the messages it yields and the result's cost, replayed from a recording through a custom `Transport` |
+| 5.2 | `52` | Your tools and your server | In-process tools with `create_sdk_mcp_server`, and the depot's MCP server; tool names as the SDK sees them |
+| 5.3 | `54` | Permissions and hooks | `can_use_tool` and a `PreToolUse` hook that refuse a write with no approval, and a `PostToolUse` hook that writes the audit line |
+| 5.4 | `56` | LangGraph or the Agent SDK | The same depot task both ways, compared on control, testing, cost and where it can run |
+| 5.5 | `59` | Recap | |
+
+### Module 6 · Sub-agents and agent skills
+
+Module 5's agent does every job in one context. This module gives it a narrow helper, and the depot's procedures as skills.
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 6.1 | `60` | Sub-agents | An `AgentDefinition` for a delay analyst with read-only tools and its own context, and what it returns to the main agent |
+| 6.2 | `62` | Agent skills | A `SKILL.md` for the depot's bay re-plan procedure, with a description that says when to use it and a script that does the arithmetic; skills turned on by name |
+| 6.3 | `64` | Testing a skill | A check of every skill folder (name, description, files it names), its script tested as code, and a recorded session in which the skill is chosen |
+| 6.4 | `69` | Recap | |
+
+### Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 7.1 | `70` | The brief and the success criteria | The engagement's brief: a motorway delay, a late trunking lorry, bays to re-plan; success criteria written as tests |
+| 7.2 | `72` | Two servers | Telematics (lorry positions and arrival estimates, read-only resources and tools) and the dock schedule (reads and proposals), each secured with scopes |
+| 7.3 | `74` | The coordinator | An agent with the delay analyst as a sub-agent, the bay re-plan skill, a proposal for the supervisor, and escalation after 15 minutes |
+| 7.4 | `76` | Tested end to end, and handed over | About 30 recorded runs, the audit trail checked, and a written handover for the customer's team |
+| 7.5 | `79` | Recap | |
+
+## Ends with
+
+A coordinator that sees a lorry running late on a recorded telematics feed, works out which bookings are at risk with a sub-agent, re-plans the bays with the depot's skill, and proposes the change to the depot supervisor through two MCP servers that let in only signed-in callers with the right scopes and one depot's data. The server carries out a move only once the supervisor approves that exact change, escalates when nobody answers in 15 minutes, and records who did what. It is tested on recorded runs and handed over in writing: the first version of Logistics 2 in iCode's logistics portfolio.
+
+## Next
+
+Course 4, Retrieval in the enterprise (planned), applies the same rule (who may see what, checked by the server from the caller's token) to a customer's documents. Course 5, Eval gates and production monitoring (planned), turns the capstone's recorded runs into a regression gate. Course 7 (planned) deploys the servers into the customer's environment.
+
+## What's new here
+
+Each lesson names the existing lesson it builds on, or says "new". LC is [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course); FDE 1 and FDE 2 are courses 1 and 2 of the track.
+
+| Step | Builds on | What is new |
+|---|---|---|
+| 0.1 Start here | LC 12 (least privilege as an allow-list) | Scopes and a grant agreed with a security team before any code |
+| 0.2 The demo server | LC 12 (an agent using an MCP server's tools); FDE 2 3.1 (tool use) | Reviewing a server through the protocol, as a client sees it, on a copy |
+| 1.1 Tools an agent can use safely | LC 4 and 12 (tools; a given FastMCP server) | Writing the server: narrow, typed tools and honest annotations, with mcp 2.x |
+| 1.2 Results the agent can read | FDE 2 2.4 (validation); LC 12 (three kinds of error) | Output schemas, and errors written for a model with nothing internal in them |
+| 1.3 Resources and prompts | new | |
+| 1.4 Wrapping a system you don't own | FDE 1 Module 4 (timeouts and retries) | Caps, cursors and idempotency keys for an agent's calls |
+| 1.5 The listing is a contract | FDE 2 7.2 (contract tests) | Pinning a server's listing |
+| 2.1 Over HTTP | FDE 1 Module 5 (FastAPI and ASGI) | Streamable HTTP, sessions and DNS rebinding checks |
+| 2.2 Signed-in callers only | FDE 1 Module 5 (an API-key check) | Token verification and protected resource metadata |
+| 2.3 Scopes per tool, one depot per caller | LC 12 (allow-list in the client) | Scopes and data boundaries enforced by the server |
+| 2.4 An audit trail and limits | FDE 2 5.6 (one log line per call); FDE 1 structured logs | Who called which tool for which depot |
+| 3.1 Whose rights | new | |
+| 3.2 Tokens from the identity provider | FDE 1 Module 2 (settings and secrets) | Client credentials, caching and refresh |
+| 3.3 Acting for a user | new | |
+| 3.4 An MCP client that signs in | LC 12 (an MCP client) | OAuth in the MCP client |
+| 4.1 Proposals, not actions | LC 6 (approval middleware); FDE 2 3.4 (changes queued for staff) | Approval enforced by the server, not the client |
+| 4.2 An approval bound to one change | new | |
+| 4.3 Asking through the protocol | new | |
+| 4.4 Nobody answers | LC 9 and 10 (checkpoints, interrupts) | A deadline and escalation |
+| 5.1 The agent loop as a library | new | |
+| 5.2 Your tools and your server | LC 12 (MCP tools in an agent) | The same with the Agent SDK |
+| 5.3 Permissions and hooks | LC 6 (middleware hooks) | The Agent SDK's permission callback and hooks |
+| 5.4 LangGraph or the Agent SDK | LC 5 and 8 (`create_agent`, graphs) | The comparison |
+| 6.1 Sub-agents | LC 11 (a supervisor with subgraphs) | Sub-agents in the Agent SDK, with their own context |
+| 6.2 Agent skills | new | |
+| 6.3 Testing a skill | new | |
+| 7 Capstone | everything above | Logistics 2 |
+
+## Libraries
+
+| Library | Pinned | Used from |
+|---|---|---|
+| `mcp` (the MCP Python SDK) | 2.4.1 | Module 0 |
+| `pydantic` | 2.14.4 | Module 0 (through `mcp`), Module 1 for typed tools |
+| `pytest`, `ruff`, `mypy`, `uv` | 9.2.0, 0.17.8, 2.5.0, 0.14.0 | Module 0 |
+| `httpx2` | from `mcp` | Module 1, step 1.4 (the dock system's API) |
+| `PyJWT` and `cryptography` | from `mcp` | Module 2 (signed tokens in tests) |
+| `langgraph`, `langchain`, `langchain-core` | to pin in Module 4 | Modules 4, 5 and 7 |
+| `claude-agent-sdk` | to pin in Module 5 | Modules 5 to 7 |
+| `anthropic` | to pin in Module 5, if a step plays a model through it | Modules 5 to 7 |
+
+Each module adds the libraries it uses when it is written, in `pyproject.toml` and `requirements.lock`.
+
+## Items to check gate their module
+
+Each item is checked against the pinned package before its module is written; a module whose item fails changes its plan first.
+
+- **Module 1, 4 and 5: LangChain and mcp 2.** `langchain-mcp-adapters` 0.3.2, which LC 12 uses, requires `mcp<2`. The plan: a small bridge of our own from `Client` tools to LangChain tools, which also shows what the adapter does. The other way is to pin mcp 1.x, at the cost of teaching names that mcp 2 removes. To check: whether a release of the adapter supports mcp 2 by then.
+- **Module 2:** the SDK's `TokenVerifier`, `AuthSettings` and protected resource metadata in mcp 2.4.1; the Host and Origin checks of its Streamable HTTP app.
+- **Module 3:** the MCP SDK's OAuth client support (`mcp.client.auth`) against a fake identity provider, with no browser.
+- **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`.
+- **Module 5:** the Claude Agent SDK's custom `Transport` and its `testing` module, so a recorded session replays with no Claude Code program; which options a custom transport ignores.
+- **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads.
+
+## Facts checked, and how
+
+Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
+
+- `mcp.server.fastmcp` raises `ModuleNotFoundError` in mcp 2 and names `MCPServer`.
+- `Client(server)` connects to an `MCPServer` in memory. A tool with no annotations is listed with `annotations` of `None`; `read_only_hint=True` leaves `destructive_hint` as `None`.
+- An exception that escapes a tool reaches the client as an error result whose only text is "Error executing tool <name>": the demo server's leak in step 0.2 is its own doing, because it returns the error as text.
+- `server.settings.auth` is `None` for a server built with no auth settings.
+- An error raised inside `async with Client(...)` leaves the block inside an `ExceptionGroup`, which can hold groups.
+
+## Departures from fde-track.md
+
+- **Python, not TypeScript, and no Temporal.** The logistics portfolio describes the coordinator with TypeScript MCP servers and a Temporal workflow. The track's rule is that every course is Python, so the servers are Python, and the durable pause with its 15-minute escalation uses LangGraph's checkpoints and interrupts (LC 9 and 10). Temporal is not taught; it is a question for the owner whether a later course should.
+- **mcp 2.x.** LC 12 teaches mcp 1.x's `FastMCP`. This course uses the current major release, so a learner coming from LC 12 meets `MCPServer` and `Client` instead; step 0.2 and step 1.1 say so.
+
+## Check the plan
+
+- **After the goal alone**, a newcomer can say: I can give an agent safe, signed-in, approved access to a customer's systems through MCP servers, and drive it with LangGraph or the Claude Agent SDK.
+- **Each module needs the one before:** a server (1) before securing it (2); a secured server before a client that signs in to it (3); callers who are known before approvals by the right person (4); safe servers before a loop that runs on its own (5); one agent before helpers and skills (6); all of it in the capstone (7). Modules 5 and 6 could swap with 4 only if approval lived in the client, which this course rejects.
+- **Repeats:** none. Every lesson that touches an existing one names it above and adds only what it lacks.
+- **The next course uses it:** course 4 takes Module 2's rule to documents; course 5 takes the capstone's recorded runs.
+- **Every example is our own:** Acme Freight and its depots are invented for this course.
