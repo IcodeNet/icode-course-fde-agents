@@ -135,6 +135,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-03-signing-in",
+      "title": "Module 3 · Signing in to the customer's systems",
+      "exercises": [
+        {
+          "id": "whose-rights",
+          "title": "Whose rights",
+          "steps": [
+            "30"
+          ]
+        },
+        {
+          "id": "client-credentials",
+          "title": "Tokens from the identity provider",
+          "steps": [
+            "32"
+          ]
+        },
+        {
+          "id": "token-exchange",
+          "title": "Acting for a user",
+          "steps": [
+            "34"
+          ]
+        },
+        {
+          "id": "mcp-client-sign-in",
+          "title": "An MCP client that signs in",
+          "steps": [
+            "36"
+          ]
+        },
+        {
+          "id": "module-03-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "39"
+          ]
+        }
+      ]
     }
   ]
 }

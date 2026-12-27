@@ -81,6 +81,10 @@ LEARNER_FUNCTIONS = {
     "22": ["read_token", "to_access_token", "auth_settings", "make_secured_server"],
     "24": ["current_caller", "require_scope", "require_depot", "make_dock_server"],
     "26": ["audit_line", "allow", "make_dock_server"],
+    "30": ["whose_rights", "service_account_scopes", "grant_findings"],
+    "32": ["client_secret", "fetch_token", "still_good", "call"],
+    "34": ["scopes_to_ask", "exchange_form", "exchange"],
+    "36": ["discover", "preflight", "make_auth", "ask_all"],
 }
 
 

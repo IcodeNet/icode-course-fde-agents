@@ -1,0 +1,150 @@
+"""Tests for step 3.3. The identity provider and the manifest system run in-process; each test makes its own
+secret."""
+
+import asyncio
+import secrets
+import time
+
+import jwt
+import pytest
+from pydantic import SecretStr
+
+from idp import ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE, FakeIdP
+from main import (
+    CLIENT_ID,
+    ExchangeRefused,
+    NotHeld,
+    exchange,
+    exchange_form,
+    in_process,
+    person_of,
+    scopes_to_ask,
+)
+from manifests_api import MANIFESTS, ManifestsApi
+
+SUPERVISOR = ("emp-2214", "A. Supervisor", "dock:read manifests:read", "DEP-MID")
+
+
+def world():
+    secret = SecretStr(secrets.token_urlsafe(24))
+    idp = FakeIdP({CLIENT_ID: (secret.get_secret_value(), {"tracker:read", "dock:read"})})
+    return secret, idp, ManifestsApi()
+
+
+def swap(idp, manifests, secret, person_token, scopes=("manifests:read",), resource=MANIFESTS):
+    async def go():
+        async with in_process(idp, manifests) as http:
+            return await exchange(http, secret, person_token, resource, list(scopes))
+
+    return asyncio.run(go())
+
+
+def loads_with(idp, manifests, token):
+    async def go():
+        async with in_process(idp, manifests) as http:
+            return await http.get(f"{MANIFESTS}/loads", headers={"Authorization": f"Bearer {token}"})
+
+    return asyncio.run(go())
+
+
+# scopes_to_ask
+
+
+def test_the_job_asks_only_for_its_own_scopes():
+    assert scopes_to_ask(["dock:read", "manifests:read"], ["manifests:read"]) == ["manifests:read"]
+
+
+def test_each_scope_once_and_sorted():
+    assert scopes_to_ask(["b", "a", "c"], ["b", "a", "b"]) == ["a", "b"]
+
+
+def test_a_scope_the_person_does_not_hold_is_refused_before_any_request():
+    with pytest.raises(NotHeld) as raised:
+        scopes_to_ask(["dock:read"], ["manifests:read", "dock:read", "loads:write"])
+    assert str(raised.value) == (
+        "The person does not hold loads:write, manifests:read, so the agent cannot get it for them."
+    )
+
+
+# exchange_form
+
+
+def test_the_form_is_rfc_8693s_token_exchange():
+    assert exchange_form("the-person-token", MANIFESTS, ["manifests:read", "x:read"]) == {
+        "grant_type": TOKEN_EXCHANGE,
+        "subject_token": "the-person-token",
+        "subject_token_type": ACCESS_TOKEN_TYPE,
+        "requested_token_type": ACCESS_TOKEN_TYPE,
+        "resource": MANIFESTS,
+        "scope": "manifests:read x:read",
+    }
+
+
+# exchange
+
+
+def test_the_exchanged_token_is_for_the_person_through_the_coordinator_for_one_system():
+    secret, idp, manifests = world()
+    person_token = idp.person_token(*SUPERVISOR)
+    narrow = swap(idp, manifests, secret, person_token)
+    assert (narrow.sub, narrow.actor, narrow.scopes) == ("emp-2214", CLIENT_ID, ["manifests:read"])
+    claims = jwt.decode(narrow.token.get_secret_value(), options={"verify_signature": False})
+    assert claims["aud"] == MANIFESTS and "dock:read" not in claims["scope"]
+    assert idp.requests[-1]["grant_type"] == TOKEN_EXCHANGE and idp.requests[-1]["client_auth"] == "basic"
+
+
+def test_the_exchanged_token_never_outlives_the_persons_own():
+    secret, idp, manifests = world()
+    person_token = idp.person_token("emp-2214", "A. Supervisor", "manifests:read", "DEP-MID", minutes=2)
+    narrow = swap(idp, manifests, secret, person_token)
+    assert narrow.expires_at <= person_of(person_token)["exp"]
+
+
+def test_the_manifest_system_sees_who_asked_and_who_acts_and_shows_her_depot_only():
+    secret, idp, manifests = world()
+    narrow = swap(idp, manifests, secret, idp.person_token(*SUPERVISOR))
+    answer = loads_with(idp, manifests, narrow.token.get_secret_value())
+    assert answer.status_code == 200 and {load["depot"] for load in answer.json()} == {"DEP-MID"}
+    assert manifests.log == [{"sub": "emp-2214", "act": CLIENT_ID}]
+
+
+def test_the_persons_own_token_does_not_open_the_manifest_system():
+    # Her token is for the coordinator: passing it on would be token passthrough, and the system refuses it.
+    secret, idp, manifests = world()
+    assert loads_with(idp, manifests, idp.person_token(*SUPERVISOR)).status_code == 401
+
+
+def test_the_identity_provider_refuses_a_scope_the_person_lacks():
+    secret, idp, manifests = world()
+    person_token = idp.person_token("emp-2214", "A. Supervisor", "dock:read", "DEP-MID")
+    with pytest.raises(ExchangeRefused) as raised:
+        swap(idp, manifests, secret, person_token)
+    assert str(raised.value) == "The identity provider refused the exchange: invalid_scope."
+
+
+def test_an_expired_person_token_cannot_be_exchanged():
+    secret, idp, manifests = world()
+    idp.clock = lambda: time.time() - 2 * 3600  # she signed in two hours ago, for an hour
+    person_token = idp.person_token(*SUPERVISOR)
+    idp.clock = time.time
+    with pytest.raises(ExchangeRefused, match=r"^The identity provider refused the exchange: invalid_grant\.$"):
+        swap(idp, manifests, secret, person_token)
+
+
+def test_a_wrong_secret_is_refused():
+    _, idp, manifests = world()
+    person_token = idp.person_token(*SUPERVISOR)
+    with pytest.raises(ExchangeRefused, match="invalid_client"):
+        swap(idp, manifests, SecretStr(secrets.token_urlsafe(24)), person_token)
+
+
+@pytest.mark.parametrize("fault", ["wider", "other-subject", "no-actor"])
+def test_a_token_that_is_not_what_was_asked_for_is_not_used(fault):
+    secret, idp, manifests = world()
+    person_token = idp.person_token(*SUPERVISOR)
+    idp.faults.add(fault)  # a misconfigured provider: a scope too many, another person, or no actor
+    with pytest.raises(ExchangeRefused) as raised:
+        swap(idp, manifests, secret, person_token)
+    assert (
+        str(raised.value) == "The token is not for emp-2214 through acme-coordinator with manifests:read; not using it."
+    )

@@ -1,0 +1,234 @@
+"""Tests for step 3.2. The identity provider and the tracker run in-process; each test makes its own secret, and
+time is a number the test chooses."""
+
+import asyncio
+import logging
+import secrets
+import time
+
+import pytest
+from pydantic import SecretStr
+
+from idp import CLIENT_CREDENTIALS, TOKEN_SECONDS, FakeIdP
+from main import (
+    CLIENT_ID,
+    MARGIN_SECONDS,
+    SECRET_VARIABLE,
+    CachedToken,
+    MissingSecret,
+    TokenRefused,
+    TokenSource,
+    call,
+    client_secret,
+    fetch_token,
+    in_process,
+    still_good,
+)
+from tracker_api import TRACKER, TrackerApi
+
+T0 = float(int(time.time()))  # now: the tracker checks expiry against the real clock
+LATE_URL = f"{TRACKER}/lorries/late"
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = T0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def world(scopes=frozenset({"tracker:read"})):
+    secret = SecretStr(secrets.token_urlsafe(24))
+    clock = Clock()
+    idp = FakeIdP({CLIENT_ID: (secret.get_secret_value(), set(scopes))}, clock=clock)
+    return secret, clock, idp, TrackerApi()
+
+
+def run(coroutine):
+    return asyncio.run(coroutine)
+
+
+# client_secret
+
+
+def test_the_secret_comes_from_the_environment_and_never_shows_when_printed():
+    value = secrets.token_urlsafe(24)
+    secret = client_secret({SECRET_VARIABLE: value})
+    assert secret.get_secret_value() == value
+    assert value not in str(secret) and value not in repr(secret)
+
+
+@pytest.mark.parametrize("environ", [{}, {SECRET_VARIABLE: ""}, {SECRET_VARIABLE: "   "}])
+def test_a_missing_or_blank_secret_says_where_it_belongs(environ):
+    with pytest.raises(MissingSecret) as raised:
+        client_secret(environ)
+    assert str(raised.value) == (
+        "Set ACME_COORDINATOR_CLIENT_SECRET in the environment, from the secret store. It is never kept in a file."
+    )
+
+
+def test_spaces_around_the_secret_are_not_part_of_it():
+    value = secrets.token_urlsafe(24)
+    assert client_secret({SECRET_VARIABLE: f" {value}\n"}).get_secret_value() == value
+
+
+# fetch_token
+
+
+def test_a_token_comes_by_the_client_credentials_grant_for_one_system():
+    secret, _, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            return await fetch_token(http, secret, TRACKER, ["tracker:read"], T0)
+
+    token = run(go())
+    assert idp.requests == [
+        {"grant_type": CLIENT_CREDENTIALS, "resource": TRACKER, "scope": "tracker:read", "client_auth": "basic"}
+    ]
+    assert (token.expires_at, token.scope) == (T0 + TOKEN_SECONDS, "tracker:read")
+    assert idp.issued[0]["aud"] == TRACKER and idp.issued[0]["sub"] == CLIENT_ID
+
+
+def test_the_secret_travels_in_the_authorization_header_not_the_form():
+    secret, _, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            await fetch_token(http, secret, TRACKER, ["tracker:read"], T0)
+
+    run(go())
+    assert idp.requests[0]["client_auth"] == "basic" and "client_id" not in idp.requests[0]
+
+
+def test_a_wrong_secret_is_refused_without_repeating_it():
+    _, _, idp, tracker = world()
+    wrong = SecretStr(secrets.token_urlsafe(24))
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            await fetch_token(http, wrong, TRACKER, ["tracker:read"], T0)
+
+    with pytest.raises(TokenRefused) as raised:
+        run(go())
+    assert str(raised.value) == "The identity provider refused acme-coordinator: invalid_client."
+
+
+def test_a_scope_the_coordinator_may_not_have_is_refused():
+    secret, _, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            await fetch_token(http, secret, TRACKER, ["tracker:read", "dock:read"], T0)
+
+    with pytest.raises(TokenRefused, match=r"^The identity provider refused acme-coordinator: invalid_scope\.$"):
+        run(go())
+
+
+def test_the_token_is_hidden_when_printed():
+    secret, _, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            return await fetch_token(http, secret, TRACKER, ["tracker:read"], T0)
+
+    token = run(go())
+    raw = token.value.get_secret_value()
+    assert raw.count(".") == 2 and raw not in repr(token) and raw not in str(token)
+
+
+# still_good
+
+
+def test_no_token_is_not_good():
+    assert still_good(None, T0) is False
+
+
+def test_a_token_is_good_until_the_margin_before_it_expires():
+    token = CachedToken(value=SecretStr("t"), expires_at=T0 + 300, scope="tracker:read")
+    assert still_good(token, T0 + 300 - MARGIN_SECONDS - 1) is True
+    assert still_good(token, T0 + 300 - MARGIN_SECONDS) is False
+    assert still_good(token, T0 + 301) is False
+
+
+# TokenSource with fetch_token and still_good
+
+
+def test_the_token_is_kept_and_asked_for_again_only_near_its_expiry():
+    secret, clock, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            first = await source.token()
+            clock.now = T0 + TOKEN_SECONDS - MARGIN_SECONDS - 1
+            same = await source.token()
+            clock.now = T0 + TOKEN_SECONDS - MARGIN_SECONDS
+            fresh = await source.token()
+            return first, same, fresh
+
+    first, same, fresh = run(go())
+    assert first == same != fresh and len(idp.requests) == 2
+
+
+# call
+
+
+def test_a_call_carries_the_token_and_reuses_it():
+    secret, clock, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            return [await call(http, source, LATE_URL) for _ in range(3)]
+
+    answers = run(go())
+    assert [a.status_code for a in answers] == [200, 200, 200] and answers[0].json()[0]["vehicle"] == "ACME-104"
+    assert len(idp.requests) == 1 and tracker.seen == 3
+
+
+def test_a_withdrawn_token_is_replaced_once_and_the_call_succeeds():
+    secret, clock, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            await call(http, source, LATE_URL)
+            tracker.revoked.add(idp.issued[-1]["jti"])
+            return await call(http, source, LATE_URL)
+
+    answer = run(go())
+    assert answer.status_code == 200 and len(idp.requests) == 2 and tracker.seen == 3
+
+
+def test_a_second_401_is_returned_not_retried_for_ever():
+    secret, clock, idp, tracker = world()
+    tracker.revoked.update(f"tok-{n}" for n in range(1, 10))  # every token the provider will issue
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            return await call(http, source, LATE_URL)
+
+    answer = run(go())
+    assert answer.status_code == 401 and tracker.seen == 2 and len(idp.requests) == 2
+
+
+def test_nothing_logged_holds_the_secret_or_a_token(caplog):
+    secret, clock, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            await call(http, source, LATE_URL)
+            tracker.revoked.add(idp.issued[-1]["jti"])
+            await call(http, source, LATE_URL)
+            return source
+
+    with caplog.at_level(logging.DEBUG):
+        source = run(go())
+    text = caplog.text + repr(source)
+    assert f"Got a token for {TRACKER}, valid for {TOKEN_SECONDS} s" in caplog.text
+    assert secret.get_secret_value() not in text
+    assert source.current is not None and source.current.value.get_secret_value() not in text

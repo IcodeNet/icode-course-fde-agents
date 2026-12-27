@@ -17,7 +17,7 @@ Step 2.3 makes every tool check the caller's scope and depot. The checks work, a
 
 `access.py` raises `Refused`, a kind of `ToolError`, for the checks of step 2.3, so the guard can tell a refusal from a failure. Because `Refused` is a `ToolError`, the guard catches it first.
 
-**Who, exactly.** The line names the client, from `client_id`. When the agent acts for a signed-in person, the line should name that person too; Module 3, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), gives the agent a token for a user, and its `sub` claim then joins the line.
+**Who, exactly.** The line names the client, from `client_id`. When the agent acts for a signed-in person, the line should name that person too; [Step 3.3](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/34/README.md) gives the agent a token for a user, and its `sub` claim then joins the line.
 
 **What a line never holds.** The token, which is a secret (step 2.2). And any argument that is not on a short list of typed values (`depot`, `booking_id`, `bay`): those come from fixed sets, so they cannot carry a name, a note or text that a model or a person wrote. An audit log is kept for a long time and read by many people, so what goes in it is chosen, not dumped.
 
@@ -101,4 +101,4 @@ It prints four audit lines: a plan read, another depot refused, a booking that d
 
 ## Recap and next
 
-Every call that reaches a tool leaves one line: who, what, when and how it ended. A refusal is in the log as clearly as a success, and no caller can flood the server. **Next:** the recap of Module 2. Then Module 3 builds the other side: a client that gets its token from the identity provider and signs in.
+Every call that reaches a tool leaves one line: who, what, when and how it ended. A refusal is in the log as clearly as a success, and no caller can flood the server. **Next:** the recap of Module 2. Then Module 3 builds the other side, starting with [step 3.1](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/30/README.md): a client that gets its token from the identity provider and signs in.

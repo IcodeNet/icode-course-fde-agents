@@ -75,4 +75,4 @@ explanation: >-
 - [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750), bearer tokens, and [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707), resource indicators
 - [PyJWT](https://pyjwt.readthedocs.io/en/stable/), decoding and checking a token in Python
 
-**Next:** Module 3, coming soon, builds the client's side: the agent's own identity or a user's, tokens from the identity provider, and an MCP client that signs in. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.
+**Next:** Module 3 builds the client's side, starting with [step 3.1, Whose rights](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/30/README.md): the agent's own identity or a user's, tokens from the identity provider, and an MCP client that signs in.

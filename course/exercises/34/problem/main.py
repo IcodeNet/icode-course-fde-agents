@@ -1,0 +1,132 @@
+"""Step 3.3: acting for a user. When a supervisor asks the coordinator about a load, the coordinator swaps the
+supervisor's token for a narrower one, for the manifest system only, that says who asked and who acts for them.
+
+Everything runs offline: the identity provider and the manifest system are pretend copies, called in-process. Run it
+with `python main.py`.
+"""
+
+import asyncio
+import secrets
+from typing import Any
+
+import httpx2
+import jwt
+from pydantic import BaseModel, SecretStr
+
+from idp import (
+    ACCESS_TOKEN_TYPE,
+    COORDINATOR_API,
+    ISSUER,
+    PUBLIC_KEY,
+    TOKEN_EXCHANGE,
+    TOKEN_URL,
+    FakeIdP,
+)
+from manifests_api import MANIFESTS, ManifestsApi
+
+CLIENT_ID = "acme-coordinator"
+
+
+class NotHeld(Exception):
+    """The person does not hold a scope the job needs."""
+
+
+class ExchangeRefused(Exception):
+    """The identity provider refused the exchange, or gave a token the coordinator must not use."""
+
+
+class Exchanged(BaseModel):
+    """The narrower token, and what it says: for whom (sub), through whom (actor), which scopes, until when."""
+
+    token: SecretStr
+    sub: str
+    actor: str
+    scopes: list[str]
+    expires_at: int
+
+
+def person_of(person_token: str) -> dict[str, Any]:
+    """The claims of a person's token for the coordinator, checked as step 2.2 checks a token. Given."""
+    claims: dict[str, Any] = jwt.decode(
+        person_token,
+        PUBLIC_KEY,
+        algorithms=["RS256"],
+        audience=COORDINATOR_API,
+        issuer=ISSUER,
+    )
+    return claims
+
+
+def scopes_to_ask(person_scopes: list[str], job_scopes: list[str]) -> list[str]:
+    """The scopes to ask for when acting for this person: the job's scopes, once each, sorted. Any the person does
+    not hold raises NotHeld("The person does not hold <scopes, sorted, joined by ", ">, so the agent cannot get it
+    for them."), before any request is made."""
+    raise NotImplementedError("Not implemented: scopes_to_ask")
+
+
+def exchange_form(person_token: str, resource: str, scopes: list[str]) -> dict[str, str]:
+    """The form of a token exchange request (RFC 8693): grant_type TOKEN_EXCHANGE; subject_token, the person's
+    token; subject_token_type and requested_token_type ACCESS_TOKEN_TYPE; resource; scope, the scopes joined by
+    spaces."""
+    raise NotImplementedError("Not implemented: exchange_form")
+
+
+async def exchange(
+    http: httpx2.AsyncClient,
+    secret: SecretStr,
+    person_token: str,
+    resource: str,
+    scopes: list[str],
+) -> Exchanged:
+    """Swap the person's token for one for `resource` with `scopes`, and check what comes back before using it.
+
+    POST TOKEN_URL with exchange_form(...) and the coordinator's client id and secret (httpx2.BasicAuth).
+    - Any status but 200: ExchangeRefused("The identity provider refused the exchange: <the answer's "error">.").
+    - The new token's claims, checked with PUBLIC_KEY, RS256, issuer ISSUER and audience `resource`, must have the
+      person's sub (person_of), act.sub CLIENT_ID, and no scope beyond `scopes`. Otherwise ExchangeRefused("The
+      token is not for <person's sub> through acme-coordinator with <scopes joined by spaces>; not using it.").
+    Returns the Exchanged token, with its scopes sorted.
+    """
+    raise NotImplementedError("Not implemented: exchange")
+
+
+def in_process(idp: FakeIdP, manifests: ManifestsApi) -> httpx2.AsyncClient:
+    """An HTTP client that reaches the pretend identity provider and manifest system in-process. Given."""
+    mounts = {
+        ISSUER: httpx2.ASGITransport(app=idp.app),
+        MANIFESTS: httpx2.ASGITransport(app=manifests.app),
+    }
+    return httpx2.AsyncClient(mounts=mounts)
+
+
+async def show() -> None:
+    secret = SecretStr(secrets.token_urlsafe(24))  # in production, step 3.2's client_secret reads it
+    idp, manifests = (
+        FakeIdP({CLIENT_ID: (secret.get_secret_value(), {"tracker:read", "dock:read"})}),
+        ManifestsApi(),
+    )
+    # A. Supervisor (emp-2214, her employee id) signs in to the supervisors' chat and asks about a load.
+    person_token = idp.person_token("emp-2214", "A. Supervisor", "dock:read manifests:read", "DEP-MID")
+    async with in_process(idp, manifests) as http:
+        print(
+            "Her own token at the manifest system:",
+            (
+                await http.get(
+                    f"{MANIFESTS}/loads",
+                    headers={"Authorization": f"Bearer {person_token}"},
+                )
+            ).status_code,
+        )
+        scopes = scopes_to_ask(person_of(person_token)["scope"].split(), ["manifests:read"])
+        narrow = await exchange(http, secret, person_token, MANIFESTS, scopes)
+        print("Exchanged:", narrow.sub, "through", narrow.actor, "with", narrow.scopes)
+        loads = await http.get(
+            f"{MANIFESTS}/loads",
+            headers={"Authorization": f"Bearer {narrow.token.get_secret_value()}"},
+        )
+        print("Loads she may see:", [load["booking_id"] for load in loads.json()])
+    print("The manifest system's log:", manifests.log)
+
+
+if __name__ == "__main__":
+    asyncio.run(show())
