@@ -21,7 +21,7 @@ Module 6   sub-agents and agent skills: narrow helpers, the customer's procedure
 Module 7   capstone (advanced): the acme-freight depot and fleet coordinator
 ```
 
-Module 0 is written. Modules 1 to 7 are planned in the course plan, `docs/course-plan.md` in [the course's repository](https://github.com/IcodeNet/icode-course-fde-agents). Each module starts with what the module before it leaves unsolved.
+Module 0 is written. Modules 1 to 7 are coming, and are described in the course plan, `docs/course-plan.md` in [the course's repository](https://github.com/IcodeNet/icode-course-fde-agents). Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
@@ -59,13 +59,13 @@ How they differ:
 | 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) | Projects, checks, validation, tests, calls to other systems and a service | Written |
 | 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely: shapes, tools, streams, failures, cost and a switch of provider | Being written |
 | **3. MCP servers and agent skills for customer systems (this course)** | Giving agents safe access to a customer's systems | Module 0 written |
-| 4. Retrieval in the enterprise | Finding the right passage in a customer's own documents, for the people allowed to see it | Planned |
-| 5. Eval gates and production monitoring | Measuring an AI system before release, and watching it after | Planned |
-| 6. Data pipelines for AI | Moving and preparing a customer's data for AI | Planned |
-| 7. Ship it in the customer's environment | Containers and deployment where the customer runs things | Planned |
-| 8. The field engagement capstone | A whole engagement, from first meeting to handover | Planned |
+| 4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) | Finding the right passage in a customer's own documents, for the people allowed to see it | Coming soon |
+| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | Coming soon |
+| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Coming soon |
+| 7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) | Containers and deployment where the customer runs things | Coming soon |
+| 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Coming soon |
 
-On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course: it teaches agents, tools, middleware, memory, human approval with interrupts, supervisors and using an MCP server's tools. This course takes each of those into a customer's environment and adds what that course leaves out: building and securing the server, signing in, approval that the server enforces, the Claude Agent SDK, sub-agents and skills. RAG and semantic search (planned) comes next on the track, then course 4.
+On the track, [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course) comes just before this course: it teaches agents, tools, middleware, memory, human approval with interrupts, supervisors and using an MCP server's tools. This course takes each of those into a customer's environment and adds what that course leaves out: building and securing the server, signing in, approval that the server enforces, the Claude Agent SDK, sub-agents and skills. [RAG and semantic search](https://github.com/IcodeNet/icode-course-rag-search) comes next on the track, then course 4.
 
 **What it costs: nothing.** No step needs an API key. A step that *can* use one, for a learner who wants to see a paid model drive the agent, is marked **paid-optional**: its lesson says what a call costs, its tests still run without a key, and it reads the key from the environment, never from a file in the repository. Never commit a key; `.env` files are ignored by git here.
 
