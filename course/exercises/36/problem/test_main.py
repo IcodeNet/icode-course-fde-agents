@@ -45,12 +45,17 @@ def found_at(apps, idp, url):
     return asyncio.run(go())
 
 
-def asked(secret, idp, apps, calls):
+def asked(secret, idp, apps, calls, expect_ok=True):
     async def go():
         async with running(apps):
             return await ask_all(secret, network(idp, apps), calls)
 
-    return asyncio.run(go())
+    if not expect_ok:
+        return asyncio.run(go())
+    try:
+        return asyncio.run(go())
+    except BaseException as error:  # a refused sign-in leaves the client's block inside an ExceptionGroup
+        pytest.fail(f"the calls failed: {error!r}")
 
 
 # discover
@@ -179,7 +184,7 @@ def test_the_secret_goes_to_acme_freights_identity_provider_only_whatever_the_se
 def test_a_wrong_secret_reaches_no_tool():
     _, idp, received, apps = world()
     with pytest.raises(BaseExceptionGroup) as raised:  # it leaves the client's block inside an ExceptionGroup
-        asked(SecretStr(secrets.token_urlsafe(24)), idp, apps, [(DOCK, "whoami")])
+        asked(SecretStr(secrets.token_urlsafe(24)), idp, apps, [(DOCK, "whoami")], expect_ok=False)
     refused = raised.value.subgroup(OAuthError)
     assert refused is not None and "invalid_client" in str(refused.exceptions[0].exceptions[0])
     assert received == {DOCK: [], TRACKER: []} and idp.issued == []

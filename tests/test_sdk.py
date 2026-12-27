@@ -346,3 +346,152 @@ def test_auth_settings_keep_a_url_with_no_path_as_written_step_2_2():
         }
     )
     assert str(settings.issuer_url) == "https://login.acme-freight.example"
+
+
+# Module 3's facts: the SDK's client credentials sign-in, against a fake identity provider served in-process.
+
+SDK_ISSUER = "https://login.acme-freight.example"
+SDK_SERVER = "https://dock.acme-freight.example/mcp"
+
+
+def sign_in_world(server_issuer: str = SDK_ISSUER):
+    import secrets
+
+    import httpx2
+    from mcp.server.auth.provider import AccessToken
+    from mcp.server.auth.settings import AuthSettings
+    from mcp.server.transport_security import TransportSecuritySettings
+    from starlette.applications import Starlette
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    secret = secrets.token_urlsafe(16)
+    token_requests: list[dict[str, str]] = []
+    issued: dict[str, str] = {}  # token -> resource
+
+    async def metadata(request: Request) -> JSONResponse:
+        return JSONResponse(
+            {
+                "issuer": SDK_ISSUER,
+                "token_endpoint": f"{SDK_ISSUER}/token",
+                "grant_types_supported": ["client_credentials"],
+                "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
+                "response_types_supported": ["token"],
+            }
+        )
+
+    async def token(request: Request) -> JSONResponse:
+        import base64
+        from urllib.parse import unquote
+
+        form = {key: str(value) for key, value in (await request.form()).items()}
+        sent = form.pop("client_secret", None)
+        header = request.headers.get("authorization", "")
+        if header.startswith("Basic "):
+            sent = unquote(base64.b64decode(header[6:]).decode().partition(":")[2])
+        if sent != secret:
+            return JSONResponse({"error": "invalid_client"}, status_code=401)
+        token_requests.append(form)
+        value = f"opaque-{len(issued) + 1}"
+        issued[value] = form.get("resource", "")
+        return JSONResponse({"access_token": value, "token_type": "Bearer", "expires_in": 300, "scope": "dock:read"})
+
+    idp = Starlette(
+        routes=[Route("/.well-known/oauth-authorization-server", metadata), Route("/token", token, methods=["POST"])]
+    )
+
+    class Verifier:
+        async def verify_token(self, value: str) -> AccessToken | None:
+            if value not in issued:
+                return None
+            return AccessToken(token=value, client_id="acme-coordinator", scopes=["dock:read"], resource=issued[value])
+
+    settings = AuthSettings.model_validate(
+        {
+            "issuer_url": server_issuer,
+            "resource_server_url": SDK_SERVER,
+            "required_scopes": ["dock:read"],
+            "validate_token_resource": True,
+        }
+    )
+    server = MCPServer("acme-sdk-sign-in", log_level="WARNING", token_verifier=Verifier(), auth=settings)
+
+    @server.tool()
+    async def ping() -> str:
+        """Ping."""
+        return "pong"
+
+    app = server.streamable_http_app(
+        transport_security=TransportSecuritySettings(allowed_hosts=["dock.acme-freight.example"])
+    )
+    other_issuer_calls: list[str] = []
+
+    def other(request: httpx2.Request) -> httpx2.Response:
+        other_issuer_calls.append(str(request.url))
+        return httpx2.Response(404)
+
+    mounts = {
+        SDK_ISSUER: httpx2.ASGITransport(app=idp),
+        "https://dock.acme-freight.example": httpx2.ASGITransport(app=app),
+        "https://login.other.example": httpx2.MockTransport(other),
+    }
+    return secret, app, mounts, token_requests, other_issuer_calls
+
+
+def call_with_client_credentials(secret, app, mounts, times: int = 2) -> list[str]:
+    import httpx2
+    from mcp.client.oauth import ClientCredentialsAuth
+    from mcp.client.streamable_http import streamable_http_client
+
+    async def run():
+        auth = ClientCredentialsAuth(
+            SDK_SERVER,
+            issuer=SDK_ISSUER,
+            client_id="acme-coordinator",
+            client_secret=secret,
+            scopes=["dock:read"],
+            http_client_factory=lambda: httpx2.AsyncClient(mounts=mounts),
+        )
+        async with app.router.lifespan_context(app), httpx2.AsyncClient(mounts=mounts, auth=auth) as http:
+            async with Client(streamable_http_client(SDK_SERVER, http_client=http)) as client:
+                return [(await client.call_tool("ping", {})).content[0].text for _ in range(times)]
+
+    return asyncio.run(run())
+
+
+def test_client_credentials_auth_gets_one_token_for_the_server_and_reuses_it_step_3_4():
+    secret, app, mounts, token_requests, _ = sign_in_world()
+    assert call_with_client_credentials(secret, app, mounts) == ["pong", "pong"]
+    assert len(token_requests) == 1
+    assert token_requests[0]["grant_type"] == "client_credentials" and token_requests[0]["resource"] == SDK_SERVER
+
+
+def test_client_credentials_auth_asks_only_its_issuer_whatever_the_server_names_step_3_4():
+    secret, app, mounts, token_requests, other_issuer_calls = sign_in_world("https://login.other.example")
+    assert call_with_client_credentials(secret, app, mounts, times=1) == ["pong"]
+    assert other_issuer_calls == [] and len(token_requests) == 1
+
+
+def test_a_wrong_client_secret_fails_with_oauth_error_step_3_4():
+    import secrets
+
+    from mcp.client.oauth import OAuthError
+
+    _, app, mounts, token_requests, _ = sign_in_world()
+    try:
+        call_with_client_credentials(secrets.token_urlsafe(16), app, mounts, times=1)
+    except BaseException as error:  # it leaves the client's block inside an ExceptionGroup
+        group = error if isinstance(error, BaseExceptionGroup) else BaseExceptionGroup("one", [error])
+        assert group.subgroup(OAuthError) is not None
+    else:
+        raise AssertionError("a wrong secret signed in")
+    assert token_requests == []
+
+
+def test_the_older_client_credentials_provider_is_deprecated_for_client_credentials_auth_step_3_4():
+    from mcp.client.auth.extensions.client_credentials import ClientCredentialsOAuthProvider
+
+    assert "use `ClientCredentialsAuth` from `mcp.client.oauth` instead" in (
+        ClientCredentialsOAuthProvider.__doc__ or ""
+    )

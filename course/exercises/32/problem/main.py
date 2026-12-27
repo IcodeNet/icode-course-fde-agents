@@ -81,9 +81,10 @@ class TokenSource:
         self.current: CachedToken | None = None
 
     async def token(self) -> str:
-        if not still_good(self.current, self.clock()):
-            self.current = await fetch_token(self.http, self.secret, self.resource, self.scopes, self.clock())
-        return self.current.value.get_secret_value()
+        current = self.current
+        if current is None or not still_good(current, self.clock()):
+            current = self.current = await fetch_token(self.http, self.secret, self.resource, self.scopes, self.clock())
+        return current.value.get_secret_value()
 
     def forget(self) -> None:
         """Drop the token, so the next token() asks the identity provider again."""

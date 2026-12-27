@@ -108,7 +108,7 @@ async def exchange(
     claims = jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"], audience=resource, issuer=ISSUER)
     person = person_of(person_token)
     given = str(claims.get("scope", "")).split()
-    actor = (claims.get("act") or {}).get("sub")
+    actor = str((claims.get("act") or {}).get("sub", ""))
     if claims["sub"] != person["sub"] or actor != CLIENT_ID or not set(given) <= set(scopes):
         raise ExchangeRefused(
             f"The token is not for {person['sub']} through {CLIENT_ID} with {' '.join(scopes)}; not using it."
