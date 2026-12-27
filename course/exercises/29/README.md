@@ -64,7 +64,7 @@ answer: >-
   refusals.
 explanation: >-
   That is the one-page answer to "what can it touch, and who said yes?" that edition 6 of the Forward Deployed
-  newsletter describes, except for the "who said yes", which Module 4, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), adds.
+  newsletter describes, except for the "who said yes", which Module 4 adds, starting with [step 4.1](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/40/README.md).
 ```
 
 ## Further reading
@@ -75,4 +75,4 @@ explanation: >-
 - [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750), bearer tokens, and [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707), resource indicators
 - [PyJWT](https://pyjwt.readthedocs.io/en/stable/), decoding and checking a token in Python
 
-**Next:** Module 3, coming soon, builds the client's side: the agent's own identity or a user's, tokens from the identity provider, and an MCP client that signs in. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.
+**Next:** [step 4.1, Proposals, not actions](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/40/README.md), the start of Module 4: the agent proposes, a named person decides. Module 3, coming soon, builds the client's side: the agent's own identity or a user's, tokens from the identity provider, and an MCP client that signs in. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.

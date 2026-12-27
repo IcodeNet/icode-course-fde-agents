@@ -16,6 +16,7 @@ from langgraph.types import Command, interrupt
 from mcp.server.mcpserver.exceptions import ToolError
 
 from access import Caller, Refused, require_depot, require_scope
+from audit import AuditLog, Outcome, audit_line
 from dock import Booking, Proposal, Yard, propose, sample_yard
 
 DEADLINE_SECONDS = 15 * 60  # the depot supervisor has 15 minutes, then the regional transport manager has 15 more
@@ -25,6 +26,8 @@ DEPOT_SUPERVISORS = {
 }
 REGIONAL_MANAGER = "regional-transport@acme-freight.example"
 COORDINATOR = "coordinator@acme-freight.example"
+# The scheduled deadline check is a program; its audit lines name it as the caller.
+SCHEDULER = Caller(client_id="acme-deadline-check", scopes=[], depot=None, subject="acme-deadline-check")
 
 Answer = Literal["approve", "reject", "timeout"]
 
@@ -36,8 +39,11 @@ class Run(TypedDict, total=False):
     deadline: float  # seconds since 1 January 1970
     level: int  # 1: the depot's supervisors; 2: the regional transport manager
     answer: Answer
-    decided_by: str | None
+    decided_by: str | None  # the person's name, for display
+    decider: str | None  # the person's subject
+    at: float  # when the run was resumed: the decision, or the deadline check
     outcome: Literal["done", "rejected", "expired"]
+    reason: str  # why an approved move expired instead
 
 
 @dataclass
@@ -56,6 +62,16 @@ def node(action: Callable[[Run], Run]) -> Any:
     return action
 
 
+def still_true(yard: Yard, proposal: Proposal) -> str | None:
+    """Step 4.2's check: why the proposal no longer describes the yard, or None. Given."""
+    booking = yard.bookings[proposal.booking_id]
+    if booking.version != proposal.booking_version:
+        return f"{booking.booking_id} has changed since {proposal.proposal_id} was proposed. Propose again."
+    if proposal.to_bay not in yard.free_bays(booking.depot):
+        return f"Bay {proposal.to_bay} at {booking.depot} is no longer free. Propose again."
+    return None
+
+
 def carry_out(yard: Yard, proposal: Proposal) -> Booking:
     """Step 4.1's move. Given."""
     booking = yard.bookings[proposal.booking_id]
@@ -65,21 +81,32 @@ def carry_out(yard: Yard, proposal: Proposal) -> Booking:
     return booking
 
 
-def build_graph(yard: Yard, outbox: Outbox) -> StateGraph[Run]:
+def build_graph(yard: Yard, outbox: Outbox, audit: AuditLog) -> StateGraph[Run]:
     """The graph of one proposal's run, uncompiled. Nodes and edges:
 
-    Add each node with graph.add_node(name, node(function)).
+    Add each node with graph.add_node(name, node(function)). A node runs again from its start when a run resumes
+    or is retried, so each one must be safe to run twice.
 
-    - "wait": interrupt({"proposal_id": ..., "deadline": ..., "level": ...}); the value it resumes with is
-      {"answer": Answer, "decided_by": str | None}, which the node returns into the state.
+    - "wait": interrupt({"proposal_id": ..., "deadline": ..., "level": ...}), with nothing before it; the value it
+      resumes with is {"answer": Answer, "decided_by": str | None, "decider": str | None, "at": float}, which the
+      node returns into the state.
     - After "wait": "approve" goes to "approved", "reject" to "rejected", "timeout" at level 1 to "escalate", and
       "timeout" at level 2 to "expire".
-    - "approved": carry_out the proposal; outcome "done"; then END.
-    - "rejected": the proposal's status "rejected" and decided_by; outcome "rejected"; then END.
+    - "approved", checked again at the moment of the move, then END:
+      1. Already done by this run (status "done" and decider and decided_at are the run's): outcome "done", and
+         nothing else, so running it twice moves the booking once.
+      2. Not "waiting" any more: reason "<id> is already <status>."; or still_true gives a reason. Either way the
+         status becomes "expired" (unless it is already decided), the coordinator is sent "<id> expired: <reason>",
+         and the outcome is "expired" with that reason.
+      3. Otherwise record who decided and when (decided_by, decider, decided_at from the run) and carry_out;
+         outcome "done".
+    - "rejected": the proposal's status "rejected" and who decided and when; outcome "rejected"; then END.
     - "escalate": send REGIONAL_MANAGER "<id> at <depot> waits for a decision: nobody decided in 15 minutes.",
-      set level 2 and deadline + DEADLINE_SECONDS; then back to "wait".
+      write the audit line (SCHEDULER, "deadline_check", {"proposal_id": id}, "escalated", the run's at), and set
+      level 2 and deadline + DEADLINE_SECONDS; then back to "wait".
     - "expire": the proposal's status "expired"; send COORDINATOR "<id> expired: nobody decided in 30 minutes.
-      Propose again if it is still needed."; outcome "expired"; then END.
+      Propose again if it is still needed."; the audit line as for escalate, with "expired"; outcome "expired";
+      then END.
     START goes to "wait".
     """
     graph: StateGraph[Run] = StateGraph(Run)
@@ -89,28 +116,52 @@ def build_graph(yard: Yard, outbox: Outbox) -> StateGraph[Run]:
 
     def wait(run: Run) -> Run:
         reply = interrupt({"proposal_id": run["proposal_id"], "deadline": run["deadline"], "level": run["level"]})
-        return {"answer": reply["answer"], "decided_by": reply.get("decided_by")}
+        return {
+            "answer": reply["answer"],
+            "decided_by": reply.get("decided_by"),
+            "decider": reply.get("decider"),
+            "at": reply["at"],
+        }
 
     def after_wait(run: Run) -> str:
         if run["answer"] == "timeout":
             return "escalate" if run["level"] == 1 else "expire"
         return "approved" if run["answer"] == "approve" else "rejected"
 
+    def record(proposal: Proposal, run: Run) -> None:
+        proposal.decided_by, proposal.decider, proposal.decided_at = (
+            run.get("decided_by"),
+            run.get("decider"),
+            run["at"],
+        )
+
     def approved(run: Run) -> Run:
         proposal = yard.proposals[run["proposal_id"]]
-        proposal.decided_by = run.get("decided_by")
+        if proposal.status == "done" and (proposal.decider, proposal.decided_at) == (run.get("decider"), run["at"]):
+            return {"outcome": "done"}
+        reason = f"{proposal.proposal_id} is already {proposal.status}." if proposal.status != "waiting" else None
+        reason = reason or still_true(yard, proposal)
+        if reason is not None:
+            if proposal.status == "waiting":
+                proposal.status = "expired"
+            outbox.send(COORDINATOR, f"{proposal.proposal_id} expired: {reason}")
+            return {"outcome": "expired", "reason": reason}
+        record(proposal, run)
         carry_out(yard, proposal)
         return {"outcome": "done"}
 
     def rejected(run: Run) -> Run:
         proposal = yard.proposals[run["proposal_id"]]
         proposal.status = "rejected"
-        proposal.decided_by = run.get("decided_by")
+        record(proposal, run)
         return {"outcome": "rejected"}
 
     def escalate(run: Run) -> Run:
         text = f"{run['proposal_id']} at {depot_of(run)} waits for a decision: nobody decided in 15 minutes."
         outbox.send(REGIONAL_MANAGER, text)
+        audit.write(
+            audit_line(SCHEDULER, "deadline_check", {"proposal_id": run["proposal_id"]}, "escalated", run["at"])
+        )
         return {"level": 2, "deadline": run["deadline"] + DEADLINE_SECONDS}
 
     def expire(run: Run) -> Run:
@@ -119,6 +170,7 @@ def build_graph(yard: Yard, outbox: Outbox) -> StateGraph[Run]:
             COORDINATOR,
             f"{run['proposal_id']} expired: nobody decided in 30 minutes. Propose again if it is still needed.",
         )
+        audit.write(audit_line(SCHEDULER, "deadline_check", {"proposal_id": run["proposal_id"]}, "expired", run["at"]))
         return {"outcome": "expired"}
 
     graph.add_node("wait", node(wait))
@@ -143,7 +195,8 @@ def start(app: CompiledStateGraph[Run], yard: Yard, outbox: Outbox, proposal_id:
     """Start a proposal's run: level 1, deadline now + DEADLINE_SECONDS, and tell the depot's supervisors. Given."""
     depot = yard.bookings[yard.proposals[proposal_id].booking_id].depot
     outbox.send(DEPOT_SUPERVISORS[depot], f"{proposal_id} at {depot} waits for your decision within 15 minutes.")
-    app.invoke({"proposal_id": proposal_id, "deadline": now + DEADLINE_SECONDS, "level": 1}, thread(proposal_id))
+    first: Run = {"proposal_id": proposal_id, "deadline": now + DEADLINE_SECONDS, "level": 1}
+    app.invoke(first, thread(proposal_id), durability="sync")
 
 
 def waiting_at(app: CompiledStateGraph[Run], proposal_id: str) -> Run | None:
@@ -152,54 +205,92 @@ def waiting_at(app: CompiledStateGraph[Run], proposal_id: str) -> Run | None:
     return state.values if state.next == ("wait",) else None  # type: ignore[return-value]
 
 
+def audited(audit: AuditLog, caller: Caller, arguments: dict[str, Any], now: float, work: Callable[[], Run]) -> Run:
+    """Step 2.4's one line per call, for a decision made through answer: "refused" for a Refused, "failed" for
+    another error, "expired" when the run ends expired, otherwise "done". Given."""
+    try:
+        result = work()
+    except Refused:
+        audit.write(audit_line(caller, "answer", arguments, "refused", now))
+        raise
+    except Exception:
+        audit.write(audit_line(caller, "answer", arguments, "failed", now))
+        raise
+    outcome: Outcome = "expired" if result.get("outcome") == "expired" else "done"
+    audit.write(audit_line(caller, "answer", arguments, outcome, now))
+    return result
+
+
 def answer(
-    app: CompiledStateGraph[Run], yard: Yard, proposal_id: str, decision: Literal["approve", "reject"], caller: Caller
+    app: CompiledStateGraph[Run],
+    yard: Yard,
+    audit: AuditLog,
+    proposal_id: str,
+    decision: Literal["approve", "reject"],
+    caller: Caller,
+    now: float,
 ) -> Run:
-    """A person's decision on a waiting run. Checks, in order: require_scope "dock:approve"; a named person
+    """A person's decision on a waiting run, at time `now`, inside audited(audit, caller, {"proposal_id": ...,
+    "decision": ...}, now, ...). Checks, in order: require_scope "dock:approve"; a named person
     (Refused("A decision needs a named person. Sign in as yourself, not as a program.")); a run paused at "wait"
     (otherwise ToolError("<id> is not waiting for a decision.")); require_depot of the proposal's booking; not the
-    proposer (Refused("You proposed <id>; another person decides it.")). Then resume the run with
-    Command(resume={"answer": decision, "decided_by": the caller's name}) and return the run's final state.
+    same person as the proposer, by subject (Refused("You proposed <id>; another person decides it.")); `now` not
+    after the run's deadline (otherwise ToolError("<id> passed its deadline; the deadline check passes it on.")).
+    Then resume the run with Command(resume={"answer": decision, "decided_by": the caller's name, "decider": the
+    caller's subject, "at": now}), with durability="sync", and return the run's final state.
     """
-    require_scope(caller, "dock:approve")
-    if not caller.name:
-        raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
-    if waiting_at(app, proposal_id) is None:
-        raise ToolError(f"{proposal_id} is not waiting for a decision.")
-    proposal = yard.proposals[proposal_id]
-    require_depot(caller, yard.bookings[proposal.booking_id].depot)
-    if caller.client_id == proposal.proposed_by:
-        raise Refused(f"You proposed {proposal_id}; another person decides it.")
-    result: Run = cast(
-        Run, app.invoke(Command(resume={"answer": decision, "decided_by": caller.name}), thread(proposal_id))
-    )
-    return result
+
+    def work() -> Run:
+        require_scope(caller, "dock:approve")
+        if not caller.name:
+            raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
+        run = waiting_at(app, proposal_id)
+        if run is None:
+            raise ToolError(f"{proposal_id} is not waiting for a decision.")
+        proposal = yard.proposals[proposal_id]
+        require_depot(caller, yard.bookings[proposal.booking_id].depot)
+        if caller.subject == proposal.proposer:
+            raise Refused(f"You proposed {proposal_id}; another person decides it.")
+        if now > run["deadline"]:
+            raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
+        reply = {"answer": decision, "decided_by": caller.name, "decider": caller.subject, "at": now}
+        return cast(Run, app.invoke(Command(resume=reply), thread(proposal_id), durability="sync"))
+
+    return audited(audit, caller, {"proposal_id": proposal_id, "decision": decision}, now, work)
 
 
 def deadline_check(app: CompiledStateGraph[Run], saver: InMemorySaver, now: float) -> list[str]:
     """The check that runs on a schedule, every minute at a customer. For every run in `saver` that is paused at
     "wait" with its deadline at or before `now`, in order of proposal id, resume it with
-    Command(resume={"answer": "timeout", "decided_by": None}). Return the ids it resumed.
+    Command(resume={"answer": "timeout", "decided_by": None, "decider": None, "at": now}), with durability="sync".
+    Return the ids it resumed.
     """
     resumed = []
     for proposal_id in sorted({str(c.config["configurable"]["thread_id"]) for c in saver.list(None)}):
         run = waiting_at(app, proposal_id)
         if run is not None and run["deadline"] <= now:
-            app.invoke(Command(resume={"answer": "timeout", "decided_by": None}), thread(proposal_id))
+            timeout = {"answer": "timeout", "decided_by": None, "decider": None, "at": now}
+            app.invoke(Command(resume=timeout), thread(proposal_id), durability="sync")
             resumed.append(proposal_id)
     return resumed
 
 
 if __name__ == "__main__":
-    yard, outbox, saver = sample_yard(), Outbox(), InMemorySaver()
+    yard, outbox, saver, audit = sample_yard(), Outbox(), InMemorySaver(), AuditLog()
     t0 = 1_800_000_000.0
     propose(yard, "BK-MID-004", 6, "acme-coordinator", at=t0)
-    app = build_graph(yard, outbox).compile(checkpointer=saver)
+    app = build_graph(yard, outbox, audit).compile(checkpointer=saver)
     start(app, yard, outbox, "PR-0001", t0)
     print("At 14 minutes, resumed:", deadline_check(app, saver, t0 + 14 * 60))
     print("At 15 minutes, resumed:", deadline_check(app, saver, t0 + 15 * 60))
-    restarted = build_graph(yard, outbox).compile(checkpointer=saver)  # a new process, the same saved runs
-    manager = Caller(client_id="acme-regional-7", scopes=["dock:approve"], depot="DEP-MID", name="R. Manager")
-    print("The regional manager decides:", answer(restarted, yard, "PR-0001", "approve", manager).get("outcome"))
+    restarted = build_graph(yard, outbox, audit).compile(checkpointer=saver)  # a new process, the same saved runs
+    # The regional manager signs in through the supervisors' screen too; emp-0907 is her subject.
+    manager = Caller(
+        client_id="acme-ops-screen", scopes=["dock:approve"], depot="DEP-MID", subject="emp-0907", name="R. Manager"
+    )
+    final = answer(restarted, yard, audit, "PR-0001", "approve", manager, t0 + 20 * 60)
+    print("The regional manager decides:", final.get("outcome"))
     for to, text in outbox.sent:
         print(f"  to {to}: {text}")
+    for line in audit.lines:
+        print("  audit:", line)

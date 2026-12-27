@@ -19,7 +19,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import TextContent
 from pydantic import BaseModel, ConfigDict, Field
 
-from access import Caller, Refused, current_caller, require_depot, require_scope
+from access import Caller, Refused, require_depot, require_scope
+from audit import AuditLog, guard
 from dock import ACT, READ, Booking, Proposal, ProposalId, ProposalView, Yard, propose, sample_yard, view
 
 Decision = Literal["approve", "reject"]
@@ -76,8 +77,8 @@ def still_true(yard: Yard, proposal: Proposal) -> str | None:
 
 
 def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
-    """Step 4.1's checks: the approve scope, a named person, the proposal, its depot, not their own, still waiting.
-    Given."""
+    """Step 4.1's checks: the approve scope, a named person, the proposal, its depot, not the same person (by
+    subject), still waiting. Given."""
     require_scope(caller, "dock:approve")
     if not caller.name:
         raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
@@ -85,7 +86,7 @@ def check_decider(yard: Yard, proposal_id: str, caller: Caller) -> Proposal:
     if proposal is None:
         raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
     require_depot(caller, yard.bookings[proposal.booking_id].depot)
-    if caller.client_id == proposal.proposed_by:
+    if caller.subject == proposal.proposer:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")
     if proposal.status != "waiting":
         raise ToolError(f"{proposal_id} is already {proposal.status}.")
@@ -108,12 +109,13 @@ def decide_exact(
 
     1. Expired: now - proposed_at is more than PROPOSAL_TTL_SECONDS. Status "expired";
        ToolError("<id> waited more than an hour and has expired. Propose again.").
-    2. A rejection needs no fingerprint: status "rejected", decided_by the caller's name.
+    2. A rejection needs no fingerprint: status "rejected", and who decided and when are recorded (as in 4.1).
     3. The fingerprint is not fingerprint(change_of(yard, proposal)):
        ToolError("The change you approved is not the change on file. Call show_change and decide again.").
        The status stays "waiting".
     4. still_true gives a reason: status "expired"; ToolError(reason).
-    5. Otherwise decided_by the caller's name, and carry_out.
+    5. Otherwise record who decided and when, and carry_out.
+    Who decided and when: decided_by the caller's name, decider the caller's subject, decided_at now.
     """
     proposal = check_decider(yard, proposal_id, caller)
     if now - proposal.proposed_at > PROPOSAL_TTL_SECONDS:
@@ -121,7 +123,7 @@ def decide_exact(
         raise ToolError(f"{proposal_id} waited more than an hour and has expired. Propose again.")
     if decision == "reject":
         proposal.status = "rejected"
-        proposal.decided_by = caller.name
+        proposal.decided_by, proposal.decider, proposal.decided_at = caller.name, caller.subject, now
         return proposal
     if approved_fingerprint != fingerprint(change_of(yard, proposal)):
         raise ToolError("The change you approved is not the change on file. Call show_change and decide again.")
@@ -129,31 +131,36 @@ def decide_exact(
     if reason is not None:
         proposal.status = "expired"
         raise ToolError(reason)
-    proposal.decided_by = caller.name
+    proposal.decided_by, proposal.decider, proposal.decided_at = caller.name, caller.subject, now
     carry_out(yard, proposal)
     return proposal
 
 
-def make_dock_server(yard: Yard, now: Callable[[], float] = time.time) -> MCPServer:
+def make_dock_server(yard: Yard, audit: AuditLog, now: Callable[[], float] = time.time) -> MCPServer:
     """The "acme-dock" server, version "1.8.0", with the read tools, propose_move and waiting of step 4.1 left out
-    to keep this step short, and two tools for the supervisor. Given:
+    to keep this step short, and two tools for the supervisor, each through step 2.4's guard. Given:
 
     - show_change(proposal_id) -> ChangeView, READ: the exact change and its fingerprint.
     - decide(proposal_id, decision, fingerprint) -> ProposalView, ACT: decide_exact at now().
     """
     server = MCPServer("acme-dock", version="1.8.0", log_level="WARNING")
+    run = guard(audit, now)
 
     @server.tool(name="show_change", annotations=READ)
     async def show_change(proposal_id: ProposalId) -> ChangeView:
         """Exactly what approving a proposal would change, and the fingerprint to send back with the decision."""
-        caller = current_caller()
-        require_scope(caller, "dock:approve")
-        proposal = yard.proposals.get(proposal_id)
-        if proposal is None:
-            raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
-        require_depot(caller, yard.bookings[proposal.booking_id].depot)
-        change = change_of(yard, proposal)
-        return ChangeView.model_validate({**change, "fingerprint": fingerprint(change)})
+
+        async def work(caller: Caller) -> ChangeView:
+            require_scope(caller, "dock:approve")
+            proposal = yard.proposals.get(proposal_id)
+            if proposal is None:
+                raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
+            require_depot(caller, yard.bookings[proposal.booking_id].depot)
+            change = change_of(yard, proposal)
+            return ChangeView.model_validate({**change, "fingerprint": fingerprint(change)})
+
+        result: ChangeView = await run("show_change", {"proposal_id": proposal_id}, work)
+        return result
 
     @server.tool(name="decide", annotations=ACT)
     async def decide(
@@ -162,15 +169,21 @@ def make_dock_server(yard: Yard, now: Callable[[], float] = time.time) -> MCPSer
         fingerprint: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$", description="From show_change.")],
     ) -> ProposalView:
         """Approve or reject the exact change that show_change gave you. Approving moves the booking at once."""
-        return view(yard, decide_exact(yard, proposal_id, decision, fingerprint, current_caller(), now()))
+
+        async def work(caller: Caller) -> ProposalView:
+            return view(yard, decide_exact(yard, proposal_id, decision, fingerprint, caller, now()))
+
+        result: ProposalView = await run("decide", {"proposal_id": proposal_id, "decision": decision}, work)
+        return result
 
     return server
 
 
-def signed_in(client_id: str, scopes: str, depot: str, name: str | None = None) -> None:
-    """Set the signed-in caller for what follows, where the SDK's sign-in puts it. Given."""
-    claims = {"depot": depot, **({"name": name} if name else {})}
-    access = AccessToken(token="t", client_id=client_id, scopes=scopes.split(), claims=claims)
+def signed_in(client_id: str, scopes: str, depot: str, subject: str, name: str | None = None) -> None:
+    """Set the signed-in caller for what follows, where the SDK's sign-in puts it: the program (client_id), who
+    signed in (subject, the token's "sub") and a person's name. Given, for tests and the demo."""
+    claims = {"depot": depot, "sub": subject, **({"name": name} if name else {})}
+    access = AccessToken(token="t", client_id=client_id, scopes=scopes.split(), subject=subject, claims=claims)
     auth_context_var.set(AuthenticatedUser(access))
 
 
@@ -178,8 +191,8 @@ async def show() -> None:
     yard = sample_yard()
     propose(yard, "BK-MID-004", 6, "acme-coordinator", at=time.time())
     propose(yard, "BK-MID-001", 6, "acme-coordinator", at=time.time())
-    signed_in("acme-ops-screen-sup-17", "dock:read dock:approve", "DEP-MID", name="A. Supervisor")
-    async with Client(make_dock_server(yard)) as screen:
+    signed_in("acme-ops-screen", "dock:read dock:approve", "DEP-MID", "emp-2214", name="A. Supervisor")
+    async with Client(make_dock_server(yard, AuditLog())) as screen:
         first = (await screen.call_tool("show_change", {"proposal_id": "PR-0001"})).structured_content or {}
         second = (await screen.call_tool("show_change", {"proposal_id": "PR-0002"})).structured_content or {}
         done = await screen.call_tool(

@@ -37,7 +37,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
 # Each lesson's tests import the lesson's own main.py, and a step's given server file.
-known-first-party = ["main", "access", "demo_server", "dock", "dock_api", "dock_server", "dock_tools", "identity", "signin", "yard"]
+known-first-party = ["main", "access", "audit", "demo_server", "dock", "dock_api", "dock_server", "dock_tools", "identity", "signin", "yard"]
 
 [tool.ruff.lint.per-file-ignores]
 # A starter imports what its solution needs, before the learner writes the code that uses it.

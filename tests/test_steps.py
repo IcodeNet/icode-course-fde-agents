@@ -85,7 +85,7 @@ LEARNER_FUNCTIONS = {
     "26": ["audit_line", "allow", "make_dock_server"],
     "40": ["carry_out", "decide", "make_dock_server"],
     "42": ["fingerprint", "still_true", "decide_exact"],
-    "44": ["confirmation_message", "ask_person", "make_dock_server"],
+    "44": ["confirmation_message", "outcome_of", "make_dock_server"],
     "46": ["build_graph", "answer", "deadline_check"],
 }
 

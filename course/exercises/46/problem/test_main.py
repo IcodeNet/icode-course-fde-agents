@@ -5,6 +5,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from mcp.server.mcpserver.exceptions import ToolError
 
 from access import Caller, Refused
+from audit import AuditLog
 from dock import propose, sample_yard
 from main import (
     COORDINATOR,
@@ -12,6 +13,7 @@ from main import (
     DEPOT_SUPERVISORS,
     REGIONAL_MANAGER,
     Outbox,
+    Run,
     answer,
     build_graph,
     deadline_check,
@@ -21,18 +23,30 @@ from main import (
 
 T0 = 1_800_000_000.0
 MINUTE = 60.0
+# The supervisors' screen is one program (client id acme-ops-screen) for every supervisor and for the regional
+# transport manager; each person is told apart by their subject, an employee id.
 SUP = Caller(
-    client_id="acme-ops-screen-sup-17", scopes=["dock:read", "dock:approve"], depot="DEP-MID", name="A. Supervisor"
+    client_id="acme-ops-screen",
+    scopes=["dock:read", "dock:approve"],
+    depot="DEP-MID",
+    subject="emp-2214",
+    name="A. Supervisor",
 )
+MANAGER = SUP.model_copy(update={"subject": "emp-0907", "name": "R. Manager"})
 
 
-def setup(*bookings: str):
+def setup(*bookings: str, audit: AuditLog | None = None):
     yard, outbox, saver = sample_yard(), Outbox(), InMemorySaver()
-    app = build_graph(yard, outbox).compile(checkpointer=saver)
+    app = build_graph(yard, outbox, audit or AuditLog()).compile(checkpointer=saver)
     for booking_id in bookings or ("BK-MID-004",):
-        proposal = propose(yard, booking_id, 6 if booking_id.endswith("4") else 8, "acme-coordinator", at=T0)
+        bay = 6 if booking_id.endswith("4") else 8
+        proposal = propose(yard, booking_id, bay, "acme-coordinator", "acme-coordinator", at=T0)
         start(app, yard, outbox, proposal.proposal_id, T0)
     return yard, outbox, saver, app
+
+
+def decide(app, yard, decision, caller=SUP, now=T0 + MINUTE, proposal_id="PR-0001", audit=None):
+    return answer(app, yard, audit or AuditLog(), proposal_id, decision, caller, now)
 
 
 # The run waits, and a person decides.
@@ -49,14 +63,14 @@ def test_a_new_run_waits_at_level_1_with_a_deadline_15_minutes_away():
 
 def test_an_approval_resumes_the_run_and_moves_the_booking():
     yard, _, _, app = setup()
-    final = answer(app, yard, "PR-0001", "approve", SUP)
+    final = decide(app, yard, "approve")
     assert final["outcome"] == "done" and waiting_at(app, "PR-0001") is None
     assert yard.bookings["BK-MID-004"].bay == 6 and yard.proposals["PR-0001"].decided_by == "A. Supervisor"
 
 
 def test_a_rejection_ends_the_run_and_moves_nothing():
     yard, _, _, app = setup()
-    final = answer(app, yard, "PR-0001", "reject", SUP)
+    final = decide(app, yard, "reject")
     assert final["outcome"] == "rejected" and yard.proposals["PR-0001"].status == "rejected"
     assert yard.bookings["BK-MID-004"].bay == 7 and yard.proposals["PR-0001"].decided_by == "A. Supervisor"
 
@@ -64,21 +78,21 @@ def test_a_rejection_ends_the_run_and_moves_nothing():
 def test_only_a_named_supervisor_of_the_depot_who_did_not_propose_may_answer():
     yard, _, _, app = setup()
     with pytest.raises(Refused, match="needs the scope dock:approve"):
-        answer(app, yard, "PR-0001", "approve", SUP.model_copy(update={"scopes": ["dock:read"]}))
+        decide(app, yard, "approve", SUP.model_copy(update={"scopes": ["dock:read"]}))
     with pytest.raises(Refused, match="named person"):
-        answer(app, yard, "PR-0001", "approve", SUP.model_copy(update={"name": None}))
+        decide(app, yard, "approve", SUP.model_copy(update={"name": None}))
     with pytest.raises(Refused, match="only, not DEP-MID"):
-        answer(app, yard, "PR-0001", "approve", SUP.model_copy(update={"depot": "DEP-NW"}))
+        decide(app, yard, "approve", SUP.model_copy(update={"depot": "DEP-NW"}))
     with pytest.raises(Refused, match=r"^You proposed PR-0001; another person decides it\.$"):
-        answer(app, yard, "PR-0001", "approve", SUP.model_copy(update={"client_id": "acme-coordinator"}))
+        decide(app, yard, "approve", SUP.model_copy(update={"subject": "acme-coordinator", "name": "Bot"}))
     assert waiting_at(app, "PR-0001") is not None and yard.bookings["BK-MID-004"].bay == 7
 
 
 def test_a_run_that_is_not_waiting_cannot_be_answered():
     yard, _, _, app = setup()
-    answer(app, yard, "PR-0001", "approve", SUP)
+    decide(app, yard, "approve")
     with pytest.raises(ToolError, match=r"^PR-0001 is not waiting for a decision\.$"):
-        answer(app, yard, "PR-0001", "approve", SUP)
+        decide(app, yard, "approve")
     assert yard.bookings["BK-MID-004"].version == 2
 
 
@@ -111,9 +125,9 @@ def test_a_second_check_before_the_new_deadline_does_nothing():
 def test_the_regional_manager_can_decide_after_the_escalation():
     yard, _, saver, app = setup()
     deadline_check(app, saver, T0 + 16 * MINUTE)
-    manager = Caller(client_id="acme-regional-7", scopes=["dock:approve"], depot="DEP-MID", name="R. Manager")
-    assert answer(app, yard, "PR-0001", "approve", manager)["outcome"] == "done"
-    assert yard.proposals["PR-0001"].decided_by == "R. Manager"
+    assert decide(app, yard, "approve", MANAGER, now=T0 + 20 * MINUTE)["outcome"] == "done"
+    proposal = yard.proposals["PR-0001"]
+    assert (proposal.decided_by, proposal.decider, proposal.decided_at) == ("R. Manager", "emp-0907", T0 + 20 * MINUTE)
 
 
 def test_after_30_minutes_with_no_answer_the_proposal_expires_and_the_coordinator_is_told():
@@ -136,7 +150,7 @@ def test_a_check_long_after_both_deadlines_escalates_first_and_does_not_skip_a_l
 
 def test_decided_runs_are_left_alone_and_several_runs_are_checked_in_order():
     yard, _, saver, app = setup("BK-MID-004", "BK-MID-001", "BK-NW-004")
-    answer(app, yard, "PR-0002", "reject", SUP)
+    decide(app, yard, "reject", proposal_id="PR-0002")
     assert deadline_check(app, saver, T0 + 15 * MINUTE) == ["PR-0001", "PR-0003"]
 
 
@@ -145,14 +159,94 @@ def test_decided_runs_are_left_alone_and_several_runs_are_checked_in_order():
 
 def test_a_new_process_with_the_same_saved_runs_carries_on():
     yard, outbox, saver, app = setup()
-    restarted = build_graph(yard, outbox).compile(checkpointer=saver)
+    restarted = build_graph(yard, outbox, AuditLog()).compile(checkpointer=saver)
     assert waiting_at(restarted, "PR-0001") is not None
     assert deadline_check(restarted, saver, T0 + 15 * MINUTE) == ["PR-0001"]
-    assert answer(restarted, yard, "PR-0001", "approve", SUP)["outcome"] == "done"
+    assert decide(restarted, yard, "approve", now=T0 + 16 * MINUTE)["outcome"] == "done"
     assert yard.bookings["BK-MID-004"].bay == 6
 
 
 def test_the_graph_has_its_five_nodes():
     yard, outbox = sample_yard(), Outbox()
-    nodes = set(build_graph(yard, outbox).compile().get_graph().nodes)
+    nodes = set(build_graph(yard, outbox, AuditLog()).compile().get_graph().nodes)
     assert {"wait", "approved", "rejected", "escalate", "expire"} <= nodes
+
+
+# Late answers, a yard that moved, and a node that runs twice.
+
+
+def test_an_answer_after_the_deadline_is_refused_even_when_the_check_has_not_run():
+    yard, _, _, app = setup()  # the scheduler is down: nothing has escalated the run
+    with pytest.raises(ToolError, match=r"^PR-0001 passed its deadline; the deadline check passes it on\.$"):
+        decide(app, yard, "approve", now=T0 + 3 * 60 * MINUTE)
+    assert waiting_at(app, "PR-0001") is not None and yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_an_answer_exactly_at_the_deadline_is_in_time():
+    yard, _, _, app = setup()
+    assert decide(app, yard, "approve", now=T0 + DEADLINE_SECONDS)["outcome"] == "done"
+
+
+def test_an_approval_after_the_bay_was_taken_expires_and_tells_the_coordinator():
+    yard, outbox, _, app = setup()
+    yard.bookings["BK-MID-001"].bay = 6  # another move lands in bay 6 while the run waits
+    final = decide(app, yard, "approve")
+    assert final["outcome"] == "expired" and final["reason"] == "Bay 6 at DEP-MID is no longer free. Propose again."
+    assert yard.proposals["PR-0001"].status == "expired" and yard.bookings["BK-MID-004"].bay == 7
+    assert outbox.sent[-1] == (COORDINATOR, "PR-0001 expired: Bay 6 at DEP-MID is no longer free. Propose again.")
+
+
+def test_an_approval_of_a_proposal_decided_elsewhere_moves_nothing():
+    yard, _, _, app = setup()
+    yard.proposals["PR-0001"].status = "rejected"  # decided through step 4.1's decide tool meanwhile
+    final = decide(app, yard, "approve")
+    assert final["outcome"] == "expired" and final["reason"] == "PR-0001 is already rejected."
+    assert yard.proposals["PR-0001"].status == "rejected" and yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_the_approved_node_run_twice_moves_the_booking_once():
+    yard, _, _, app = setup()
+    decide(app, yard, "approve", now=T0 + MINUTE)
+    state: Run = {"proposal_id": "PR-0001", "decided_by": "A. Supervisor", "decider": "emp-2214", "at": T0 + MINUTE}
+    approved = build_graph(yard, Outbox(), AuditLog()).compile().nodes["approved"]
+    assert approved.invoke(state)["outcome"] == "done"  # a retry after a crash runs the node again from its start
+    assert yard.bookings["BK-MID-004"].version == 2 and yard.bookings["BK-MID-004"].bay == 6
+
+
+def test_the_approved_node_records_who_decided_and_when():
+    yard, _, _, app = setup()
+    decide(app, yard, "approve", now=T0 + 2 * MINUTE)
+    proposal = yard.proposals["PR-0001"]
+    assert (proposal.decided_by, proposal.decider, proposal.decided_at) == (
+        "A. Supervisor",
+        "emp-2214",
+        T0 + 2 * MINUTE,
+    )
+
+
+def test_the_person_who_proposed_cannot_answer_through_another_program():
+    yard, _, _, app = setup()
+    yard.proposals["PR-0001"].proposer = "emp-2214"  # A. Supervisor asked the coordinator to propose it
+    with pytest.raises(Refused, match="another person decides it"):
+        decide(app, yard, "approve", SUP)
+    assert decide(app, yard, "approve", MANAGER)["outcome"] == "done"
+
+
+# The audit trail.
+
+
+def test_answers_escalations_and_expiries_each_write_one_line():
+    audit = AuditLog()
+    yard, _, saver, app = setup("BK-MID-004", "BK-MID-001", audit=audit)
+    with pytest.raises(Refused):
+        decide(app, yard, "approve", SUP.model_copy(update={"scopes": ["dock:read"]}), audit=audit)
+    decide(app, yard, "approve", audit=audit)
+    deadline_check(app, saver, T0 + 15 * MINUTE)
+    deadline_check(app, saver, T0 + 30 * MINUTE)
+    assert [(line["tool"], line["subject"], line["outcome"], line["at"]) for line in audit.lines] == [
+        ("answer", "emp-2214", "refused", "2027-01-15T08:01:00+00:00"),
+        ("answer", "emp-2214", "done", "2027-01-15T08:01:00+00:00"),
+        ("deadline_check", "acme-deadline-check", "escalated", "2027-01-15T08:15:00+00:00"),
+        ("deadline_check", "acme-deadline-check", "expired", "2027-01-15T08:30:00+00:00"),
+    ]
+    assert [line["arguments"]["proposal_id"] for line in audit.lines] == ["PR-0001", "PR-0001", "PR-0002", "PR-0002"]

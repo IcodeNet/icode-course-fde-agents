@@ -22,9 +22,14 @@ class Refused(ToolError):
 
 
 class Caller(BaseModel):
+    """Who is calling, from the access token. client_id names the program (the supervisors' screen is one program,
+    acme-ops-screen, for every supervisor); subject names who signed in, from the "sub" claim: a person's employee id
+    such as emp-2214, or the program's own id when a program signed in as itself."""
+
     client_id: str
     scopes: list[str]
     depot: str | None
+    subject: str = ""
     name: str | None = None  # the person's name, from the token's "name" claim, when a person signed in
 
 
@@ -39,6 +44,7 @@ def current_caller() -> Caller:
         client_id=access.client_id,
         scopes=list(access.scopes),
         depot=str(depot) if depot else None,
+        subject=access.subject or str(claims.get("sub") or access.client_id),
         name=str(name) if name else None,
     )
 

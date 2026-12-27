@@ -8,7 +8,7 @@ This step adds the **act** tier the safe way. The agent proposes. A named person
 
 ## Theory
 
-**Human approval in the server, not in the client.** [LangChain lesson 6](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/06/README.md) pauses an agent before a risky tool with approval middleware. [Lesson 10](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/10/README.md) does it with an interrupt in a graph. Both live in the agent's program, so they protect the customer only from that one agent. Another client, a script, or the same agent built without the middleware could still call a tool that moves bookings. Here the server holds the rule. No tool moves a booking except `decide`, and `decide` carries out only an approved proposal, decided by a person who may approve it.
+**Human approval in the server, not in the client.** [LangChain lesson 6](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/06/README.md) pauses an agent before a risky tool with approval middleware. [Lesson 10](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/10/README.md) does it with an interrupt in a graph. [FDE course 2, step 3.4](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/36/README.md) does the same with the model's API: the model asks for a change and only a member of staff makes it. All three live in the agent's program, so they protect the customer only from that one agent. Another client, a script, or the same agent built without the middleware could still call a tool that moves bookings. Here the server holds the rule. No tool moves a booking except `decide`, and `decide` carries out only an approved proposal, decided by a person who may approve it.
 
 **The three tiers on this server.**
 
@@ -25,12 +25,14 @@ This step adds the **act** tier the safe way. The agent proposes. A named person
 1. **The scope.** `dock:approve` is a supervisor's scope. The coordinator does not hold it, so the agent cannot approve anything, its own proposals or anyone else's. This is step 0.1's access map, enforced.
 2. **A named person.** The approval is a person's word, so the token must be a person's. It carries a `name` claim, which a program's token, from the client credentials of Module 3 (coming soon, see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), does not. A program that was somehow given `dock:approve` still cannot decide.
 3. **The proposal, and its depot.** A supervisor of the North West hub decides only North West proposals.
-4. **Not their own.** Whoever proposed a change does not decide it. This is called the **four-eyes rule**: two people see every change. A supervisor's screen that proposes a move needs another supervisor to approve it.
+4. **Not their own.** Whoever proposed a change does not decide it. This is called the **four-eyes rule**: two people see every change. The rule compares **people, not programs**. Every token names two things: the program that asked for it, its **client id** (`client_id`), and who signed in, its **subject** (the `sub` claim, an id from the identity provider that never changes for that person). The supervisors' screen is one program, `acme-ops-screen`, for every supervisor at every depot, so comparing client ids would refuse a second supervisor on the same screen, and would let A. Supervisor (subject `emp-2214`, an employee number) approve a move she asked the coordinator to propose for her. So each proposal records both: `proposed_by`, the program, and `proposer`, the person. `decide` compares the caller's subject with `proposer`.
 5. **Once.** A proposal that is no longer "waiting" cannot be decided again. A second approval does not move the booking twice.
 
-Each refusal is a `Refused` with a message the caller can act on, so step 2.4's audit trail would log it as "refused".
+Each refusal is a `Refused` with a message the caller can act on.
 
-**What is recorded.** Each proposal keeps who proposed it (from step 2.3) and who decided it (the person's name). The booking's `version` goes up with every change; step 4.2 uses it. With the audit line of step 2.4, the answer to "who said yes?" is one lookup.
+**What is recorded.** Each proposal keeps who proposed it (program and person), who decided it (`decided_by`, the name to show on a screen, and `decider`, the subject), and when (`decided_at`). The booking's `version` goes up with every change; step 4.2 uses it.
+
+**The audit trail.** Every tool runs through step 2.4's `guard`, given in `audit.py`, which writes exactly one line per call: the time in UTC, the client id, the subject, the tool, the typed arguments, and the outcome, "done", "refused" (a `Refused`, or no sign-in) or "failed" (any other error, such as an unknown proposal). A refusal is written too: a program that keeps trying to approve is worth knowing about. With the proposal's record and this line, the answer to "who said yes, and when?" is one lookup.
 
 **Testing.** The server runs in memory. Each test sets the signed-in caller with `signed_in(...)` where the SDK's sign-in puts it, as step 2.3's tests do. At a customer the same tools sit behind step 2.2's sign-in.
 
@@ -41,6 +43,7 @@ id: why-server-side
 prompt: The coordinator is built with LangChain's approval middleware, which asks a person before any move. Why does the server still decide who may approve?
 options:
   - It does not need to, because the middleware already asks
+  - Because the model might skip the middleware when it is in a hurry
   - Because the middleware protects only that one agent, and any other client could call a tool that moves bookings
 answer: Because the middleware protects only that one agent, and any other client could call a tool that moves bookings
 explanation: >-
@@ -54,10 +57,11 @@ prompt: A supervisor proposes a move from the supervisors' screen and then calls
 options:
   - It is approved, because supervisors hold dock:approve
   - It is refused, because whoever proposed a change does not decide it, so another supervisor must
+  - It is approved, because the proposal came from the screen and the decision comes from the screen too
 answer: It is refused, because whoever proposed a change does not decide it, so another supervisor must
 explanation: >-
-  The four-eyes rule needs two people for every change. The proposal records proposed_by, and decide compares it with
-  the caller.
+  The four-eyes rule needs two people for every change. The proposal records the proposer's subject, and decide
+  compares it with the caller's subject.
 ```
 
 ```question
@@ -66,10 +70,24 @@ prompt: A program's token is given dock:approve by mistake. Can it approve a mov
 options:
   - Yes, because it has the scope
   - No, because a decision needs a named person, and a program's token has no name claim
+  - Yes, as long as it did not propose the move itself
 answer: No, because a decision needs a named person, and a program's token has no name claim
 explanation: >-
   The scope says what a caller may do; the name says a person did it. An approval is a person's word, so both are
   checked.
+```
+
+```question
+id: people-not-programs
+prompt: A. Supervisor (subject emp-2214) asks the coordinator to propose moving BK-MID-004. Then she opens the supervisors' screen and approves it. Which check stops her, and what does it compare?
+options:
+  - Nothing stops her, because the proposal came from acme-coordinator and the decision from acme-ops-screen
+  - The four-eyes check, because it compares the caller's subject with the proposer's subject, and both are emp-2214
+  - The scope check, because the coordinator holds dock:propose
+answer: The four-eyes check, because it compares the caller's subject with the proposer's subject, and both are emp-2214
+explanation: >-
+  The client id names a program, and one program serves many people. The subject names the person, whatever program
+  they use, so the rule holds across the agent and the screen.
 ```
 
 ```question
@@ -84,11 +102,13 @@ explanation: >-
 
 ## Hands-on
 
-`dock.py` (the yard, proposals with a status, a version on each booking) and `access.py` (step 2.3's checks, with `dock:approve` and the person's name) are given. `main.py` gives `add_module_2_tools` and `signed_in`. Write three functions, and read `test_main.py` first:
+`dock.py` (the yard, proposals with a status, a version on each booking), `access.py` (step 2.3's checks, with `dock:approve`, the subject and the person's name) and `audit.py` (step 2.4's audit trail and `guard`) are given. `main.py` gives `add_module_2_tools` and `signed_in`. Write three functions, and read `test_main.py` first:
 
 - `carry_out(yard, proposal)`: the move, the version, the status.
-- `decide(yard, proposal_id, decision, caller)`: every check in order, then reject or carry out.
-- `make_dock_server(yard)`: `propose_move`, `waiting` and `decide`, one per tier.
+- `decide(yard, proposal_id, decision, caller, at)`: every check in order, then reject or carry out, and record who and when.
+- `make_dock_server(yard, audit, now)`: `propose_move`, `waiting` and `decide`, one per tier, each through `guard`. `propose_move` checks `dock:propose` and the booking's depot, and records the caller's client id and subject.
+
+Mistakes the tests catch: comparing client ids instead of subjects, a `propose_move` that skips its scope or depot check, a proposer that comes from anywhere but the token, a decision with no audit line.
 
 Press **Run tests**. Red at the start is normal.
 
@@ -100,8 +120,8 @@ cd .workshop/tracks/python/playgrounds/40   # this step's folder: 40 is step 4.1
 python main.py
 ```
 
-It shows the agent's proposal, the booking still at its bay, a named supervisor's approval, and the booking moved.
+It shows the agent's proposal, the booking still at its bay, a named supervisor's approval, the booking moved, and the two audit lines.
 
 ## Recap and next
 
-The act tier exists, and only a named supervisor of the right depot, who did not propose the change, can trigger it, once. **Next:** step 4.2 ties each approval to one exact change: if the booking moves, or the free bay is taken, between the proposal and the decision, the approval no longer applies.
+The act tier exists, and only a named supervisor of the right depot, who is not the person who proposed the change, can trigger it, once, with a line in the audit trail. **Next:** step 4.2 ties each approval to one exact change: if the booking moves, or the free bay is taken, between the proposal and the decision, the approval no longer applies.

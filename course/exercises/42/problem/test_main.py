@@ -10,12 +10,18 @@ from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 from access import Caller, Refused
+from audit import AuditLog
 from dock import propose, sample_yard
 from main import PROPOSAL_TTL_SECONDS, change_of, decide_exact, fingerprint, make_dock_server, signed_in, still_true
 
 T0 = 1_800_000_000.0
+# The supervisors' screen is one program (client id acme-ops-screen); emp-2214 is A. Supervisor's subject, her id.
 SUP = Caller(
-    client_id="acme-ops-screen-sup-17", scopes=["dock:read", "dock:approve"], depot="DEP-MID", name="A. Supervisor"
+    client_id="acme-ops-screen",
+    scopes=["dock:read", "dock:approve"],
+    depot="DEP-MID",
+    subject="emp-2214",
+    name="A. Supervisor",
 )
 
 
@@ -23,8 +29,8 @@ def text(result) -> str:
     return "\n".join(block.text for block in result.content)
 
 
-def proposed(yard, booking_id: str = "BK-MID-004", bay: int = 6, at: float = T0):
-    return propose(yard, booking_id, bay, "acme-coordinator", at=at)
+def proposed(yard, booking_id: str = "BK-MID-004", bay: int = 6, at: float = T0, proposer: str = "acme-coordinator"):
+    return propose(yard, booking_id, bay, "acme-coordinator", proposer, at=at)
 
 
 def fp(yard, proposal) -> str:
@@ -100,6 +106,7 @@ def test_an_approval_of_the_exact_change_moves_the_booking():
     proposal = proposed(yard)
     done = decide_exact(yard, "PR-0001", "approve", fp(yard, proposal), SUP, T0 + 60)
     assert (done.status, done.decided_by, yard.bookings["BK-MID-004"].bay) == ("done", "A. Supervisor", 6)
+    assert (done.decider, done.decided_at) == ("emp-2214", T0 + 60)
 
 
 def test_an_approval_of_another_change_moves_nothing_and_keeps_the_proposal_waiting():
@@ -155,7 +162,12 @@ def test_a_rejection_needs_no_fingerprint():
     yard = sample_yard()
     proposed(yard)
     done = decide_exact(yard, "PR-0001", "reject", "", SUP, T0 + 60)
-    assert (done.status, done.decided_by) == ("rejected", "A. Supervisor")
+    assert (done.status, done.decided_by, done.decider, done.decided_at) == (
+        "rejected",
+        "A. Supervisor",
+        "emp-2214",
+        T0 + 60,
+    )
 
 
 def test_an_approval_is_used_once():
@@ -177,13 +189,21 @@ def test_step_4_1s_checks_still_come_first():
         )
 
 
+def test_the_person_who_proposed_cannot_approve_through_another_program():
+    yard = sample_yard()
+    proposal = proposed(yard, proposer="emp-2214")
+    with pytest.raises(Refused, match="another person decides it"):
+        decide_exact(yard, "PR-0001", "approve", fp(yard, proposal), SUP, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
 # Through the server.
 
 
-def call(yard, calls: list[tuple[str, dict[str, Any]]], now: float = T0 + 60):
+def call(yard, calls: list[tuple[str, dict[str, Any]]], now: float = T0 + 60, audit=None):
     async def run():
-        signed_in("acme-ops-screen-sup-17", "dock:read dock:approve", "DEP-MID", name="A. Supervisor")
-        async with Client(make_dock_server(yard, now=lambda: now)) as client:
+        signed_in("acme-ops-screen", "dock:read dock:approve", "DEP-MID", "emp-2214", "A. Supervisor")
+        async with Client(make_dock_server(yard, audit or AuditLog(), now=lambda: now)) as client:
             return [await client.call_tool(name, arguments) for name, arguments in calls]
 
     return asyncio.run(run())
@@ -222,3 +242,23 @@ def test_a_fingerprint_that_is_not_64_hex_characters_is_refused_by_the_schema():
     proposed(yard)
     [result] = call(yard, [("decide", {"proposal_id": "PR-0001", "decision": "approve", "fingerprint": "yes"})])
     assert result.is_error and yard.proposals["PR-0001"].status == "waiting"
+
+
+def test_every_call_writes_an_audit_line_with_the_person():
+    yard, audit = sample_yard(), AuditLog()
+    proposal = proposed(yard)
+    approved = fp(yard, proposal)
+    call(
+        yard,
+        [
+            ("show_change", {"proposal_id": "PR-0001"}),
+            ("decide", {"proposal_id": "PR-0001", "decision": "approve", "fingerprint": "0" * 64}),
+            ("decide", {"proposal_id": "PR-0001", "decision": "approve", "fingerprint": approved}),
+        ],
+        audit=audit,
+    )
+    assert [(line["tool"], line["subject"], line["outcome"]) for line in audit.lines] == [
+        ("show_change", "emp-2214", "done"),
+        ("decide", "emp-2214", "failed"),
+        ("decide", "emp-2214", "done"),
+    ]

@@ -82,7 +82,7 @@ Module 1's server trusts every caller. This module lets only signed-in callers i
 | 2.4 | `26` | An audit trail and limits per caller | `audit_line` (five keys, typed arguments only, never the token), `allow` (a sliding window of 30 calls a minute) and one guard around every tool that writes exactly one line per call: done, refused, limited or failed |
 | 2.5 | `29` | Recap | |
 
-### Module 3 · Signing in to the customer's systems
+### Module 3 · Signing in to the customer's systems (coming soon)
 
 Module 2's server checks tokens. This module is the agent's side: getting the right token, for the right identity.
 
@@ -100,10 +100,10 @@ Modules 2 and 3 decide who may call. This module makes every change wait for a n
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 4.1 | `40` | Proposals, not actions | `carry_out`, `decide` (dock:approve, a named person, the depot, the four-eyes rule, once) and a server with one tool per tier: `propose_move`, `waiting`, `decide` (destructive) |
-| 4.2 | `42` | An approval bound to one exact change | `fingerprint` (SHA-256 of canonical JSON), `still_true` (the booking's version, the target bay) and `decide_exact` (an hour's expiry, the fingerprint, the yard, once); `show_change` gives the screen the change to approve |
-| 4.3 | `44` | Asking through the protocol | `confirmation_message` from facts only, `ask_person` with `ctx.elicit` (approved, rejected, unanswered, unavailable) and `confirm_move`, asked only of a person who may decide; tested in memory with `mode="legacy"` and a callback as the person |
-| 4.4 | `46` | Nobody answers | `build_graph` (wait, approved, rejected, escalate, expire), `answer` and `deadline_check`, run on a schedule with `now` passed in: escalation to the regional transport manager after 15 minutes, expiry after 30; the pause carries on in a new compiled graph with the same checkpointer |
+| 4.1 | `40` | Proposals, not actions | `carry_out`, `decide` (dock:approve, a named person, the depot, the four-eyes rule by subject, once, who and when recorded) and a server with one tool per tier, each through step 2.4's audit guard: `propose_move` (scope and depot checked, proposer from the token), `waiting`, `decide` (destructive) |
+| 4.2 | `42` | An approval bound to one exact change | `fingerprint` (SHA-256 of canonical JSON), `still_true` (the booking's version, the target bay) and `decide_exact` (an hour's expiry, the fingerprint, the yard, once); `show_change` gives the screen the change to approve; what the fingerprint proves and what it does not, and the check and the write as one step |
+| 4.3 | `44` | Asking through the protocol | `confirmation_message` from facts only, `outcome_of` (approved, rejected, unanswered) and `confirm_move`, whose answer is filled by a resolver (`Resolve` and `Elicit`) that checks the client and who may decide before it asks; the body checks again after the answer; 2026-07-28's round trip and 2025-11-25's request, tested in memory with a callback as the person |
+| 4.4 | `46` | Nobody answers | `build_graph` (wait, approved, rejected, escalate, expire; `approved` checks the yard again and is safe to run twice), `answer` (refused after the deadline) and `deadline_check`, run on a schedule with `now` passed in: escalation to the regional transport manager after 15 minutes, expiry after 30, each audited; `durability="sync"`; the pause carries on in a new compiled graph with the same checkpointer |
 | 4.5 | `49` | Recap | |
 
 ### Module 5 · The Claude Agent SDK
@@ -192,7 +192,8 @@ Each lesson names the existing lesson it builds on, or says "new". LC is [LangCh
 | `pytest`, `ruff`, `mypy`, `uv` | 9.2.0, 0.17.8, 2.5.0, 0.14.0 | Module 0 |
 | `httpx2` | from `mcp` | Module 1, step 1.4 (the dock system's API) |
 | `PyJWT` and `cryptography` | from `mcp` | Module 2 (signed tokens in tests) |
-| `langgraph`, `langchain`, `langchain-core` | to pin in Module 4 | Modules 4, 5 and 7 |
+| `langgraph` | 1.3.6 | Module 4, step 4.4, and Modules 5 and 7 |
+| `langchain`, `langchain-core` | `langchain-core` from `langgraph`; `langchain` to pin when a module uses it | Modules 5 and 7 |
 | `claude-agent-sdk` | to pin in Module 5 | Modules 5 to 7 |
 | `anthropic` | to pin in Module 5, if a step plays a model through it | Modules 5 to 7 |
 
@@ -205,7 +206,7 @@ Each item is checked against the pinned package before its module is written; a 
 - **Modules 1, 4 and 5: LangChain and mcp 2.** `langchain-mcp-adapters` 0.3.2, which LC 12 uses, requires `mcp<2`. The plan: a small bridge of our own from `Client` tools to LangChain tools, which also shows what the adapter does. The other way is to pin mcp 1.x, at the cost of teaching names that mcp 2 removes. To check: whether a release of the adapter supports mcp 2 by then.
 - **Module 2:** the SDK's `TokenVerifier`, `AuthSettings` and protected resource metadata in mcp 2.4.1; the Host and Origin checks of its Streamable HTTP app.
 - **Module 3:** the MCP SDK's OAuth client support (`mcp.client.auth`) against a fake identity provider, with no browser.
-- **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`.
+- **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`. Checked: under 2026-07-28 the SDK asks through a resolver (`Resolve` and `Elicit`) and an `InputRequiredResult` round trip, and `ctx.elicit` works only under `mode="legacy"` (2025-11-25); step 4.3 uses the resolver, which works under both.
 - **Module 5:** claude-agent-sdk 0.2.205's `testing` package holds only `session_store_conformance`, so a recorded session replays through a custom `Transport` of our own passed to `query(transport=...)`, with no Claude Code program; to check which options a custom transport ignores (the SDK's docstring says those that become command-line flags). The SDK accepts mcp 2.x (`mcp>=1.23.0,<3.0.0`).
 - **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads.
 
@@ -218,6 +219,8 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - An exception that escapes a tool reaches the client as an error result whose only text is "Error executing tool <name>": the demo server's leak in step 0.2 is its own doing, because it returns the error as text.
 - `server.settings.auth` is `None` for a server built with no auth settings.
 - An error raised inside `async with Client(...)` leaves the block inside an `ExceptionGroup`, which can hold groups.
+- Module 4: `ctx.elicit` works in memory under `mode="legacy"` (2025-11-25) and fails with `NoBackChannelError` under 2026-07-28; a resolver that returns `Elicit(...)` asks under both, its parameter is not in the tool's input schema, and under 2026-07-28 it runs once to ask and once more on the retried call; a client with no elicitation callback declares no elicitation.
+- Module 4, checked against langgraph 1.3.6: a paused run carries on in a new compiled graph with the same checkpointer; a node runs again from its start on resume; `durability` is "sync", "async" or "exit", and the default is "async".
 
 ## Departures from fde-track.md
 

@@ -41,14 +41,20 @@ class Booking:
 
 @dataclass
 class Proposal:
+    """A change that waits for a decision. Who proposed and who decided are each kept twice: the program (its client
+    id) and the person (the "sub" claim of their token, the identity provider's id for them, such as emp-2214)."""
+
     proposal_id: str
     booking_id: str
     from_bay: int
     to_bay: int
-    proposed_by: str
+    proposed_by: str  # the client id of the program that proposed, such as acme-coordinator
     booking_version: int  # the booking's version when the proposal was made
+    proposer: str = ""  # the subject of the person or program that proposed
     status: Status = "waiting"
-    decided_by: str | None = None
+    decided_by: str | None = None  # the deciding person's name, for display
+    decider: str | None = None  # the deciding person's subject, for the record and the four-eyes rule
+    decided_at: float | None = None  # seconds since 1 January 1970
     proposed_at: float = 0.0  # seconds since 1 January 1970
 
 
@@ -93,15 +99,24 @@ def view(yard: Yard, proposal: Proposal) -> ProposalView:
     )
 
 
-def propose(yard: Yard, booking_id: str, bay: int, proposed_by: str, at: float = 0.0) -> Proposal:
-    """Record a proposal and change nothing else, as in Modules 1 and 2."""
+def propose(yard: Yard, booking_id: str, bay: int, proposed_by: str, proposer: str = "", at: float = 0.0) -> Proposal:
+    """Record a proposal and change nothing else, as in Modules 1 and 2. `proposer` is the caller's subject."""
     booking = yard.bookings.get(booking_id)
     if booking is None:
         raise ToolError(f"No booking {booking_id} today. Call bay_plan to see the depot's bookings.")
     if booking.bay == bay:
         raise ToolError(f"{booking_id} is already at bay {bay}. Choose another bay.")
     proposal_id = f"PR-{len(yard.proposals) + 1:04d}"
-    proposal = Proposal(proposal_id, booking_id, booking.bay, bay, proposed_by, booking.version, proposed_at=at)
+    proposal = Proposal(
+        proposal_id,
+        booking_id,
+        booking.bay,
+        bay,
+        proposed_by,
+        booking.version,
+        proposer=proposer or proposed_by,
+        proposed_at=at,
+    )
     yard.proposals[proposal_id] = proposal
     return proposal
 
