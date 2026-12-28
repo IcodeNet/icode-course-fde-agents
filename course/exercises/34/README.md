@@ -81,8 +81,8 @@ prompt: >-
   In your own words, why must the exchanged token never outlive the supervisor's own token, and what does that cap
   not do?
 answer: >-
-  The agent acts for her only as long as her own sign-in lasts, so its token must expire no later than hers; a
-  longer-lived token would let the agent keep using her rights after hers have run out. The cap does not end access
+  The agent's rights for her come from her token, so its token must expire no later than her token does; a
+  longer-lived token would let the agent keep using her rights after her own token has expired. The cap does not end access
   when she signs out: the token works until its own exp, so ending it sooner needs short token lives or token
   introspection.
 explanation: >-

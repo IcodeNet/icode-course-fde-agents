@@ -29,7 +29,7 @@ This step makes the decision for each of the coordinator's jobs, says why in wor
 |---|---|---|
 | Who is accountable in the log? | The agent, `acme-coordinator` | The person, with the agent named as acting for them |
 | What can it see? | What its service account was granted | No more than that person may see |
-| What happens when the person leaves the company? | Nothing changes | Their sign-in stops. The agent's tokens for them run out at their expiry, a few minutes later at most (step 3.3) |
+| What happens when the person leaves the company? | Nothing changes | Their sign-in stops, but tokens already issued work until they expire: theirs, and the agent's for them, which never outlive theirs (step 3.3) |
 | Can it run with nobody there? | Yes | No: it needs a person's token |
 
 **Least privilege for the service account.** `service_account_scopes` lists what the service account needs: the scopes of the jobs that use it, and nothing for jobs that act for a person or that nobody automates. `grant_findings` then checks the grant IT proposes, one finding per scope. The proposal that the demo prints asks for five scopes. Two of them are findings: `dock:approve`, which no agent identity holds, and `manifests:read`, which the agent gets only by token exchange, for one person at a time. This is step 0.1's check of a grant, now with the question of whose rights added.
