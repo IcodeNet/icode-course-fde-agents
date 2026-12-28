@@ -272,3 +272,23 @@ def test_a_wrong_secret_reaches_no_tool():
     refused = raised.value.subgroup(OAuthError)
     assert refused is not None and "invalid_client" in str(refused.exceptions[0].exceptions[0])
     assert received == {DOCK: [], TRACKER: []} and idp.issued == []
+
+
+@pytest.mark.parametrize("pointer", ["", "metadata.json", "http://dock.acme-freight.example/x", "https://["])
+def test_metadata_that_is_not_an_https_url_on_the_servers_host_is_not_fetched(pointer):
+    fetched: list[str] = []
+
+    def answer(request):
+        if request.method == "POST":
+            return httpx2.Response(401, headers={"WWW-Authenticate": f'Bearer resource_metadata="{pointer}"'})
+        fetched.append(str(request.url))
+        return httpx2.Response(200, json={})
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(answer)) as http:
+            await discover(http, DOCK)
+
+    with pytest.raises(Exception) as raised:  # a crash on the header is a bug too
+        asyncio.run(go())
+    assert isinstance(raised.value, SignInProblem)
+    assert str(raised.value).startswith(f"{DOCK} points to metadata on another host, ") and fetched == []

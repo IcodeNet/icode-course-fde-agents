@@ -174,7 +174,11 @@ class FakeIdP:
             client_id, secret = str(form.get("client_id", "")), str(form.get("client_secret", ""))
         registered = self.clients.get(client_id)
         # compare_digest takes as long for a near miss as for a far one, so timing gives nothing away
-        return client_id if registered is not None and hmac.compare_digest(registered[0], secret) else None
+        return (
+            client_id
+            if registered is not None and hmac.compare_digest(registered[0].encode("utf-8"), secret.encode("utf-8"))
+            else None
+        )
 
     async def token(self, request: Request) -> JSONResponse:
         form = await request.form()

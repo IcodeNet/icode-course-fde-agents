@@ -280,3 +280,10 @@ def test_the_manifest_system_refuses_an_actor_that_is_not_an_object():
               "exp": int(time.time()) + 60, "scope": "manifests:read", "depot": "DEP-MID",
               "act": "acme-coordinator"}  # fmt: skip
     assert loads_with(idp, manifests, idp.sign(claims)).status_code == 401 and manifests.log == []
+
+
+def test_a_wrong_secret_with_other_characters_is_an_unknown_client():
+    _, idp, manifests = world()
+    person_token = idp.person_token(*SUPERVISOR)
+    with pytest.raises(ExchangeRefused, match="invalid_client"):
+        swap(idp, manifests, SecretStr("mot-de-passe-\u00e9t\u00e9"), person_token)
