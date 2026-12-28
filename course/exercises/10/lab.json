@@ -4,5 +4,6 @@
   "description": "Replace the demo server's run_sql with the dock schedule server's three narrow tools: two that read one depot and one that drafts a proposal for a supervisor, with typed, constrained arguments, honest annotations and descriptions written for a model, built with the MCP Python SDK's MCPServer and tested in memory.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement bay_plan, free_bays, propose_move and make_dock_server in main.py, then run the tests."
+  "task": "Implement bay_plan, free_bays, propose_move and make_dock_server in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }

@@ -4,5 +4,6 @@
   "description": "Test the coordinator the way the customer will judge it: 30 recorded runs in the case and output shape of course 5's gate, an adapter that measures each run, output lines built from live replays, the audit trail checked against what each run did, step 7.1's criteria counted over the set, and a written handover for the customer's team.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement metrics, audit_findings, output_line, gate and handover in main.py, then run the tests."
+  "task": "Implement metrics, audit_findings, output_line, gate and handover in main.py, then run the tests.",
+  "testTimeoutSeconds": 20
 }

@@ -4,5 +4,6 @@
   "description": "Run each proposal as a LangGraph graph that pauses at an interrupt for a decision, with a deadline: a deadline check, run on a schedule and tested with a clock the tests set, escalates to the regional transport manager after 15 minutes, expires the proposal and tells the coordinator after 30, and the saved pause carries on in a new process.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement build_graph, answer and deadline_check in main.py, then run the tests."
+  "task": "Implement build_graph, answer and deadline_check in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }

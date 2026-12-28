@@ -4,5 +4,6 @@
   "description": "Beside the dock schedule's tools, offer what the agent only reads as resources (the depots, and each depot's configuration by a URI template) and what a supervisor picks as a prompt (a late lorry), with typed prompt arguments so that a person's form cannot carry instructions into the prompt.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement depot_list, config_text, late_lorry and make_dock_server in main.py, then run the tests."
+  "task": "Implement depot_list, config_text, late_lorry and make_dock_server in main.py, then run the tests.",
+  "testTimeoutSeconds": 20
 }
