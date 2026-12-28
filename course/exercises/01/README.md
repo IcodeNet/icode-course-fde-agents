@@ -60,7 +60,7 @@ How they differ:
 | 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely: shapes, tools, streams, failures, cost and a switch of provider | Written |
 | **3. MCP servers and agent skills for customer systems (this course)** | Giving agents safe access to a customer's systems | Written |
 | 4. [Retrieval in the enterprise](https://github.com/IcodeNet/icode-course-fde-retrieval) | Finding the right passage in a customer's own documents, for the people allowed to see it | Modules 0 to 4 written |
-| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | Modules 0 to 7 written; its capstone is being written |
+| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | Written |
 | 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Modules 0 to 4 written |
 | 7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) | Containers and deployment where the customer runs things | Modules 0 to 5 written |
 | 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Written |

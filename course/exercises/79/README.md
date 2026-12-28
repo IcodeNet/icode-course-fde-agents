@@ -85,7 +85,7 @@ explanation: >-
 ## Further reading
 
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project that starts from this capstone's solution
-- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) has its capstone, which is being written, read this capstone's cases and recorded outputs through the coordinator's adapter
+- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) has its capstone read this capstone's cases and recorded outputs through the coordinator's adapter, in [step 8.8, the other capstones](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/87/README.md)
 - [MCP specification: resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources), how a client reads a resource and how a server reports an error reading one
 - [The Claude Agent SDK for Python](https://github.com/anthropics/claude-agent-sdk-python), pinned here at 0.2.205
 - [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals), for golden sets and measuring an agent over many questions
