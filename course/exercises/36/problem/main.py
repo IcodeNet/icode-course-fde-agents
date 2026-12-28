@@ -49,7 +49,7 @@ async def discover(http: httpx2.AsyncClient, server_url: str) -> Discovered:
       not say where its metadata is.").
     - That url must be an https url on the server's own host (read with urllib.parse.urlsplit); otherwise
       SignInProblem("<server_url> points to metadata on another host, <that url's host, or "none">."), and nothing is
-      fetched there.
+      fetched there. A url that cannot be read at all gives the same problem, with "none".
     - GET that url; its JSON gives resource, authorization_servers and scopes_supported (an empty list if missing).
       Any status but 200, a body that is not a JSON object, or a resource that is not a string or
       authorization_servers that is not a list of strings: SignInProblem("<server_url>'s metadata could not be

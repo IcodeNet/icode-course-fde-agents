@@ -274,7 +274,7 @@ def test_a_wrong_secret_reaches_no_tool():
     assert received == {DOCK: [], TRACKER: []} and idp.issued == []
 
 
-@pytest.mark.parametrize("pointer", ["", "metadata.json", "http://dock.acme-freight.example/x"])
+@pytest.mark.parametrize("pointer", ["", "metadata.json", "http://dock.acme-freight.example/x", "https://["])
 def test_metadata_that_is_not_an_https_url_on_the_servers_host_is_not_fetched(pointer):
     fetched: list[str] = []
 
