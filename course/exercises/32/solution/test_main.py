@@ -142,8 +142,9 @@ def test_an_error_reply_that_names_no_error_is_refused_with_no_reason(reply):
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: reply)) as http:
             await fetch_token(http, secret, TRACKER, ["tracker:read"], T0)
 
-    with pytest.raises(TokenRefused) as raised:
+    with pytest.raises(Exception) as raised:  # a crash on the reply is a bug too
         run(go())
+    assert isinstance(raised.value, TokenRefused)
     assert str(raised.value) == "The identity provider refused acme-coordinator: no reason."
 
 

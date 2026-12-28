@@ -1,8 +1,9 @@
 """A pretend copy of Acme Freight's lorry tracker API, served as a web app in-process. Given.
 
-GET /lorries/late lists the lorries running late. Every request needs a token from the identity provider, for this
-API (its audience), of the access token type, with an expiry, and with tracker:read; anything else gets 401. `revoked` holds the ids (jti) of tokens the
-identity provider has withdrawn before they expire, and `seen` counts the requests, so a test can check retries.
+GET /lorries/late lists the lorries running late. Every request needs an access token from the identity provider,
+for this API (its audience), with an expiry, and with tracker:read; anything else gets 401. `revoked` holds the ids
+(jti) of tokens the identity provider has withdrawn before they expire, and `seen` counts the requests, so a test can
+check retries.
 """
 
 import jwt

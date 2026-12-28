@@ -3,12 +3,10 @@
 - The dock server at https://dock.acme-freight.example/mcp, which needs dock:read.
 - The tracker server at https://tracker.acme-freight.example/mcp, which needs tracker:read.
 
-Each is a resource server: it checks every token's type, signature, issuer, audience (itself) and expiry, answers 401 with its
-protected resource metadata (RFC 9728) when a request has no good token, and has the tool whoami. `received` keeps
-the audience of every token each server accepted, so a test can see which token went where.
+Each is a resource server: it checks every token's type, signature, issuer, audience (itself) and expiry, answers
+401 with its protected resource metadata (RFC 9728) when a request has no good token, and has the tool whoami.
+`received` keeps the audience of every token each server accepted, so a test can see which token went where.
 """
-
-from typing import Any
 
 import jwt
 from mcp.server.auth.middleware.auth_context import get_access_token

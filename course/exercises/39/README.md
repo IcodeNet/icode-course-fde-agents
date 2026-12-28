@@ -15,19 +15,19 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 3.2 · Tokens from the identity provider
 
 - **The problem.** The coordinator had no way to prove it is `acme-coordinator`, and the quick way keeps the secret in a file and asks for a token before every request.
-- **Our approach.** The client credentials grant, with the client secret read from the environment into a `SecretStr`, the token kept until 60 seconds before it expires, one retry on 401, and nothing secret in any log line.
+- **Our approach.** The client credentials grant, with the client secret read from the environment into a `SecretStr` and sent one way only, in the Basic header; the token kept until 60 seconds before it expires, one fetch for calls made at the same time, one retry on 401, a refusal that names the error code or "no reason", and nothing secret in any log line.
 - **In production?** Yes. Prefer a secret that the platform rotates, or a signed client assertion (`private_key_jwt`) or workload identity where the identity provider offers it, so no long-lived secret exists at all.
 
 ### 3.3 · Acting for a user
 
 - **The problem.** Passing the supervisor's own token on is forbidden token passthrough, and giving the agent the right on its own account lets it see more than she may.
-- **Our approach.** Token exchange (RFC 8693): her token in, a token out that names her (`sub`) and the coordinator acting for her (`act`), for the manifest system only, with only `manifests:read`, and never outliving her own. The coordinator refuses a token that is not what it asked for.
-- **In production?** Yes, where the identity provider supports token exchange; agree the fallback with the security team where it does not.
+- **Our approach.** Token exchange (RFC 8693): her token in, a token out that names her (`sub`) and the coordinator acting for her (`act`), for the manifest system only, with only `manifests:read`, and never outliving her own. The coordinator refuses a token that is not what it asked for: a bad signature, another or a second audience, another person, no actor, an extra scope or a later expiry. The identity provider lets only the coordinator exchange her token, and only for the manifest system, so a registered program cannot act for her by mistake (the confused deputy).
+- **In production?** Yes, where the identity provider supports token exchange; agree the fallback with the security team where it does not. An expiry limits access but does not end it at sign-out: keep exchanged tokens short-lived, or use token introspection where access must end at once.
 
 ### 3.4 · An MCP client that signs in
 
 - **The problem.** Nothing read a server's protected resource metadata, and one token sent everywhere, or a secret sent wherever a server points, would undo Module 2's checks.
-- **Our approach.** Discovery from the 401 and the metadata, a preflight check of the address, the identity provider and the scopes, and the MCP SDK's `ClientCredentialsAuth` pinned to Acme Freight's identity provider: one token per server, asked for once, sent only to that server.
+- **Our approach.** Discovery from the 401 and the metadata, with no token; a preflight check of the address, the identity provider and the scopes of every server, before any sign-in, that stops the run on any problem; and the MCP SDK's `ClientCredentialsAuth` pinned to Acme Freight's identity provider: one token per server, asked for once, sent only to that server.
 - **In production?** Yes. Run the preflight at start-up and alert on any problem, and keep the scopes per server in configuration that the security team reviews.
 
 ## Check questions

@@ -508,7 +508,7 @@ PLANTED = [
     (
         "32",
         "the refusal repeats the answer",
-        "refused {CLIENT_ID}: {answer.json().get('error', 'no reason')}.\")",
+        'refused {CLIENT_ID}: {error_of(answer)}.")',
         'refused {CLIENT_ID}: {answer.text}.")',
     ),
     (
@@ -556,20 +556,81 @@ PLANTED = [
     (
         "34",
         "a wider token is used",
-        " or not set(given) <= set(scopes):",
-        ":",
+        "        or not set(given) <= set(scopes)\n",
+        "",
     ),
     (
         "34",
         "the actor is not checked",
-        " or actor != CLIENT_ID or ",
-        " or ",
+        "        or actor != CLIENT_ID\n",
+        "",
     ),
     (
         "34",
         "another person's token is used",
-        '    if claims["sub"] != person["sub"] or ',
-        "    if ",
+        '        or claims["sub"] != person["sub"]\n',
+        "",
+    ),
+    (
+        "30",
+        "a missing-scope finding leaves out the job that needs it",
+        """findings.append(f"{scope} is missing: '{by_identity['agent'][scope]}' needs it.")""",
+        """findings.append(f"{scope} is missing.")""",
+    ),
+    (
+        "32",
+        "an error reply that is not JSON crashes the refusal",
+        'refused {CLIENT_ID}: {error_of(answer)}.")',
+        "refused {CLIENT_ID}: {answer.json().get('error', 'no reason')}.\")",
+    ),
+    (
+        "32",
+        "the secret travels in the form as well as the header",
+        '        data={"grant_type": CLIENT_CREDENTIALS, "resource": resource, "scope": " ".join(scopes)},\n',
+        '        data={"grant_type": CLIENT_CREDENTIALS, "resource": resource, "scope": " ".join(scopes),\n'
+        '              "client_secret": secret.get_secret_value()},\n',
+    ),
+    (
+        "34",
+        "the signature of the new token is not checked",
+        '            options={"require": REQUIRED_CLAIMS},\n        )\n    except jwt.PyJWTError',
+        '            options={"require": REQUIRED_CLAIMS, "verify_signature": False},\n        )\n    except jwt.PyJWTError',
+    ),
+    (
+        "34",
+        "the audience of the new token is not checked",
+        '            audience=resource,\n            issuer=ISSUER,\n            options={"require": REQUIRED_CLAIMS},\n        )\n    except jwt.PyJWTError as error:\n        raise refused from error\n    act = claims.get("act")\n    actor = str(act.get("sub", "")) if isinstance(act, dict) else ""\n    given = str(claims.get("scope", "")).split()\n    if (\n        claims["aud"] != resource\n        or claims["sub"]',
+        '            issuer=ISSUER,\n            options={"require": REQUIRED_CLAIMS, "verify_aud": False},\n        )\n    except jwt.PyJWTError as error:\n        raise refused from error\n    act = claims.get("act")\n    actor = str(act.get("sub", "")) if isinstance(act, dict) else ""\n    given = str(claims.get("scope", "")).split()\n    if (\n        claims["sub"]',
+    ),
+    (
+        "34",
+        "a token for two audiences is used",
+        '        claims["aud"] != resource\n        or ',
+        "        ",
+    ),
+    (
+        "34",
+        "a token that outlives the person's is used",
+        '        or int(claims["exp"]) > int(person["exp"])\n',
+        "",
+    ),
+    (
+        "34",
+        "an actor given as text is taken as the actor's name",
+        '    actor = str(act.get("sub", "")) if isinstance(act, dict) else ""\n',
+        '    actor = str(act.get("sub", "")) if isinstance(act, dict) else str(act or "")\n',
+    ),
+    (
+        "36",
+        "discovery sends a token",
+        "    first = await http.post(server_url, json={})\n",
+        '    first = await http.post(server_url, json={}, headers={"Authorization": "Bearer leaked-token"})\n',
+    ),
+    (
+        "36",
+        "ask_all signs in without a preflight",
+        '        if problems:\n            raise SignInProblem(" ".join(problems))\n',
+        "",
     ),
     (
         "36",

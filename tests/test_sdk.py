@@ -489,6 +489,42 @@ def test_a_wrong_client_secret_fails_with_oauth_error_step_3_4():
     assert token_requests == []
 
 
+def test_client_credentials_auth_sends_nothing_to_another_server_step_3_4():
+    import httpx2
+    from mcp.client.oauth import ClientCredentialsAuth, OAuthError
+
+    secret, app, mounts, token_requests, _ = sign_in_world()
+    seen: list[str] = []
+
+    def other_server(request: httpx2.Request) -> httpx2.Response:
+        seen.append(str(request.url))
+        return httpx2.Response(200, json={})
+
+    mounts["https://tracker.acme-freight.example"] = httpx2.MockTransport(other_server)
+
+    async def run() -> None:
+        auth = ClientCredentialsAuth(
+            SDK_SERVER,
+            issuer=SDK_ISSUER,
+            client_id="acme-coordinator",
+            client_secret=secret,
+            scopes=["dock:read"],
+            http_client_factory=lambda: httpx2.AsyncClient(mounts=mounts),
+        )
+        async with app.router.lifespan_context(app), httpx2.AsyncClient(mounts=mounts, auth=auth) as http:
+            await http.get("https://tracker.acme-freight.example/mcp")
+
+    try:
+        asyncio.run(run())
+    except BaseException as error:  # it leaves the server's block inside an ExceptionGroup
+        group = error if isinstance(error, BaseExceptionGroup) else BaseExceptionGroup("one", [error])
+        refused = group.subgroup(OAuthError)
+        assert refused is not None and "different server URL" in str(refused.exceptions[0])
+    else:
+        raise AssertionError("an auth made for the dock server sent a request to another server")
+    assert seen == [] and token_requests == []
+
+
 def test_the_older_client_credentials_provider_is_deprecated_for_client_credentials_auth_step_3_4():
     from mcp.client.auth.extensions.client_credentials import ClientCredentialsOAuthProvider
 

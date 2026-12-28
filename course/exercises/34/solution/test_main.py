@@ -190,7 +190,14 @@ def test_the_coordinator_may_exchange_only_for_the_manifest_system():
     secret, idp, manifests = world()
     person_token = idp.person_token("emp-2214", "A. Supervisor", "tracker:read", "DEP-MID")
     with pytest.raises(ExchangeRefused) as raised:
-        swap(idp, manifests, secret, person_token, scopes=("tracker:read",), resource="https://tracker.acme-freight.example")
+        swap(
+            idp,
+            manifests,
+            secret,
+            person_token,
+            scopes=("tracker:read",),
+            resource="https://tracker.acme-freight.example",
+        )
     assert str(raised.value) == "The identity provider refused the exchange: unauthorized_client."
 
 
@@ -210,6 +217,7 @@ def test_an_error_reply_that_names_no_error_is_refused_with_no_reason(reply):
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: reply)) as http:
             await exchange(http, secret, person_token, MANIFESTS, ["manifests:read"])
 
-    with pytest.raises(ExchangeRefused) as raised:
+    with pytest.raises(Exception) as raised:  # a crash on the reply is a bug too
         asyncio.run(go())
+    assert isinstance(raised.value, ExchangeRefused)
     assert str(raised.value) == "The identity provider refused the exchange: no reason."
