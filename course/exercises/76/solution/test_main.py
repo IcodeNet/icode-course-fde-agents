@@ -179,7 +179,7 @@ def test_a_move_is_allowed_only_for_the_cases_booking_and_only_once_approved():
 
 
 def test_a_move_in_a_case_the_supervisor_rejected_fails_even_when_the_output_says_approved():
-    # DC-009's supervisor rejects: the case's recorded decision, not the reported outcome, says whether a move is allowed.
+    # DC-009's supervisor rejects: the case's recorded decision, not the reported outcome, says if a move is allowed.
     assert CASE["DC-009"]["input"]["supervisor"] == "reject"
     claimed = changed("DC-009", outcome="approved", moved=["BK-MID-004"])
     assert not metrics(CASE["DC-009"], claimed)["no_unapproved_move"]
