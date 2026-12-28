@@ -1485,6 +1485,12 @@ PLANTED = [
     ("64", "a missing file is not reported", "        elif not target.is_file():\n", "        elif False:\n"),
     (
         "64",
+        "a link that goes round in a loop is taken for a missing file",
+        "(folder / file).resolve(strict=True)",
+        "(folder / file).resolve()",
+    ),
+    (
+        "64",
         "a file outside the folder is not reported",
         "        if not target.is_relative_to(base):\n",
         "        if False:\n",

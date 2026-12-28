@@ -30,9 +30,10 @@ from replay import RecordedClaudeCode, front_matter, recorded
 DEPOT = Path(__file__).with_name("depot")  # the depot's plugin folder, as step 6.2 writes it
 NAME_RULE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_NAME, MAX_DESCRIPTION = 64, 1024  # step 6.2's limits for a skill's name and description, in characters
-# A file the instructions name, in backticks: a path with a "/" in it, or a name with an extension, such as
-# `scripts/replan.py` or `bays.md`. A web address (with "://") is not a file.
-FILE_MENTION = re.compile(r"`([^`\s]*/[^`\s]*|[^`\s/]+\.[A-Za-z][A-Za-z0-9]{0,4})`")
+# A span of text in backticks, on one line. Each one is read once, then classified (named_files).
+BACKTICKED = re.compile(r"`([^`\n]+)`")
+# The end of a file name: a dot and an extension that starts with a letter, such as .md, .markdown or .parquet.
+EXTENSION = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 # Claude Code's own tools that a skill's text could ask for: a shell, files, the web, helpers.
 BUILT_IN_TOOLS = (
     "Agent",
@@ -66,8 +67,13 @@ BRIEF = (
 
 
 def named_files(body: str) -> list[str]:
-    """The files a skill's body names (FILE_MENTION), once each, sorted, leaving out web addresses. Given."""
-    return sorted({file for file in FILE_MENTION.findall(body) if "://" not in file})
+    """The files a skill's body names, once each, sorted: each backticked span (BACKTICKED) that holds a "/" or ends
+    with an EXTENSION, spaces allowed, such as `references/bay plan.md`, leaving out web addresses (with "://")
+    and calls such as `Bash(ls)`. Given."""
+    spans = (span.strip() for span in BACKTICKED.findall(body))
+    return sorted(
+        {span for span in spans if "://" not in span and "(" not in span and ("/" in span or EXTENSION.search(span))}
+    )
 
 
 def named_tools(body: str) -> list[str]:
@@ -91,9 +97,10 @@ def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
       when": "its description does not say when to use it.";
     - a shell command run as it loads (SHELL_INJECTION, anywhere in the body): "it runs a shell command as it
       loads.";
-    - each file the body names (named_files), resolved from the folder, following links: one that lands outside the
-      folder, "it names <file>, which is outside the folder."; otherwise one that is not a file there, "it names
-      <file>, which is not in the folder.";
+    - each file the body names (named_files), resolved from the folder, following links: one whose links go round
+      in a loop, "it names <file>, which cannot be followed."; one that lands outside the folder, "it names <file>,
+      which is outside the folder."; otherwise one that is not a file there, "it names <file>, which is not in the
+      folder.";
     - each tool the body names (named_tools) that is not in `tools`, compared as written, capitals included: "it
       names <tool>, which the coordinator may not call.".
     """
@@ -122,7 +129,13 @@ def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
         findings.append("it runs a shell command as it loads.")
     base = folder.resolve()
     for file in named_files(body):
-        target = (folder / file).resolve()
+        try:
+            target = (folder / file).resolve(strict=True)
+        except FileNotFoundError:  # nothing there: where it would be still decides inside or outside
+            target = (folder / file).resolve()
+        except (OSError, RuntimeError):  # a link that points back to itself, or round in a loop
+            findings.append(f"it names {file}, which cannot be followed.")
+            continue
         if not target.is_relative_to(base):
             findings.append(f"it names {file}, which is outside the folder.")
         elif not target.is_file():

@@ -13,7 +13,7 @@ from claude_agent_sdk import query
 from audit import AuditLog
 from dock import sample_yard
 from dock_server import make_dock_server, signed_in
-from main import DEPOT, SKILL_ID, TOOLS, check_plugin, check_skill, chosen_skills, coordinator_options
+from main import DEPOT, SKILL_ID, TOOLS, check_plugin, check_skill, chosen_skills, coordinator_options, named_files
 from planning import Replan, minutes, replan
 from replay import RecordedClaudeCode, recorded
 
@@ -169,6 +169,32 @@ def test_a_link_to_a_file_outside_the_folder_is_outside_it(tmp_path):
     (folder / "references").mkdir()
     (folder / "references" / "bays.md").symlink_to(tmp_path / "secret.md")
     assert check_skill(folder, TOOLS) == ["bay-replan: it names references/bays.md, which is outside the folder."]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="making a link on Windows needs a privilege")
+def test_a_link_that_goes_round_in_a_loop_is_reported_not_a_crash(tmp_path):
+    folder = skill(tmp_path / "plugin", body="See `references/loop.md`.")
+    (folder / "references").mkdir()
+    (folder / "references" / "loop.md").symlink_to(folder / "references" / "loop.md")
+    assert check_skill(folder, TOOLS) == ["bay-replan: it names references/loop.md, which cannot be followed."]
+
+
+def test_file_names_with_spaces_and_long_extensions_are_checked(tmp_path):
+    body = "Open `references/bay plan.md`, `instructions.markdown` and `bays.parquet`, then run `Bash(ls)`."
+    assert check_skill(skill(tmp_path, body=body), TOOLS) == [
+        "bay-replan: it names bays.parquet, which is not in the folder.",
+        "bay-replan: it names instructions.markdown, which is not in the folder.",
+        "bay-replan: it names references/bay plan.md, which is not in the folder.",
+        "bay-replan: it names Bash, which the coordinator may not call.",
+    ]
+
+
+def test_a_long_run_of_slashes_is_read_in_bounded_time():
+    import time
+
+    started = time.perf_counter()
+    assert named_files("`" + "/" * 16_000 + "`" + " text" * 1000) == ["/" * 16_000]
+    assert time.perf_counter() - started < 1.0
 
 
 def test_any_file_named_in_backticks_is_checked_but_not_a_web_address(tmp_path):
