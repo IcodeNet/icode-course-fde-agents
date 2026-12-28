@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Acting for a user",
+  "description": "When a supervisor asks about a load, swap her token for a narrower one for the manifest system only, by token exchange, that names her and the coordinator acting for her, and check what comes back before using it.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement scopes_to_ask, exchange_form and exchange in main.py, then run the tests."
+}

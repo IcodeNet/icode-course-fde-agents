@@ -16,7 +16,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** The coordinator had no tools, and the tools it needs live in two places: a feed we read in our own program, and the customer's dock server.
 - **Our approach.** A read-only `lorry_eta` tool made with `@tool`, whose typed argument the SDK checks before the function runs; the dock server of step 4.1 under the key `dock`, so its tools are `mcp__dock__…`; only the read and draft tools allowed, the supervisors' tools out of view, and the server's own check behind both. At a customer, the remote server's token goes in a file only its owner can read, and the options pass the path to that file: only a path keeps the token off Claude Code's command line, because the SDK puts a dict of servers, or a string of JSON, on it whole, token included. The set-up in a log never shows the token, however the servers are given, and a failed write leaves no copy of it behind. On Windows, the file gets the folder's access rules, so keep it in a folder only the agent's account can read.
-- **In production?** Yes, with the dock server reached over HTTP behind Module 2's sign-in, and the coordinator's own token from the identity provider (Module 3, coming soon, see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)).
+- **In production?** Yes, with the dock server reached over HTTP behind Module 2's sign-in, and the coordinator's own token from the identity provider (Module 3, from [step 3.2](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/32/README.md)).
 
 ### 5.3 · Permissions and hooks
 

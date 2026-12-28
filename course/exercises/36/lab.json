@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "An MCP client that signs in",
+  "description": "Read each MCP server's protected resource metadata before trusting it, then sign in with the MCP SDK's client credentials support: one token per server, from Acme Freight's identity provider only, sent only to the server it is for.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement discover, preflight, make_auth and ask_all in main.py, then run the tests."
+}

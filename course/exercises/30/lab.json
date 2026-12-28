@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Whose rights",
+  "description": "Decide for each of the coordinator's jobs whether it calls a system with its own identity, a service account, or for the person who asked, with the reason a security team asks for, and check the grant IT proposes for the coordinator against those decisions.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement whose_rights, service_account_scopes and grant_findings in main.py, then run the tests."
+}
