@@ -176,6 +176,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-04-approval",
+      "title": "Module 4 · Human approval for changes to real systems",
+      "exercises": [
+        {
+          "id": "proposals-not-actions",
+          "title": "Proposals, not actions",
+          "steps": [
+            "40"
+          ]
+        },
+        {
+          "id": "exact-approval",
+          "title": "An approval bound to one exact change",
+          "steps": [
+            "42"
+          ]
+        },
+        {
+          "id": "elicitation",
+          "title": "Asking through the protocol",
+          "steps": [
+            "44"
+          ]
+        },
+        {
+          "id": "nobody-answers",
+          "title": "Nobody answers",
+          "steps": [
+            "46"
+          ]
+        },
+        {
+          "id": "module-04-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "49"
+          ]
+        }
+      ]
     }
   ]
 }

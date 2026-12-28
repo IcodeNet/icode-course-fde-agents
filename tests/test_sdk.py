@@ -495,3 +495,214 @@ def test_the_older_client_credentials_provider_is_deprecated_for_client_credenti
     assert "use `ClientCredentialsAuth` from `mcp.client.oauth` instead" in (
         ClientCredentialsOAuthProvider.__doc__ or ""
     )
+
+
+# Module 4's facts.
+
+
+def elicit_server() -> MCPServer:
+    from mcp.server.mcpserver import Context
+    from pydantic import BaseModel
+
+    class Confirm(BaseModel):
+        approve: bool
+
+    server = MCPServer("acme-sdk-elicit", log_level="WARNING")
+
+    @server.tool()
+    async def ask(ctx: Context) -> str:
+        """Ask the person."""
+        capabilities = ctx.client_capabilities
+        if capabilities is None or capabilities.elicitation is None:
+            return "no form"
+        result = await ctx.elicit("Move it?", Confirm)
+        return result.action
+
+    return server
+
+
+def test_ctx_elicit_works_in_memory_under_the_handshake_era_protocol_2025_11_25_step_4_3():
+    """mode="legacy" makes the initialize handshake and agrees on 2025-11-25, where the server sends a request to the
+    client while the call is open."""
+    import mcp.types as types
+
+    async def person(context, params):
+        return types.ElicitResult(action="decline")
+
+    async def run():
+        async with Client(elicit_server(), mode="legacy", elicitation_callback=person) as client:
+            return (await client.call_tool("ask", {})).content[0].text
+
+    assert asyncio.run(run()) == "decline"
+
+
+def test_ctx_elicit_under_2026_07_28_has_no_open_call_to_send_a_request_on_step_4_3():
+    """2026-07-28 asks for input with an InputRequiredResult and a retried call, so ctx.elicit, the older way, fails."""
+    import mcp.types as types
+    from mcp.shared.exceptions import NoBackChannelError
+
+    async def person(context, params):
+        return types.ElicitResult(action="accept", content={"approve": True})
+
+    async def run():
+        async with Client(elicit_server(), elicitation_callback=person) as client:
+            await client.call_tool("ask", {})
+
+    try:
+        asyncio.run(run())
+    except BaseException as error:  # it leaves the client's block inside an ExceptionGroup
+        group = error if isinstance(error, BaseExceptionGroup) else BaseExceptionGroup("one", [error])
+        assert group.subgroup(NoBackChannelError) is not None
+    else:
+        raise AssertionError("the newest protocol in memory sent a request back to the client")
+
+
+def test_a_client_with_no_elicitation_callback_declares_no_elicitation_step_4_3():
+    async def run():
+        async with Client(elicit_server(), mode="legacy") as client:
+            return (await client.call_tool("ask", {})).content[0].text
+
+    assert asyncio.run(run()) == "no form"
+
+
+def resolver_server(rounds: list[str]) -> MCPServer:
+    from typing import Annotated
+
+    from mcp.server.elicitation import AcceptedElicitation, ElicitationResult
+    from mcp.server.mcpserver import Context
+    from mcp.server.mcpserver.exceptions import ToolError
+    from mcp.server.mcpserver.resolve import Elicit, Resolve
+    from pydantic import BaseModel
+
+    class Confirm(BaseModel):
+        approve: bool
+
+    def ask(proposal_id: str, ctx: Context) -> Elicit[Confirm]:
+        rounds.append(proposal_id)
+        capabilities = ctx.client_capabilities
+        if capabilities is None or capabilities.elicitation is None:
+            raise ToolError("no form")
+        return Elicit(f"Move {proposal_id}?", Confirm)
+
+    server = MCPServer("acme-sdk-resolve", log_level="WARNING")
+
+    @server.tool()
+    async def confirm(proposal_id: str, answer: Annotated[ElicitationResult[Confirm], Resolve(ask)]) -> str:
+        """Ask the person, then report the answer."""
+        return f"{answer.action} {answer.data.approve}" if isinstance(answer, AcceptedElicitation) else answer.action
+
+    return server
+
+
+def test_a_resolver_asks_under_2026_07_28_by_a_round_trip_and_runs_once_per_round_step_4_3():
+    import mcp.types as types
+
+    asked: list[str] = []
+    rounds: list[str] = []
+
+    async def person(context, params):
+        asked.append(params.message)
+        return types.ElicitResult(action="accept", content={"approve": True})
+
+    async def run():
+        async with Client(resolver_server(rounds), elicitation_callback=person) as client:
+            assert client.protocol_version == "2026-07-28"
+            tools = (await client.list_tools()).tools
+            return tools[0].input_schema, (await client.call_tool("confirm", {"proposal_id": "PR-0001"})).content[
+                0
+            ].text
+
+    schema, text = asyncio.run(run())
+    assert list(schema["properties"]) == ["proposal_id"]  # the answer is not an argument the model can fill
+    assert (text, asked) == ("accept True", ["Move PR-0001?"])
+    assert rounds == ["PR-0001", "PR-0001"]  # once to ask, once more on the retried call with the answer
+
+
+def test_a_resolver_asks_under_2025_11_25_too_and_runs_once_step_4_3():
+    import mcp.types as types
+
+    rounds: list[str] = []
+
+    async def person(context, params):
+        return types.ElicitResult(action="decline")
+
+    async def run():
+        async with Client(resolver_server(rounds), mode="legacy", elicitation_callback=person) as client:
+            assert client.protocol_version == "2025-11-25"
+            return (await client.call_tool("confirm", {"proposal_id": "PR-0002"})).content[0].text
+
+    assert asyncio.run(run()) == "decline" and rounds == ["PR-0002"]
+
+
+def test_a_client_with_no_callback_declares_no_elicitation_under_2026_07_28_step_4_3():
+    async def run():
+        async with Client(resolver_server([])) as client:
+            return await client.call_tool("confirm", {"proposal_id": "PR-0003"})
+
+    result = asyncio.run(run())
+    assert result.is_error and result.content[0].text.endswith("no form")
+
+
+def test_a_langgraph_pause_carries_on_in_a_new_compiled_graph_with_the_same_checkpointer_step_4_4():
+    from typing import TypedDict
+
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.types import Command, interrupt
+
+    class State(TypedDict, total=False):
+        answer: str
+
+    def wait(state: State) -> State:
+        return {"answer": interrupt("decide")}
+
+    def graph():
+        builder = StateGraph(State)
+        builder.add_node("wait", wait)
+        builder.add_edge(START, "wait")
+        builder.add_edge("wait", END)
+        return builder
+
+    saver = InMemorySaver()
+    config = {"configurable": {"thread_id": "PR-0001"}}
+    graph().compile(checkpointer=saver).invoke({}, config)
+    restarted = graph().compile(checkpointer=saver)
+    assert restarted.get_state(config).next == ("wait",)
+    assert restarted.invoke(Command(resume="approve"), config)["answer"] == "approve"
+
+
+def test_a_langgraph_node_runs_again_from_its_start_on_resume_step_4_4():
+    from typing import TypedDict
+
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.types import Command, interrupt
+
+    class State(TypedDict, total=False):
+        answer: str
+
+    ran: list[str] = []
+
+    def wait(state: State) -> State:
+        ran.append("before the interrupt")
+        return {"answer": interrupt("decide")}
+
+    builder = StateGraph(State)
+    builder.add_node("wait", wait)
+    builder.add_edge(START, "wait")
+    builder.add_edge("wait", END)
+    app = builder.compile(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "PR-0001"}}
+    app.invoke({}, config, durability="sync")
+    assert app.invoke(Command(resume="approve"), config, durability="sync")["answer"] == "approve"
+    assert ran == ["before the interrupt", "before the interrupt"]
+
+
+def test_langgraph_durability_modes_and_the_default_step_4_4():
+    from typing import get_args
+
+    from langgraph.pregel import Pregel
+    from langgraph.types import Durability
+
+    assert set(get_args(Durability)) == {"sync", "async", "exit"}
+    assert 'The durability mode for the graph execution, defaults to `"async"`.' in (Pregel.stream.__doc__ or "")

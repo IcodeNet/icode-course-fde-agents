@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 3 are written; Modules 4 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 4 are written; Modules 5 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -94,16 +94,16 @@ Module 2's server checks tokens. This module is the agent's side: getting the ri
 | 3.4 | `36` | An MCP client that signs in | `discover` (the 401 and the protected resource metadata), `preflight`, `make_auth` (the SDK's `ClientCredentialsAuth`, pinned to Acme Freight's identity provider) and `ask_all`: a token per server, against two MCP servers secured as in step 2.2 |
 | 3.5 | `39` | Recap | |
 
-### Module 4 · Human approval for changes to real systems
+### Module 4 · Human approval for changes to real systems (written)
 
 Modules 2 and 3 decide who may call. This module makes every change wait for a named person, enforced by the server.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 4.1 | `40` | Proposals, not actions | `propose_move` stores a proposal and changes nothing; only an approved proposal is carried out |
-| 4.2 | `42` | An approval bound to one exact change | An approval tied to a hash of the exact change, by a person with the right role, used once, and refused when it has expired or the booking has changed since |
-| 4.3 | `44` | Asking through the protocol | Elicitation: the server asks the person at the client to confirm, with a schema for the answer, and a client that answers |
-| 4.4 | `46` | Nobody answers | A LangGraph run paused at an interrupt with a checkpoint and a deadline 15 minutes after the proposal. A deadline check, run on a schedule, finds every paused run past its deadline and resumes it with an escalation to the regional transport manager; it is tested with an injected clock, so no test waits. The pause survives a restart |
+| 4.1 | `40` | Proposals, not actions | `carry_out`, `decide` (dock:approve, a named person, the depot, the four-eyes rule by subject, once, who and when recorded) and a server with one tool per tier, each through step 2.4's audit guard: `propose_move` (scope and depot checked, proposer from the token), `waiting`, `decide` (destructive) |
+| 4.2 | `42` | An approval bound to one exact change | `fingerprint` (SHA-256 of canonical JSON), `still_true` (the booking's version, the target bay) and `decide_exact` (an hour's expiry, the fingerprint, the yard, once); `show_change` gives the screen the change to approve; what the fingerprint proves and what it does not, and the check and the write as one step |
+| 4.3 | `44` | Asking through the protocol | `confirmation_message` from facts only, `outcome_of` (approved, rejected, unanswered) and `confirm_move`, whose answer is filled by a resolver (`Resolve` and `Elicit`) that checks the client and who may decide before it asks; the body checks again after the answer; 2026-07-28's round trip and 2025-11-25's request, tested in memory with a callback as the person |
+| 4.4 | `46` | Nobody answers | `build_graph` (wait, approved, rejected, escalate, expire; `approved` checks the yard again and is safe to run twice), `answer` (refused after the deadline, and after the escalation from anyone but the regional transport manager; the proposal's `needs` and `decide_by` carry the same rule to every way to decide, the screen included) and `deadline_check` (which also carries on a run that stopped midway); every node leaves a decision made on the screen alone and sends each notice once, run on a schedule with `now` passed in: escalation to the regional transport manager after 15 minutes, expiry after 30, each audited; `durability="sync"`; the pause carries on in a new compiled graph with the same checkpointer |
 | 4.5 | `49` | Recap | |
 
 ### Module 5 · The Claude Agent SDK
@@ -193,7 +193,8 @@ Each lesson names the existing lesson it builds on, or says "new". LC is [LangCh
 | `httpx2` | from `mcp` | Module 1, step 1.4 (the dock system's API) |
 | `PyJWT` and `cryptography` | from `mcp` | Module 2 (signed tokens in tests), Module 3 (the pretend identity provider) |
 | `starlette` | from `mcp` | Module 3 (the pretend identity provider and APIs, served in-process) |
-| `langgraph`, `langchain`, `langchain-core` | to pin in Module 4 | Modules 4, 5 and 7 |
+| `langgraph` | 1.3.6 | Module 4, step 4.4, and Modules 5 and 7 |
+| `langchain`, `langchain-core` | `langchain-core` from `langgraph`; `langchain` to pin when a module uses it | Modules 5 and 7 |
 | `claude-agent-sdk` | to pin in Module 5 | Modules 5 to 7 |
 | `anthropic` | to pin in Module 5, if a step plays a model through it | Modules 5 to 7 |
 
@@ -206,7 +207,7 @@ Each item is checked against the pinned package before its module is written; a 
 - **Modules 1, 4 and 5: LangChain and mcp 2.** `langchain-mcp-adapters` 0.3.2, which LC 12 uses, requires `mcp<2`. The plan: a small bridge of our own from `Client` tools to LangChain tools, which also shows what the adapter does. The other way is to pin mcp 1.x, at the cost of teaching names that mcp 2 removes. To check: whether a release of the adapter supports mcp 2 by then.
 - **Module 2:** the SDK's `TokenVerifier`, `AuthSettings` and protected resource metadata in mcp 2.4.1; the Host and Origin checks of its Streamable HTTP app.
 - **Module 3:** the MCP SDK's OAuth client support (`mcp.client.auth`) against a fake identity provider, with no browser. Checked: `mcp.client.auth`'s `ClientCredentialsOAuthProvider` is deprecated in favour of `ClientCredentialsAuth` in `mcp.client.oauth`, which works in-process against a fake identity provider with `http_client_factory`; step 3.4 uses it. The SDK has no token exchange grant, so step 3.3 builds the RFC 8693 request itself.
-- **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`.
+- **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`. Checked: under 2026-07-28 the SDK asks through a resolver (`Resolve` and `Elicit`) and an `InputRequiredResult` round trip, and `ctx.elicit` works only under `mode="legacy"` (2025-11-25); step 4.3 uses the resolver, which works under both.
 - **Module 5:** claude-agent-sdk 0.2.205's `testing` package holds only `session_store_conformance`, so a recorded session replays through a custom `Transport` of our own passed to `query(transport=...)`, with no Claude Code program; to check which options a custom transport ignores (the SDK's docstring says those that become command-line flags). The SDK accepts mcp 2.x (`mcp>=1.23.0,<3.0.0`).
 - **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads.
 
@@ -220,6 +221,8 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - `server.settings.auth` is `None` for a server built with no auth settings.
 - An error raised inside `async with Client(...)` leaves the block inside an `ExceptionGroup`, which can hold groups.
 - Module 3: `ClientCredentialsAuth` gets one token per server with the client credentials grant, sends the server's address as `resource`, reuses the token for later calls, and asks only the issuer it is given, even when the server's metadata names another; a wrong secret fails with `OAuthError` and reaches no tool.
+- Module 4: `ctx.elicit` works in memory under `mode="legacy"` (2025-11-25) and fails with `NoBackChannelError` under 2026-07-28; a resolver that returns `Elicit(...)` asks under both, its parameter is not in the tool's input schema, and under 2026-07-28 it runs once to ask and once more on the retried call; a client with no elicitation callback declares no elicitation.
+- Module 4, checked against langgraph 1.3.6: a paused run carries on in a new compiled graph with the same checkpointer; a node runs again from its start on resume; `durability` is "sync", "async" or "exit", and the default is "async".
 
 ## Departures from fde-track.md
 

@@ -64,7 +64,7 @@ answer: >-
   refusals.
 explanation: >-
   That is the one-page answer to "what can it touch, and who said yes?" that edition 6 of the Forward Deployed
-  newsletter describes, except for the "who said yes", which Module 4, coming soon (see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)), adds.
+  newsletter describes, except for the "who said yes", which Module 4 adds, starting with [step 4.1](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/40/README.md).
 ```
 
 ## Further reading
