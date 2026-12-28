@@ -19,7 +19,7 @@ program made it and for which person.
 NEEDS = {
     "N1": "When a lorry will miss its slot, a new bay is put to the supervisor before it arrives.",
     "N2": "No booking moves until a supervisor at its depot approves that exact change.",
-    "N3": "When nobody decides within 15 minutes, the regional transport manager hears and decides.",
+    "N3": "When nobody decides within 15 minutes, the regional transport manager hears and takes over the decision.",
     "N4": "Each depot sees only its own lorries, bookings and proposals.",
     "N5": "No driver's name in anything the coordinator reads or writes.",
     "N6": "A question about the plan changes nothing.",

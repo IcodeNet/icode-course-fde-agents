@@ -284,10 +284,47 @@ def test_module_7_gives_the_same_files_to_each_step(name):
 
 
 def test_module_7_keeps_module_6s_recorded_claude_code_dock_and_planning_code():
-    for name in ("replay.py", "dock.py", "dock_server.py", "planning.py"):
+    # Not dock_server.py: Module 7's copy adds what the capstone's review asked for (a stale approval and a decision
+    # at decide_by refused, and another depot's proposal answered as one that is not there). The step tests of 7.3
+    # and 7.4 check those, and the next test checks that nothing else changed.
+    for name in ("replay.py", "dock.py", "planning.py"):
         assert (EXERCISES / "74" / "solution" / name).read_bytes() == (
             EXERCISES / "64" / "solution" / name
         ).read_bytes()
+
+
+# What Module 7's dock server may change from Module 6's: decide and carry_out, and the two helpers it adds.
+MODULE_7_DOCK_CHANGES = {"carry_out", "decide", "stale", "not_found"}
+
+
+def module_without(source: str, names: set[str]) -> str:
+    """The whole module's AST, imports and module-level declarations included, with the named functions left out."""
+    tree = ast.parse(source)
+    tree.body = [
+        node
+        for node in tree.body
+        if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names)
+    ]
+    return ast.dump(tree)
+
+
+def test_module_7s_dock_server_differs_from_module_6s_only_in_decide_and_carry_out():
+    module_6 = (EXERCISES / "64" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    module_7 = (EXERCISES / "74" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    assert module_without(module_7, MODULE_7_DOCK_CHANGES) == module_without(module_6, MODULE_7_DOCK_CHANGES)
+    assert set(functions(EXERCISES / "74" / "solution" / "dock_server.py")) - set(
+        functions(EXERCISES / "64" / "solution" / "dock_server.py")
+    ) == {"stale", "not_found"}
+
+
+def test_the_dock_server_guard_catches_a_change_outside_decide_and_carry_out():
+    # A self-test: one more decision in the module-level Decision, outside the functions, must not pass.
+    module_6 = (EXERCISES / "64" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    module_7 = (EXERCISES / "74" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    declaration = 'Decision = Literal["approve", "reject"]'
+    assert module_7.count(declaration) == 1
+    altered = module_7.replace(declaration, 'Decision = Literal["approve", "reject", "defer"]')
+    assert module_without(altered, MODULE_7_DOCK_CHANGES) != module_without(module_6, MODULE_7_DOCK_CHANGES)
 
 
 @pytest.mark.parametrize(

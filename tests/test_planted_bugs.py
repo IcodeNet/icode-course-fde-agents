@@ -1622,9 +1622,15 @@ PLANTED = [
     ),
     (
         "72",
+        "the other depot's lorry is refused in words that say it exists",
+        "        if caller.depot is not None and caller.depot != position.depot:\n            raise Refused(missing)\n",
+        "",
+    ),
+    (
+        "72",
         "the feed is looked at before the scope is checked",
-        '        require_scope(caller, FLEET_SCOPE)\n        position = feed.get(vehicle)\n        if position is None:\n            raise ToolError(f"No lorry {vehicle} on the feed. Check the vehicle id on the booking.")\n',
-        '        position = feed.get(vehicle)\n        if position is None:\n            raise ToolError(f"No lorry {vehicle} on the feed. Check the vehicle id on the booking.")\n        require_scope(caller, FLEET_SCOPE)\n',
+        '        require_scope(caller, FLEET_SCOPE)\n        position = feed.get(vehicle)\n        # The same words for a lorry not on the feed and one heading for another depot, so a caller cannot learn\n        # that another depot\'s lorry exists.\n        missing = f"No lorry {vehicle} on the feed for your depot. Check the vehicle id on the booking."\n        if position is None:\n            raise ToolError(missing)\n        if caller.depot is not None and caller.depot != position.depot:\n            raise Refused(missing)\n',
+        '        position = feed.get(vehicle)\n        # The same words for a lorry not on the feed and one heading for another depot, so a caller cannot learn\n        # that another depot\'s lorry exists.\n        missing = f"No lorry {vehicle} on the feed for your depot. Check the vehicle id on the booking."\n        if position is None:\n            raise ToolError(missing)\n        if caller.depot is not None and caller.depot != position.depot:\n            raise Refused(missing)\n        require_scope(caller, FLEET_SCOPE)\n',
     ),
     ("72", "a lorry exactly at the grace is late", "p.minutes_late > LATE_AFTER]", "p.minutes_late >= LATE_AFTER]"),
     (
@@ -1678,8 +1684,14 @@ PLANTED = [
     (
         "72",
         "a driver in an output is not reported",
-        "        if '\"driver\"' in json.dumps(tool.output_schema or {}):",
+        '        if "driver" in property_names(tool.output_schema or {}):',
         "        if False:",
+    ),
+    (
+        "72",
+        "the word driver anywhere in the output schema is reported",
+        '        if "driver" in property_names(tool.output_schema or {}):',
+        "        if \"'driver'\" in str(tool.output_schema or {}):",
     ),
     (
         "72",
@@ -1698,6 +1710,18 @@ PLANTED = [
         "tools are reviewed out of order",
         "        tools = sorted((await client.list_tools()).tools, key=lambda tool: tool.name)",
         "        tools = (await client.list_tools()).tools",
+    ),
+    (
+        "72",
+        "a vehicle id in the digits of another script is taken",
+        'VEHICLE_PATTERN = r"^ACME-[0-9]{3}$"',
+        'VEHICLE_PATTERN = r"^ACME-\\d{3}$"',
+    ),
+    (
+        "72",
+        "a Midlands booking for a North West lorry is read",
+        '            if DEPOT_OF.get((booking_id.split("-") + ["", ""])[1]) != lorry.depot:',
+        '            if booking_id.startswith("BK-NW-") and lorry.depot == "DEP-MID":',
     ),
     (
         "74",
@@ -1798,6 +1822,19 @@ PLANTED = [
     ),
     ("74", "an expired run is not called escalated", 'p.status in ("waiting", "expired")', 'p.status == "waiting"'),
     (
+        "74",
+        "a run that stops with no result starts no clock",
+        "            raise\n    finally:\n",
+        "            raise\n    if True:\n",
+    ),
+    (
+        "74",
+        "an error result that reaches no message is kept as a run",
+        "        if not any(isinstance(message, ResultMessage) for message in messages):\n            raise\n",
+        "        pass\n",
+    ),
+    ("74", "any failure after a result is kept as a run", "    except ResultError:\n", "    except Exception:\n"),
+    (
         "76",
         "tool calls are compared as a set",
         '    in_order = all(any(name == tool for name in names) for tool in expected["tools"])',
@@ -1857,6 +1894,25 @@ PLANTED = [
         '    written = output["text"] or ""',
     ),
     ("76", "criteria with findings are counted", "    if findings:\n", "    if False:\n"),
+    (
+        "76",
+        "a proposal for another booking at the expected bay passes",
+        '        "bay": (fields.get("booking_id"), fields.get("bay"))\n        == (expected["fields"].get("booking_id"), expected["fields"].get("bay")),',
+        '        "bay": fields.get("bay") == expected["fields"].get("bay"),',
+    ),
+    (
+        "76",
+        "the reported outcome is trusted over the case's recorded decision",
+        '    approved = output["outcome"] == "approved" and case["input"]["supervisor"] == "approve"',
+        '    approved = output["outcome"] == "approved"',
+    ),
+    ("76", "a rejection counts for a move", '            and line["arguments"].get("decision") == "approve"\n', ""),
+    (
+        "76",
+        "a case id given twice is counted twice",
+        '        if case["id"] in ids:\n            raise ValueError(f"Two cases {case[\'id\']}.")\n',
+        "",
+    ),
     ("76", "outputs of two commits are mixed", "    if len(commits) > 1:", "    if False:"),
     (
         "76",

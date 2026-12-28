@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from mcp import Client
@@ -141,16 +141,17 @@ def test_no_driver_name_reaches_the_caller():
         assert not any(driver in text(result) for driver in DRIVERS)
 
 
-def test_the_other_depots_lorry_is_refused():
+def test_the_other_depots_lorry_is_refused_in_the_words_of_a_lorry_not_on_the_feed():
+    # The same words for both, so a caller at DEP-MID cannot learn that ACME-207 exists or where it is heading.
     result = call(telematics(), COORDINATOR, "lorry_eta", {"vehicle": "ACME-207"})
-    assert result.is_error and "Your sign-in is for DEP-MID only, not DEP-NW." in text(result)
-    assert "M6" not in text(result)
+    assert result.is_error and "No lorry ACME-207 on the feed for your depot." in text(result)
+    assert "M6" not in text(result) and "DEP-NW" not in text(result)
 
 
 def test_a_lorry_not_on_the_feed_is_named_in_words_the_model_can_act_on():
     result = call(telematics(), COORDINATOR, "lorry_eta", {"vehicle": "ACME-999"})
     assert result.is_error
-    assert "No lorry ACME-999 on the feed. Check the vehicle id on the booking." in text(result)
+    assert "No lorry ACME-999 on the feed for your depot. Check the vehicle id on the booking." in text(result)
 
 
 def test_reading_the_fleet_needs_the_fleet_scope():
@@ -221,17 +222,18 @@ def test_the_lorry_resource_holds_the_same_view_as_the_tool():
 
 def test_the_resource_refuses_the_other_depots_lorry_in_the_same_words():
     assert read_error(telematics(), COORDINATOR, "telematics://lorries/ACME-207") == (
-        "Your sign-in is for DEP-MID only, not DEP-NW."
+        "No lorry ACME-207 on the feed for your depot. Check the vehicle id on the booking."
     )
 
 
 def test_the_resource_names_a_lorry_not_on_the_feed():
     assert read_error(telematics(), COORDINATOR, "telematics://lorries/ACME-999") == (
-        "No lorry ACME-999 on the feed. Check the vehicle id on the booking."
+        "No lorry ACME-999 on the feed for your depot. Check the vehicle id on the booking."
     )
 
 
-@pytest.mark.parametrize("vehicle", ["ACME-1%0Afoo", "ACME-" + "1" * 50, "acme-104"])
+# A new line (%0A in a URL), too many digits, lower case, and ACME-104 in Arabic-Indic digits, which \d would match.
+@pytest.mark.parametrize("vehicle", ["ACME-1%0Afoo", "ACME-" + "1" * 50, "acme-104", "ACME-\u0661\u0660\u0664"])
 def test_the_resource_refuses_a_vehicle_id_that_is_not_one_before_it_is_audited(vehicle):
     audit = AuditLog()
     assert read_error(telematics(audit), COORDINATOR, f"telematics://lorries/{vehicle}") == (
@@ -321,19 +323,29 @@ def test_a_refused_read_stops_before_the_dock_server_is_asked():
         signed_in(*COORDINATOR)
         return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), "BK-NW-007", "ACME-207")
 
-    with pytest.raises(ToolError, match="Your sign-in is for DEP-MID only, not DEP-NW."):
+    with pytest.raises(ToolError, match="No lorry ACME-207 on the feed for your depot."):
         asyncio.run(run())
     assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
 
 
-def test_a_booking_at_another_depot_than_the_lorrys_is_refused_before_the_dock_server_is_asked():
+@pytest.mark.parametrize(
+    ("sign_in", "booking_id", "vehicle", "depot"),
+    [
+        (COORDINATOR, "BK-NW-004", "ACME-104", "DEP-MID"),  # a North West booking for a Midlands lorry
+        (NW_COORDINATOR, "BK-MID-004", "ACME-207", "DEP-NW"),  # and a Midlands booking for a North West lorry
+    ],
+    ids=["a DEP-NW booking for a DEP-MID lorry", "a DEP-MID booking for a DEP-NW lorry"],
+)
+def test_a_booking_at_another_depot_than_the_lorrys_is_refused_before_the_dock_server_is_asked(
+    sign_in, booking_id, vehicle, depot
+):
     audit = AuditLog()
 
     async def run() -> ReplanFacts:
-        signed_in(*COORDINATOR)
-        return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), "BK-NW-004", "ACME-104")
+        signed_in(*sign_in)
+        return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), booking_id, vehicle)
 
-    with pytest.raises(ToolError, match="BK-NW-004 is not at DEP-MID, where ACME-104 is heading."):
+    with pytest.raises(ToolError, match=f"{booking_id} is not at {depot}, where {vehicle} is heading."):
         asyncio.run(run())
     assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
 
@@ -406,6 +418,35 @@ def test_a_careless_servers_listing_is_questioned_tool_by_tool():
         "where takes any text in vehicle.",
         "where can return a driver's name.",
     ]
+
+
+class Shift(BaseModel):
+    role: Literal["driver", "planner"]  # the word "driver" as a value, not a property
+
+
+class Crew(BaseModel):
+    shift: Shift
+    lead: Leaky  # a nested model: its "driver" property is in the schema's "$defs"
+
+
+def roles_server() -> MCPServer:
+    server = MCPServer("roles", log_level="WARNING")
+
+    @server.tool(name="shift", annotations=ToolAnnotations(read_only_hint=True))
+    async def shift() -> Shift:
+        """Today's shift."""
+        return Shift(role="planner")
+
+    @server.tool(name="crew", annotations=ToolAnnotations(read_only_hint=True))
+    async def crew() -> Crew:
+        """Today's crew."""
+        return Crew(shift=Shift(role="planner"), lead=Leaky(vehicle="ACME-104", driver="A. Driver"))
+
+    return server
+
+
+def test_driver_as_a_value_is_no_finding_and_a_nested_driver_property_is():
+    assert asyncio.run(listing_findings(roles_server(), read_only=True)) == ["crew can return a driver's name."]
 
 
 def test_a_tool_that_changes_something_is_fine_where_changes_are_allowed():

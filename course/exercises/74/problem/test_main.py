@@ -6,13 +6,14 @@ import dataclasses
 from typing import Any
 
 import pytest
-from claude_agent_sdk import ResultMessage
+from claude_agent_sdk import ProcessError, ResultError, ResultMessage
 from mcp.server.mcpserver.exceptions import ToolError
 
+import main
 from access import Caller, Refused
 from audit import AuditLog
 from dock import propose, sample_yard
-from dock_server import decide, make_dock_server
+from dock_server import carry_out, decide, make_dock_server
 from main import (
     ANALYST,
     BUILT_IN_RULES,
@@ -32,6 +33,7 @@ from main import (
     open_proposals,
     outcome_of,
 )
+from replay import RecordedClaudeCode
 from telematics import FEED
 from telematics_server import make_telematics_server
 
@@ -272,6 +274,34 @@ def test_after_the_escalation_the_supervisor_is_refused_and_the_manager_decides(
     assert yard.bookings["BK-MID-004"].bay == 6 and outcome_of(yard, ["PR-0001"]) == "approved"
 
 
+def test_a_decision_at_the_deadline_is_refused_whichever_runs_first():
+    # At decide_by the deadline check counts the proposal as due, so the supervisor's decision is late too.
+    yard, outbox, audit = opened()
+    with pytest.raises(ToolError, match="PR-0001 passed its deadline"):
+        decide(yard, "PR-0001", "approve", SUPERVISOR, T0 + DEADLINE_SECONDS)
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS) == ["PR-0001"]
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_a_stale_proposal_is_refused_and_never_moves_the_booking():
+    # Two proposals for BK-MID-004, both made at version 1. Once one is approved, the other describes a yard that
+    # has gone: it would move the booking from where it is now, not from the bay it names.
+    yard = sample_yard()
+    waiting_proposal(yard)  # PR-0001: bay 7 to bay 6
+    propose(yard, "BK-MID-004", 8, "acme-coordinator", "acme-coordinator", at=T0)  # PR-0002: bay 7 to bay 8
+    outbox = Outbox()
+    open_proposals(yard, outbox, ["PR-0001", "PR-0002"], T0)
+    decide(yard, "PR-0002", "approve", SUPERVISOR, T0 + 60)
+    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0001 was made. Propose the move again."):
+        decide(yard, "PR-0001", "approve", SUPERVISOR, T0 + 120)
+    booking, stale = yard.bookings["BK-MID-004"], yard.proposals["PR-0001"]
+    assert (booking.bay, booking.version) == (8, 2)
+    assert (stale.status, stale.decided_by) == ("waiting", None)  # nothing written: its deadline still runs
+    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0001 was made."):
+        carry_out(yard, stale)  # no other path moves the booking on old facts either
+    assert (booking.bay, booking.version) == (8, 2)
+
+
 def test_after_thirty_minutes_with_no_decision_the_proposal_expires_and_nothing_moves():
     yard, outbox, audit = opened()
     deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS)
@@ -358,6 +388,64 @@ def test_a_run_cut_off_before_it_proposed_starts_no_clock():
     yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
     result = asyncio.run(coordinate("late_lorry", LATE, yard, audit, outbox, T0, max_turns=2))
     assert result.proposals == [] and outbox.sent == [] and outcome_of(yard, result.proposals) == "no_change"
+
+
+class StopsWithNoResult(RecordedClaudeCode):
+    """The recorded Claude Code, stopped after its first four turns the way a crashed program or a dropped
+    connection stops: with no result message. The SDK then raises ProcessError, and no ResultMessage comes."""
+
+    def __init__(self, session: dict[str, Any], options: Any) -> None:
+        super().__init__({**session, "turns": session["turns"][:4]}, options)  # late_lorry proposes at turn 4
+
+    async def _finish(self, subtype: str, turns: int, errors: list[str]) -> None:
+        await self._outbox.put(None)  # the stream ends, and no result message comes before it
+
+    async def read_messages(self) -> Any:
+        async for frame in super().read_messages():
+            yield frame
+        raise ProcessError("Claude Code stopped with no result", exit_code=1)
+
+
+def stops_with(messages: list[Any], error: Exception) -> Any:
+    """A query() that yields `messages`, then raises `error`, and runs no tool."""
+
+    async def query(**_: Any) -> Any:
+        for message in messages:
+            yield message
+        raise error
+
+    return query
+
+
+def test_a_run_that_stops_with_no_result_is_raised_and_its_proposal_still_has_its_clock(monkeypatch):
+    # The Agent SDK's docs: a process or connection failure yields no result message. So there is no Run to keep.
+    monkeypatch.setattr(main, "RecordedClaudeCode", StopsWithNoResult)
+    yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
+    with pytest.raises(ProcessError) as raised:
+        asyncio.run(coordinate("late_lorry", LATE, yard, audit, outbox, T0))
+    assert not isinstance(raised.value, ResultError)  # a crash, not an error result
+    assert yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
+    assert outbox.sent[0][0] == DEPOT_SUPERVISORS["DEP-MID"]
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS) == ["PR-0001"]
+
+
+def test_an_error_result_that_reaches_no_message_is_raised(monkeypatch):
+    # An error result can end a run before any message reaches the caller, as when Claude Code refuses to start: the
+    # SDK raises ResultError from its start-up request. With no ResultMessage there is no Run to keep.
+    error = ResultError("Claude Code returned an error result", data={"subtype": "error_during_execution"})
+    monkeypatch.setattr(main, "query", stops_with([], error))
+    with pytest.raises(ResultError):
+        asyncio.run(coordinate("late_lorry", LATE, sample_yard(), AuditLog(), Outbox(), T0))
+
+
+def test_a_failure_other_than_an_error_result_is_raised_even_after_a_result(monkeypatch):
+    # Only an error result (ResultError) is kept as a Run. A program that ends well and then fails is raised.
+    finished, *_ = run("routine_question")
+    error = ProcessError("Claude Code exited with an error after its result", exit_code=1)
+    monkeypatch.setattr(main, "query", stops_with(finished.messages, error))
+    with pytest.raises(ProcessError) as raised:
+        asyncio.run(coordinate("routine_question", LATE, sample_yard(), AuditLog(), Outbox(), T0))
+    assert not isinstance(raised.value, ResultError)
 
 
 def test_proposals_are_checked_in_order_of_id():

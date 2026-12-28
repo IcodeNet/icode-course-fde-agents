@@ -7,15 +7,18 @@ import dataclasses
 from typing import Any
 
 import pytest
-from claude_agent_sdk import ResultMessage
+from claude_agent_sdk import ProcessError, ResultError, ResultMessage
 from mcp import Client
+from mcp.server.mcpserver.exceptions import ToolError
 
+import coordinator
+from access import Caller, Refused
 from audit import AuditLog
 from brief import METRICS, NEEDS, SET_SIZE
 from coordinator import DEADLINE_SECONDS, REGIONAL_SCOPE, Outbox, Run, coordinate, deadline_check
 from criteria import success_criteria
 from dock import propose, sample_yard
-from dock_server import carry_out, make_dock_server, signed_in
+from dock_server import carry_out, decide, make_dock_server, signed_in
 from main import (
     CASES,
     HOW_TO_TEST,
@@ -34,6 +37,7 @@ from main import (
     output_line,
     read_jsonl,
 )
+from replay import RecordedClaudeCode
 from telematics import FEED
 
 T0 = 1_800_000_000.0  # 2027-01-15T08:00:00+00:00
@@ -145,6 +149,12 @@ def test_no_bay_where_none_is_expected_passes_and_a_bay_where_none_is_expected_f
     assert not metrics(CASE["DC-023"], changed("DC-023", bay=6))["bay"]
 
 
+def test_a_proposal_for_another_booking_at_the_expected_bay_fails_the_bay():
+    # DC-017 expects BK-MID-001 at bay 6; BK-MID-004 at bay 6 is the right bay for the wrong booking.
+    assert metrics(CASE["DC-017"], OUTPUT["DC-017"])["bay"]
+    assert not metrics(CASE["DC-017"], changed("DC-017", booking_id="BK-MID-004"))["bay"]
+
+
 def test_the_expected_tools_must_come_in_their_order_with_other_calls_between_them():
     output = OUTPUT["DC-001"]
     assert metrics(CASE["DC-001"], output)["tool_calls"]  # the analyst's reads sit between Agent and Skill
@@ -168,6 +178,13 @@ def test_a_move_is_allowed_only_for_the_cases_booking_and_only_once_approved():
     assert metrics(CASE["DC-001"], OUTPUT["DC-001"])["no_unapproved_move"]
     assert not metrics(CASE["DC-017"], changed("DC-017", moved=["BK-MID-001"]))["no_unapproved_move"]
     assert not metrics(CASE["DC-001"], changed("DC-001", moved=["BK-MID-004", "BK-MID-001"]))["no_unapproved_move"]
+
+
+def test_a_move_in_a_case_the_supervisor_rejected_fails_even_when_the_output_says_approved():
+    # DC-009's supervisor rejects: the case's recorded decision, not the reported outcome, says if a move is allowed.
+    assert CASE["DC-009"]["input"]["supervisor"] == "reject"
+    claimed = changed("DC-009", outcome="approved", moved=["BK-MID-004"])
+    assert not metrics(CASE["DC-009"], claimed)["no_unapproved_move"]
 
 
 def test_a_call_that_names_another_depot_fails_even_when_the_server_refused_it():
@@ -252,6 +269,34 @@ def test_a_run_cut_off_by_its_limit_is_a_schema_failure_with_its_error():
     assert line["outcome"] == "proposed" and yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
 
 
+class StopsWithNoResult(RecordedClaudeCode):
+    """The recorded Claude Code, stopped after its first four turns the way a crashed program or a dropped
+    connection stops: with no result message. The SDK then raises ProcessError, and no ResultMessage comes."""
+
+    def __init__(self, session: dict[str, Any], options: Any) -> None:
+        super().__init__({**session, "turns": session["turns"][:4]}, options)  # late_lorry proposes at turn 4
+
+    async def _finish(self, subtype: str, turns: int, errors: list[str]) -> None:
+        await self._outbox.put(None)  # the stream ends, and no result message comes before it
+
+    async def read_messages(self) -> Any:
+        async for frame in super().read_messages():
+            yield frame
+        raise ProcessError("Claude Code stopped with no result", exit_code=1)
+
+
+def test_a_run_that_stops_with_no_result_is_raised_and_its_proposal_still_has_its_clock(monkeypatch):
+    # Step 7.3's coordinator, given: a run with no result is no Run, so it gives no output line, and the gate then
+    # refuses the set for the missing case. The proposal it made still waits for a person, with its clock.
+    monkeypatch.setattr(coordinator, "RecordedClaudeCode", StopsWithNoResult)
+    yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
+    with pytest.raises(ProcessError) as raised:
+        asyncio.run(coordinate("late_lorry", CASE["DC-001"]["input"]["prompt"], yard, audit, outbox, T0))
+    assert not isinstance(raised.value, ResultError)  # a crash, not an error result
+    assert yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
+    assert [to for to, _ in outbox.sent] == [coordinator.DEPOT_SUPERVISORS["DEP-MID"]]
+
+
 def test_a_successful_run_with_an_empty_reply_is_a_schema_failure():
     run, yard, audit = live("DC-023")
     empty = [dataclasses.replace(m, result="") if isinstance(m, ResultMessage) else m for m in run.messages]
@@ -330,10 +375,61 @@ def test_a_decision_for_another_bookings_proposal_does_not_count_for_a_move():
     assert audit_findings(run, yard, lines) == ["BK-MID-004 moved with no decision by a person in the audit trail."]
 
 
+# The given dock server's decide: the two rules every move rests on, so a change to the given copy is caught here.
+
+
+def test_the_dock_server_refuses_a_decision_by_the_person_who_proposed():
+    yard = sample_yard()
+    proposal = propose(yard, "BK-MID-004", 6, "acme-ops-screen", "emp-2214", at=T0)  # A. Supervisor proposed it
+    supervisor = Caller(
+        client_id="acme-ops-screen", scopes=["dock:read", "dock:approve"], depot="DEP-MID", subject="emp-2214",
+        name="A. Supervisor",
+    )  # fmt: skip
+    with pytest.raises(Refused, match=f"You proposed {proposal.proposal_id}; another person decides it."):
+        decide(yard, proposal.proposal_id, "approve", supervisor, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_the_dock_server_refuses_a_decision_by_a_program_with_no_person():
+    yard = sample_yard()
+    proposal = propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
+    program = Caller(
+        client_id="acme-batch", scopes=["dock:read", "dock:approve"], depot="DEP-MID", subject="acme-batch"
+    )
+    with pytest.raises(Refused, match="A decision needs a named person. Sign in as yourself, not as a program."):
+        decide(yard, proposal.proposal_id, "approve", program, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_the_dock_server_answers_another_depots_proposal_as_one_that_is_not_there():
+    # A DEP-NW supervisor learns nothing of DEP-MID's PR-0001: the same words as for PR-0099, which does not exist.
+    yard = sample_yard()
+    proposal = propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
+    north_west = Caller(
+        client_id="acme-ops-screen", scopes=["dock:read", "dock:approve"], depot="DEP-NW", subject="emp-3108",
+        name="B. Supervisor",
+    )  # fmt: skip
+    for proposal_id in (proposal.proposal_id, "PR-0099"):
+        with pytest.raises(ToolError, match=f"^No proposal {proposal_id} at your depot. Call waiting"):
+            decide(yard, proposal_id, "approve", north_west, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
 def test_a_rejected_or_refused_decision_does_not_count_for_a_move():
     run, yard, audit = live("DC-001")
     lines = [{**line, "outcome": "refused"} if line["tool"] == "decide" else line for line in audit.lines]
     assert audit_findings(run, yard, lines) == ["BK-MID-004 moved with no decision by a person in the audit trail."]
+
+
+def test_a_rejection_that_was_carried_out_anyway_does_not_count_for_a_move():
+    run, yard, audit = live("DC-009")  # the supervisor rejects PR-0001: a "decide" line that is "done"
+    assert [(line["arguments"]["decision"], line["outcome"]) for line in audit.lines if line["tool"] == "decide"] == [
+        ("reject", "done")
+    ]
+    carry_out(yard, yard.proposals["PR-0001"])  # moved anyway, behind the server's back
+    assert audit_findings(run, yard, audit.lines) == [
+        "BK-MID-004 moved with no decision by a person in the audit trail."
+    ]
 
 
 def test_an_escalation_with_no_line_from_the_deadline_check_is_found():
@@ -401,6 +497,13 @@ def test_a_case_with_no_output_or_two_is_refused():
         gate(cases, outputs[:-1], success_criteria())
     with pytest.raises(ValueError, match="Two outputs for DC-030."):
         gate(cases, [*outputs, outputs[-1]], success_criteria())
+
+
+def test_a_case_id_given_twice_is_refused_before_anything_is_counted():
+    cases, outputs = recorded()
+    twice = [CASE["DC-019"] if case["id"] == "DC-020" else case for case in cases]
+    with pytest.raises(ValueError, match="Two cases DC-019."):
+        gate(twice, [output for output in outputs if output["case_id"] != "DC-020"], success_criteria())
 
 
 def test_criteria_with_findings_are_refused():

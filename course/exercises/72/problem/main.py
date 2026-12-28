@@ -7,7 +7,6 @@ puts it. Run it with `python main.py`.
 """
 
 import asyncio
-import json
 import re
 import time
 from collections.abc import Callable, Mapping
@@ -20,7 +19,7 @@ from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ConfigDict, Field
 
-from access import DEPOT_OF, Caller, require_depot, require_scope
+from access import DEPOT_OF, Caller, Refused, require_depot, require_scope
 from audit import AuditLog, guard
 from dock import READ, DepotId, sample_yard
 from dock_server import make_dock_server, signed_in
@@ -31,7 +30,7 @@ FLEET_SCOPE = "fleet:read"
 # The coordinator's grant on the two servers, and nothing more: read the fleet and the yard, and propose.
 COORDINATOR_SCOPES = "fleet:read dock:read dock:propose"
 LORRY = "telematics://lorries/{vehicle}"  # the resource of one lorry, by its vehicle id
-VEHICLE_PATTERN = r"^ACME-\d{3}$"
+VEHICLE_PATTERN = r"^ACME-[0-9]{3}$"  # [0-9], not \d: \d also matches the digits of other scripts
 VehicleId = Annotated[str, Field(pattern=VEHICLE_PATTERN, description="A lorry's vehicle id, such as ACME-104.")]
 # A text parameter is free-form unless its schema narrows it with one of these.
 NARROWED_BY = ("pattern", "enum", "const", "format")
@@ -73,8 +72,8 @@ def make_telematics_server(
     depot, then require_depot.
 
     - lorry_eta(vehicle: VehicleId) -> LorryView, annotations READ: "Where a lorry is now and when it is expected at
-      its depot." A vehicle not on the feed raises ToolError("No lorry <vehicle> on the feed. Check the vehicle id
-      on the booking."); a lorry heading for another depot than the caller's is refused by require_depot.
+      its depot." A vehicle not on the feed raises ToolError("No lorry <vehicle> on the feed for your depot. Check
+      the vehicle id on the booking."), and a lorry heading for another depot is refused with the same words.
     - late_lorries(depot: DepotId) -> list[LorryView], annotations READ: "The lorries heading for your depot that
       will miss their slot." Those with minutes_late above LATE_AFTER, by expected time, then vehicle id.
     - the resource template LORRY (name "lorry", mime_type "application/json"): the lorry_eta view as JSON, with the
@@ -111,6 +110,22 @@ def free_form(schema: Mapping[str, Any]) -> list[str]:
     )
 
 
+def property_names(schema: Any) -> set[str]:
+    """Every property name anywhere in a JSON schema: the keys of each "properties" mapping, in nested objects,
+    lists and "$defs" too. A value such as "driver" in an "enum" or a description is not a property. Given."""
+    names: set[str] = set()
+    if isinstance(schema, Mapping):
+        properties = schema.get("properties")
+        if isinstance(properties, Mapping):
+            names |= set(properties)
+        for value in schema.values():
+            names |= property_names(value)
+    elif isinstance(schema, list):
+        for value in schema:
+            names |= property_names(value)
+    return names
+
+
 async def listing_findings(server: MCPServer, read_only: bool = False) -> list[str]:
     """What a security team would question in a server's listing, read through Client(server), tool by tool in name
     order, and for each tool in this order:
@@ -119,7 +134,7 @@ async def listing_findings(server: MCPServer, read_only: bool = False) -> list[s
       destructive_hint is set; otherwise, on a server that should only read (read_only), "<tool> can change
       something, on a server that only reads." when read_only_hint is not True;
     - "<tool> takes any text in <parameter>." for each free_form parameter of its input schema;
-    - "<tool> can return a driver's name." when its output schema has a property "driver" anywhere in it.
+    - "<tool> can return a driver's name." when "driver" is one of the property_names of its output schema.
     """
     raise NotImplementedError("Not implemented: listing_findings")
 
