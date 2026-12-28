@@ -31,9 +31,9 @@ id: what-breaks
 prompt: A supervisor renames the folder skills/bay-replan to skills/replan-bays and changes nothing else. What does check_skill report, and why does it matter?
 options:
   - Nothing; the folder name does not matter
-  - "replan-bays: its name is 'bay-replan', not the folder's name.", because the options turn skills on by name, and a name that differs from its folder is a skill nobody can find
+  - That its name, bay-replan, is not the folder's name, because the options turn skills on by name, and a name that differs from its folder is a skill nobody can find
   - That the description is missing
-answer: "replan-bays: its name is 'bay-replan', not the folder's name.", because the options turn skills on by name, and a name that differs from its folder is a skill nobody can find
+answer: That its name, bay-replan, is not the folder's name, because the options turn skills on by name, and a name that differs from its folder is a skill nobody can find
 explanation: >-
   A skill breaks without any code changing. The check finds it before a late lorry does.
 ```
