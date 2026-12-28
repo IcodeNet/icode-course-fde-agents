@@ -1,5 +1,5 @@
 ---
-name: bay-replan
+name: "bay-replan"
 description: "Use when a lorry will miss its booked slot and its bay must be re-planned: the depot's procedure for choosing a new bay and slot, and for proposing the move."
 ---
 

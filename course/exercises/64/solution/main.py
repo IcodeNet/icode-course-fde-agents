@@ -30,8 +30,9 @@ from replay import RecordedClaudeCode, front_matter, recorded
 DEPOT = Path(__file__).with_name("depot")  # the depot's plugin folder, as step 6.2 writes it
 NAME_RULE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_NAME, MAX_DESCRIPTION = 64, 1024  # step 6.2's limits for a skill's name and description, in characters
-# A file the instructions name, in backticks, under one of a skill folder's usual sub-folders.
-FILE_MENTION = re.compile(r"`((?:scripts|references|assets)/[^`\s]+)`")
+# A file the instructions name, in backticks: a path with a "/" in it, or a name with an extension, such as
+# `scripts/replan.py` or `bays.md`. A web address (with "://") is not a file.
+FILE_MENTION = re.compile(r"`([^`\s]*/[^`\s]*|[^`\s/]+\.[A-Za-z][A-Za-z0-9]{0,4})`")
 # Claude Code's own tools that a skill's text could ask for: a shell, files, the web, helpers.
 BUILT_IN_TOOLS = (
     "Agent",
@@ -46,8 +47,12 @@ BUILT_IN_TOOLS = (
     "WebSearch",
     "Write",
 )
-# A tool the text names: one on an MCP server, mcp__<server>__<tool>, in any case, or one of BUILT_IN_TOOLS.
-TOOL_MENTION = re.compile(r"\bmcp__[A-Za-z0-9-]+__[A-Za-z0-9_]+\b|\b(?:" + "|".join(BUILT_IN_TOOLS) + r")\b")
+# A tool on an MCP server, as the model names it: mcp__<server>__<tool>, with the prefix in any case.
+MCP_MENTION = re.compile(r"\b(?i:mcp)__[A-Za-z0-9-]+__[A-Za-z0-9_]+\b")
+# One of BUILT_IN_TOOLS named as a tool: in backticks (`Bash`, `Bash(ls)`) or called (Bash(...)). "Read the feed." is
+# an ordinary sentence, not a tool.
+_BUILT_IN = "|".join(BUILT_IN_TOOLS)
+BUILT_IN_MENTION = re.compile(r"`(" + _BUILT_IN + r")(?:\([^`]*\))?`|\b(" + _BUILT_IN + r")\(")
 # A line that runs a shell command as the skill loads, before the model reads it: !`command`, or a block opened by ```!.
 SHELL_INJECTION = re.compile(r"!`|^\s*```!", re.MULTILINE)
 KEYS = ("name", "description")  # the only front-matter keys the depot's skills may set
@@ -60,6 +65,17 @@ BRIEF = (
 )
 
 
+def named_files(body: str) -> list[str]:
+    """The files a skill's body names (FILE_MENTION), once each, sorted, leaving out web addresses. Given."""
+    return sorted({file for file in FILE_MENTION.findall(body) if "://" not in file})
+
+
+def named_tools(body: str) -> list[str]:
+    """The tools a skill's body names (MCP_MENTION and BUILT_IN_MENTION), once each, sorted, as written. Given."""
+    built_in = {inside or called for inside, called in BUILT_IN_MENTION.findall(body)}
+    return sorted(set(MCP_MENTION.findall(body)) | built_in)
+
+
 def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
     """The findings for one skill folder, each starting "<folder name>: ". With no folder / "SKILL.md", the one
     finding "no SKILL.md."; with no front matter (replay.front_matter gives {}), the one finding "SKILL.md has no front
@@ -70,14 +86,16 @@ def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
     - the name is not a string equal to the folder's name: "its name is '<name>', not the folder's name."; or it is,
       but fails NAME_RULE or is longer than MAX_NAME: "its name is not lowercase letters, digits and hyphens, at most
       64 characters.";
-    - no description, or a blank one: "it has no description."; longer than MAX_DESCRIPTION: "its description is
-      longer than 1024 characters."; not starting with "Use when": "its description does not say when to use it.";
+    - no description, or a blank one: "it has no description."; longer than MAX_DESCRIPTION, counted as written,
+      before any spaces are trimmed: "its description is longer than 1024 characters."; not starting with "Use
+      when": "its description does not say when to use it.";
     - a shell command run as it loads (SHELL_INJECTION, anywhere in the body): "it runs a shell command as it
       loads.";
-    - each file the body names (FILE_MENTION), once, sorted, that is not a file in the folder: "it names <file>,
-      which is not in the folder.";
-    - each tool the body names (TOOL_MENTION), once, sorted, that is not in `tools`: "it names <tool>, which the
-      coordinator may not call.".
+    - each file the body names (named_files), resolved from the folder, following links: one that lands outside the
+      folder, "it names <file>, which is outside the folder."; otherwise one that is not a file there, "it names
+      <file>, which is not in the folder.";
+    - each tool the body names (named_tools) that is not in `tools`, compared as written, capitals included: "it
+      names <tool>, which the coordinator may not call.".
     """
     path = folder / "SKILL.md"
     if not path.is_file():
@@ -89,12 +107,12 @@ def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
         return [f"{folder.name}: SKILL.md has no front matter."]
     findings = [f"it sets {key}, which the depot's skills may not." for key in sorted(set(map(str, front)) - set(KEYS))]
     name = front.get("name")
-    description = str(front.get("description") or "").strip()
+    description = str(front.get("description") or "")
     if not isinstance(name, str) or name != folder.name:
         findings.append(f"its name is '{name}', not the folder's name.")
     elif NAME_RULE.fullmatch(name) is None or len(name) > MAX_NAME:
         findings.append("its name is not lowercase letters, digits and hyphens, at most 64 characters.")
-    if not description:
+    if not description.strip():
         findings.append("it has no description.")
     elif len(description) > MAX_DESCRIPTION:
         findings.append("its description is longer than 1024 characters.")
@@ -102,10 +120,14 @@ def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
         findings.append("its description does not say when to use it.")
     if SHELL_INJECTION.search(body):
         findings.append("it runs a shell command as it loads.")
-    for file in sorted(set(FILE_MENTION.findall(body))):
-        if not (folder / file).is_file():
+    base = folder.resolve()
+    for file in named_files(body):
+        target = (folder / file).resolve()
+        if not target.is_relative_to(base):
+            findings.append(f"it names {file}, which is outside the folder.")
+        elif not target.is_file():
             findings.append(f"it names {file}, which is not in the folder.")
-    for tool in sorted(set(TOOL_MENTION.findall(body))):
+    for tool in named_tools(body):
         if tool not in tools:
             findings.append(f"it names {tool}, which the coordinator may not call.")
     return [f"{folder.name}: {finding}" for finding in findings]

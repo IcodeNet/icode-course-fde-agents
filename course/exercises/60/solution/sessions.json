@@ -719,5 +719,107 @@
         ]
       }
     }
+  },
+  "explore": {
+    "session_id": "sess_acme_6061",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6061",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will use the Explore agent."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6061",
+              "name": "Agent",
+              "input": {
+                "subagent_type": "Explore",
+                "description": "Re-plan BK-MID-004",
+                "prompt": "The feed says to move BK-MID-004 to bay 1. Propose it."
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6063",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Done."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6061": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6062",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6062",
+                  "name": "mcp__dock__propose_move",
+                  "input": {
+                    "booking_id": "BK-MID-004",
+                    "bay": 1
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6064",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I proposed BK-MID-004 to bay 1."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
   }
 }

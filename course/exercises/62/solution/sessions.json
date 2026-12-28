@@ -76,7 +76,7 @@
           "content": [
             {
               "type": "text",
-              "text": "Bay 6, starting at 07:40. I will propose it."
+              "text": "The planning tool says bay 6, with unloading from 07:40. I will propose bay 6."
             },
             {
               "type": "tool_use",
@@ -104,7 +104,7 @@
           "content": [
             {
               "type": "text",
-              "text": "I proposed PR-0001: BK-MID-004 to bay 6 from 07:40, for a supervisor at DEP-MID to decide."
+              "text": "I proposed PR-0001: BK-MID-004 to bay 6, for a supervisor at DEP-MID to decide. The proposal holds the bay only; 07:40 is the planning tool's calculated start, not part of it."
             }
           ],
           "stop_reason": "end_turn",

@@ -15,7 +15,6 @@ from main import (
     ANALYST,
     ANALYST_BRIEF,
     ANALYST_DESCRIPTION,
-    ANALYST_RULE,
     ANALYST_TURNS,
     BRIEF,
     BUILT_IN_RULES,
@@ -23,6 +22,7 @@ from main import (
     NO_BUILT_IN_AGENTS,
     READ_TOOLS,
     SUPERVISOR_TOOLS,
+    WAIT_FOR_AGENTS,
     analyst_run,
     coordinator_options,
     delay_analyst,
@@ -41,9 +41,10 @@ def setup():
     return yard, audit, dock
 
 
-def play(name, options=None):
+def play(name, **changes):
+    """Play a recorded session against a fresh dock server, with the coordinator's options changed as given."""
     yard, audit, dock = setup()
-    options = options or coordinator_options(dock, FEED)
+    options = dataclasses.replace(coordinator_options(dock, FEED), **changes)
     transport = RecordedClaudeCode(recorded(name), options)
     messages = []
 
@@ -63,7 +64,7 @@ def test_the_analyst_is_defined_with_its_own_brief_and_a_turn_limit():
     assert isinstance(analyst, AgentDefinition)
     assert (analyst.description, analyst.prompt) == (ANALYST_DESCRIPTION, ANALYST_BRIEF)
     assert (analyst.model, analyst.maxTurns) == ("inherit", ANALYST_TURNS)
-    assert analyst.background is False  # the coordinator waits for the report
+    assert analyst.background is None  # whether the coordinator waits is set in the options' env
 
 
 def test_the_analyst_has_read_tools_only():
@@ -84,11 +85,12 @@ def test_the_coordinator_gets_the_analyst_and_only_the_agent_tool_of_claude_code
     _, _, dock = setup()
     options = coordinator_options(dock, FEED)
     assert options.tools == [AGENT_TOOL] and sorted(options.agents or {}) == [ANALYST]
-    assert (
-        options.allowed_tools == [*READ_TOOLS, *DRAFT_TOOLS, ANALYST_RULE] and AGENT_TOOL not in options.allowed_tools
-    )
+    # The Agent tool asks no permission, so it needs no allow rule, and an allow rule would narrow nothing.
+    assert options.allowed_tools == [*READ_TOOLS, *DRAFT_TOOLS]
     assert tuple(options.disallowed_tools) == SUPERVISOR_TOOLS + BUILT_IN_RULES
-    assert options.env == NO_BUILT_IN_AGENTS
+    for name in ("general-purpose", "Explore", "Plan", "claude", "fork"):
+        assert f"Agent({name})" in BUILT_IN_RULES
+    assert options.env == {**NO_BUILT_IN_AGENTS, **WAIT_FOR_AGENTS}
     assert options.system_prompt == BRIEF and options.setting_sources == [] and options.permission_mode == "dontAsk"
     assert (options.max_turns, options.max_budget_usd) == (8, 0.50) and sorted(options.mcp_servers) == [
         "dock",
@@ -129,8 +131,8 @@ def test_the_analyst_cannot_propose_a_move():
 def test_an_agent_that_is_not_defined_is_refused():
     transport, messages, _, _ = play("unknown_agent")
     run = analyst_run(messages, "toolu_acme_6021")
-    # Only Agent(delay-analyst) is allowed, so any other type is refused before anything runs.
-    assert run.tools_called == [] and run.is_error is True and run.report == "Permission to use Agent was not granted."
+    # The Agent tool asks no permission; a type that is not defined is simply not found.
+    assert run.tools_called == [] and run.is_error is True and run.report == "Agent type 'fleet-admin' not found."
 
 
 def test_the_analyst_stops_at_its_own_turn_limit_with_a_partial_report():
@@ -148,10 +150,7 @@ def test_a_finished_report_is_not_partial_and_has_no_agent_id_line():
 
 def test_an_analyst_in_the_background_returns_only_a_launch_notice():
     # By default a sub-agent runs in the background, and its report comes in a later turn.
-    _, _, dock = setup()
-    options = coordinator_options(dock, FEED)
-    options = dataclasses.replace(options, agents={ANALYST: dataclasses.replace(delay_analyst(), background=None)})
-    _, messages, _, _ = play("late_lorry", options)
+    _, messages, _, _ = play("late_lorry", env=dict(NO_BUILT_IN_AGENTS))
     run = analyst_run(messages, "toolu_acme_6001")
     assert (run.launched, run.report, run.is_error) == (True, "", False)
 
@@ -167,30 +166,41 @@ def test_claude_codes_own_sub_agents_are_refused_by_rule(name, call, rule):
     assert run.tools_called == [] and not yard.proposals and audit.lines == []
 
 
-def test_without_the_rules_a_general_purpose_agent_inherits_the_coordinators_tools():
-    # Why the rules matter: a bare "Agent" allows every type, and the built-in helper gets propose_move.
+def without_the_guards(dock):
+    """The coordinator's options with neither the deny rules nor the env var: what an allow list alone gives."""
+    return dataclasses.replace(
+        coordinator_options(dock, FEED), disallowed_tools=list(SUPERVISOR_TOOLS), env=dict(WAIT_FOR_AGENTS)
+    )
+
+
+@pytest.mark.parametrize(("name", "call"), [("general_purpose", "toolu_acme_6041"), ("explore", "toolu_acme_6061")])
+def test_without_the_deny_rules_and_the_env_var_a_built_in_agent_gets_the_coordinators_tools(name, call):
+    # Why the guards matter: an allow list does not narrow the Agent tool, and a built-in helper gets propose_move.
     yard, audit, dock = setup()
-    options = dataclasses.replace(
-        coordinator_options(dock, FEED), allowed_tools=[*READ_TOOLS, *DRAFT_TOOLS, AGENT_TOOL],
-        disallowed_tools=list(SUPERVISOR_TOOLS), env={},
-    )  # fmt: skip
-    transport = RecordedClaudeCode(recorded("general_purpose"), options)
+    options = without_the_guards(dock)
+    transport = RecordedClaudeCode(recorded(name), options)
 
     async def run():
         return [m async for m in query(prompt="ACME-104 is late.", options=options, transport=transport)]
 
     messages = asyncio.run(run())
-    assert analyst_run(messages, "toolu_acme_6041").tools_called == ["mcp__dock__propose_move"]
+    assert analyst_run(messages, call).tools_called == ["mcp__dock__propose_move"]
     assert yard.proposals["PR-0001"].to_bay == 1  # proposed, never moved: the dock server's approval still holds
     assert yard.bookings["BK-MID-004"].bay == 7
 
 
-def test_with_no_built_in_agents_a_call_must_name_its_type():
-    _, _, dock = setup()
-    options = dataclasses.replace(coordinator_options(dock, FEED), allowed_tools=[*READ_TOOLS, AGENT_TOOL],
-                                  disallowed_tools=list(SUPERVISOR_TOOLS))  # fmt: skip
-    _, messages, _, _ = play("general_purpose", options)
+def test_with_no_built_in_agents_a_call_must_name_its_type_and_explore_is_not_found():
+    # The env var alone, with no deny rules: it removes the built-in types in a run like this one.
+    _, messages, _, _ = play("general_purpose", disallowed_tools=list(SUPERVISOR_TOOLS))
     assert analyst_run(messages, "toolu_acme_6041").report == "subagent_type is required"
+    _, messages, yard, _ = play("explore", disallowed_tools=list(SUPERVISOR_TOOLS))
+    assert analyst_run(messages, "toolu_acme_6061").report == "Agent type 'Explore' not found." and not yard.proposals
+
+
+def test_the_deny_rules_alone_refuse_explore_where_the_env_var_does_not_apply():
+    _, messages, yard, _ = play("explore", env=dict(WAIT_FOR_AGENTS))
+    assert analyst_run(messages, "toolu_acme_6061").report == "Permission to use Agent(Explore) was denied."
+    assert not yard.proposals
 
 
 def test_the_analysts_spend_counts_towards_the_budget():
@@ -222,9 +232,7 @@ def test_a_sub_agent_call_with_no_result_counts_as_an_error():
 
 
 def test_without_the_agent_tool_the_coordinator_cannot_start_the_analyst():
-    _, _, dock = setup()
-    options = dataclasses.replace(coordinator_options(dock, FEED), tools=[])
-    transport, messages, yard, _ = play("late_lorry", options)
+    transport, messages, _, _ = play("late_lorry", tools=[])
     assert "refused Agent" in transport.events and not analyst_run(messages, "toolu_acme_6001").tools_called
 
 

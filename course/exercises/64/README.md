@@ -17,8 +17,8 @@ This step tests skills the way a team keeps any code working: a check of every s
 | The description is there, short, and starts with "Use when" | The model chooses by it (step 6.2) |
 | It sets no key but `name` and `description` | Other keys change what the skill can do. `allowed-tools` lets the model use the tools it names without asking, once the skill is loaded, and `hooks` adds hooks. The depot's skills need neither, so any other key is a finding for a person to review |
 | It runs no shell command as it loads | A line `` !`<command>` ``, or a block that opens with `` ```! ``, runs a command before the model reads the skill, with no prompt and without Module 5's `PreToolUse` hooks |
-| Every file it names in backticks, such as `scripts/replan.py`, is in the folder | A step that points at a missing file fails only when it is followed |
-| Every tool it names is one the coordinator may call | A skill is instructions, and instructions can ask for a tool the coordinator was never given: one on an MCP server (`mcp__<server>__<tool>`, in any case) or one of Claude Code's own, such as `Bash` or `Write`. Better to find that in a test than in a refusal at a customer |
+| Every file it names in backticks, such as `scripts/replan.py` or `bays.md`, is a file in the folder, and stays in it | A step that points at a missing file fails only when it is followed. A path such as `references/../../secret.md`, an absolute path, or a link to a file elsewhere would let the skill send the model outside its folder, so each path is resolved, links followed, and must land inside |
+| Every tool it names is one the coordinator may call | A skill is instructions, and instructions can ask for a tool the coordinator was never given: one on an MCP server (`mcp__<server>__<tool>`, with the prefix in any case, and compared with the coordinator's list exactly, capitals included) or one of Claude Code's own, such as `Bash` or `Write`, when it is named as a tool, in backticks or called as `Write(...)`. "Read the feed." is a sentence, not a tool. Better to find a tool in a test than in a refusal at a customer |
 
 `check_plugin` checks the plugin's manifest, reports any `agents/`, `commands/`, `hooks/` or `.mcp.json`, parts a plugin can carry that would add helpers, commands, hooks or tool servers the depot did not ask for, and checks every folder under `skills/`. Claude Code does not need the manifest; asking for one is this depot's rule, so every plugin says its own name. A test runs `check_plugin` on the depot's own plugin, `depot/`, and expects no findings: that is the check a team runs in continuous integration (CI) on every change to a skill, beside a review of the change by a person who owns the plugin folder, as for any code (a CODEOWNERS rule on the folder, for example).
 
@@ -78,13 +78,13 @@ explanation: >-
 
 ## Hands-on
 
-`replay.py` and `sessions.json` (three recorded sessions), `planning.py` (step 6.2's planning code), the depot's plugin in `depot/`, and step 4.1's dock server in `dock_server.py`, with `dock.py`, `access.py` and `audit.py`, are given. `main.py` gives the names, the patterns that find files and tools in a skill's text, and `coordinator_options`. Write three functions, and read `test_main.py` first:
+`replay.py` and `sessions.json` (three recorded sessions), `planning.py` (step 6.2's planning code), the depot's plugin in `depot/`, and step 4.1's dock server in `dock_server.py`, with `dock.py`, `access.py` and `audit.py`, are given. `main.py` gives the names, the patterns and the helpers that find files and tools in a skill's text (`named_files` and `named_tools`), and `coordinator_options`. Write three functions, and read `test_main.py` first:
 
 - `check_skill(folder, tools)`: the findings for one skill folder.
 - `check_plugin(root, tools)`: the plugin's manifest and every skill folder.
 - `chosen_skills(messages)`: the skills a run loaded.
 
-The tests of `planning.py` pass from the start: they are there to show the code tested as code. Mistakes the tests catch: a front matter read by splitting lines instead of as YAML, a key that grants tools or adds hooks not reported, a shell command not reported, a name compared with its folder without its capitals, a description that only mentions "when", a missing file or a forbidden tool not reported (Claude Code's own tools and capitals included), a plugin part the depot does not expect not reported, a finding reported twice, folders checked out of order, and a refused skill counted as chosen.
+The tests of `planning.py` pass from the start: they are there to show the code tested as code. Mistakes the tests catch: a front matter read by splitting lines instead of as YAML, a key that grants tools or adds hooks not reported, a shell command not reported, a name compared with its folder without its capitals, a description that only mentions "when", a missing file, a file outside the folder or a forbidden tool not reported (Claude Code's own tools and capitals included), an ordinary word taken for a tool, a long description trimmed before it is counted, a plugin part the depot does not expect not reported, a finding reported twice, folders checked out of order, and a refused skill counted as chosen.
 
 Press **Run tests**. Red at the start is normal.
 

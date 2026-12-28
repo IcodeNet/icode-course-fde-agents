@@ -22,19 +22,26 @@ Module 6 adds two of Claude Code's own tools to the model, as this player models
 (https://code.claude.com/docs/en/agent-sdk/subagents.md, skills.md and plugins.md) and its source:
 
 - **Agent** runs a sub-agent, and is listed only when `tools` names "Agent". Its input names a sub-agent
-  (`subagent_type`) and a `prompt`. Beside the ones the SDK sent at start-up (`agents`), Claude Code has two of its
-  own: "general-purpose", which a call with no `subagent_type` gets, and "fork". Both inherit the caller's tools.
-  `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` in `env` removes the default, so a call with no `subagent_type` fails.
-  Permission rules can name one type: `Agent(<name>)` in `allowed_tools` allows only that one, and in
-  `disallowed_tools` refuses it; a bare "Agent" in `allowed_tools` allows every type.
+  (`subagent_type`) and a `prompt`. Agent asks no permission (the SDK's permissions page): a call runs in "dontAsk"
+  mode whatever `allowed_tools` says, so an allow rule narrows nothing. What takes a type away is a deny rule,
+  `Agent(<name>)` in `disallowed_tools` (or a bare "Agent", which removes the tool), and an env var. Beside the ones
+  the SDK sent at start-up (`agents`), Claude Code has built-in types of its own (BUILT_IN_AGENTS): "general-purpose",
+  which a call with no `subagent_type` gets, and "claude", with every tool of the caller; "Explore" and "Plan", with
+  every tool of the caller but the file-editing ones; and "fork". `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` in
+  `env` removes the built-in types (not "fork", which the pages do not say), so a call that names one gets "Agent
+  type '<name>' not found." and a call with no `subagent_type` gets "subagent_type is required"; the pages say it
+  applies only in non-interactive runs, which an SDK run is. A type that is not defined gets "not found" too.
   The sub-agent plays its own recorded turns (the session's `subagents`, by the Agent call's id) in its own context:
   it may use only the tools its definition lists (all of the caller's but "Agent" when it lists none), its calls pass
   the same hooks and rules, its turns count towards `max_budget_usd`, and its messages reach the SDK with
-  `parent_tool_use_id` set to the Agent call's id, tool calls and results only. Unless its definition says
-  `background=False`, it runs in the background: the Agent call's result is a launch notice ("status:
-  async_launched"), and this player plays no later report. In the foreground the result is the text of its last
-  reply, then a line "agentId: <id>". At its own `maxTurns` it stops, and the result is what it has so far, with
-  the line "status: partial".
+  `parent_tool_use_id` set to the Agent call's id, tool calls and results only. By default it runs in the
+  background: the Agent call's result is a launch notice ("status: async_launched"), and this player plays no later
+  report. This player plays the sub-agent's turns before it returns the notice, where Claude Code returns it at once
+  and runs the sub-agent at the same time; only the order of the messages differs. With
+  `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` in `env`, which the pages say makes Claude wait for sub-agents, it runs in
+  the foreground, unless its definition says `background=True`; the result is then the text of its last reply and
+  a line "agentId: <id>". At its own `maxTurns` it stops, and the result is what it has so far; the pages say it is
+  marked as partial, and this player marks it with a line "status: partial", a text of this course's own.
 - **Skill** loads a skill, and is listed only when `tools` names "Skill". The skills are the folders
   `skills/<folder>/SKILL.md` of each plugin in `plugins`, named `<plugin>:<name>`: the plugin's name is the "name"
   in its `.claude-plugin/plugin.json`, or its folder's name with no manifest, and the skill's is the "name" in its
@@ -78,7 +85,14 @@ def recorded(name: str) -> dict[str, Any]:
     return session
 
 
-BUILT_IN_AGENTS = ("general-purpose", "fork")  # Claude Code's own sub-agents, which inherit the caller's tools
+# Claude Code's own sub-agent types, and the caller's tools each one leaves out (the sub-agents page).
+BUILT_IN_AGENTS: dict[str, tuple[str, ...]] = {
+    "general-purpose": (),
+    "claude": (),
+    "Explore": ("Edit", "Write", "NotebookEdit"),
+    "Plan": ("Edit", "Write", "NotebookEdit"),
+    "fork": (),
+}
 
 
 def front_matter(text: str) -> tuple[dict[str, Any] | None, str]:
@@ -273,8 +287,7 @@ class RecordedClaudeCode(Transport):
             kind = str(tool_input.get("subagent_type") or "general-purpose")
             if f"Agent({kind})" in self.options.disallowed_tools:
                 return f"Permission to use Agent({kind}) was denied."
-            if f"Agent({kind})" in self.options.allowed_tools:
-                return None
+            return None  # Agent asks no permission: no allow rule is needed, and none narrows it
         if allowed_by_hook or mode == "bypassPermissions" or tool in self.options.allowed_tools:
             return None
         if mode == "dontAsk" or (
@@ -342,20 +355,22 @@ class RecordedClaudeCode(Transport):
 
     async def _run_agent(self, tool_use_id: str, tool_input: dict[str, Any]) -> dict[str, Any]:
         """One sub-agent, in its own context; the main agent gets only its report, or a launch notice."""
-        builtins_off = (self.options.env or {}).get("CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS") == "1"
+        env = self.options.env or {}
+        builtins_off = env.get("CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS") == "1"
         name = str(tool_input.get("subagent_type") or "")
         if not name and builtins_off:
             return self._agent_result(tool_use_id, "subagent_type is required", is_error=True)
         name = name or "general-purpose"
         definition = (self.initialize.get("agents") or {}).get(name)
-        if definition is None and name in BUILT_IN_AGENTS and not (builtins_off and name == "general-purpose"):
-            definition = {"background": False}  # inherits every tool of the caller
+        left_out: tuple[str, ...] = ()
+        if definition is None and name in BUILT_IN_AGENTS and not (builtins_off and name != "fork"):
+            definition, left_out = {}, BUILT_IN_AGENTS[name]  # the caller's tools, but those left out
         if definition is None:
             self.events.append(f"refused agent {name}")
             return self._agent_result(tool_use_id, f"Agent type '{name}' not found.", is_error=True)
         self.events.append(f"agent {name}")
         tools = definition.get("tools")
-        listing = [t for t in self._tools if t != "Agent" and (tools is None or t in tools)]
+        listing = [t for t in self._tools if t != "Agent" and t not in left_out and (tools is None or t in tools)]
         limit = definition.get("maxTurns")
         turns = self.session.get("subagents", {}).get(tool_use_id, {}).get("turns", [])
         last: dict[str, Any] = {"content": []}
@@ -380,7 +395,8 @@ class RecordedClaudeCode(Transport):
                      "message": {"role": "user", "content": results}}
                 )  # fmt: skip
         agent_id = f"agent_{tool_use_id.removeprefix('toolu_')}"
-        if definition.get("background") is not False:
+        waits = env.get("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS") == "1" and definition.get("background") is not True
+        if not waits:
             return self._agent_result(tool_use_id, f"status: async_launched\nagentId: {agent_id}")
         text = " ".join(block["text"] for block in last["content"] if block["type"] == "text")
         lines = [text, "status: partial"] if partial else [text]

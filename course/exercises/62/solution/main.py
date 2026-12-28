@@ -57,6 +57,9 @@ SUPERVISOR_TOOLS = ("mcp__dock__waiting", "mcp__dock__decide")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 
+LAST_MINUTE = 24 * 60  # minutes since midnight at the end of the day: a slot starts before it
+
+
 @dataclass(frozen=True)
 class Replan:
     """A new bay and slot for a late lorry: the bay, when unloading can start (HH:MM) and the minutes it waits."""
@@ -81,7 +84,8 @@ def replan(booked_at: str, minutes_late: int, free_from: dict[int, str]) -> Repl
     """The lorry arrives at booked_at plus minutes_late. Each bay in free_from is free from its time. Unloading in a
     bay starts at the later of the arrival and the bay's time, and the lorry waits the minutes in between. Choose the
     bay where unloading starts earliest; between bays that start at the same time, the lowest bay number. None when
-    free_from is empty. A negative minutes_late raises ValueError("minutes_late cannot be negative.")."""
+    free_from is empty. A negative minutes_late raises ValueError("minutes_late cannot be negative."). A start after
+    23:59 raises ValueError("The new slot would be tomorrow: book it as tomorrow's slot."): a slot is a time today."""
     if minutes_late < 0:
         raise ValueError("minutes_late cannot be negative.")
     arrival = minutes(booked_at) + minutes_late
@@ -89,22 +93,26 @@ def replan(booked_at: str, minutes_late: int, free_from: dict[int, str]) -> Repl
     if not options:
         return None
     start, bay = min(options)
+    if start >= LAST_MINUTE:
+        raise ValueError("The new slot would be tomorrow: book it as tomorrow's slot.")
     return Replan(bay=bay, starts_at=as_clock(start), waits=start - arrival)
 
 
 def skill_md(name: str, description: str, body: str) -> str:
-    """A SKILL.md: a YAML front matter of two lines, "name: <name>" and "description: <the description as a JSON
-    string>" (json.dumps, which YAML reads as a quoted string, so a ": " in it cannot break the YAML), between two
-    "---" lines, then an empty line, the body and a final new line. The name must match NAME_RULE and be at most
-    MAX_NAME characters, otherwise ValueError("A skill's name is lowercase letters, digits and hyphens, at most 64
-    characters."). The description must be one line with no character that does not print (str.isprintable: no
+    """A SKILL.md: a YAML front matter of two lines, "name: <the name as a JSON string>" and "description: <the
+    description as a JSON string>" (json.dumps, which YAML reads as a quoted string, so a ": " in it cannot break the
+    YAML and a name such as "true" stays a string; the description with ensure_ascii=False, so an emoji round-trips),
+    between two "---" lines, then an empty line, the body and a final new line. The name must match NAME_RULE and be
+    at most MAX_NAME characters, otherwise ValueError("A skill's name is lowercase letters, digits and hyphens, at
+    most 64 characters."). The description must be one line with no character that does not print (str.isprintable: no
     carriage return, tab or other line separator), not blank, and at most MAX_DESCRIPTION characters, otherwise
     ValueError("A skill's description is one line, not blank, at most 1024 characters.")."""
     if NAME_RULE.fullmatch(name) is None or len(name) > MAX_NAME:
         raise ValueError("A skill's name is lowercase letters, digits and hyphens, at most 64 characters.")
     if not description.strip() or not description.isprintable() or len(description) > MAX_DESCRIPTION:
         raise ValueError("A skill's description is one line, not blank, at most 1024 characters.")
-    return f"---\nname: {name}\ndescription: {json.dumps(description)}\n---\n\n{body.strip()}\n"
+    front = f"name: {json.dumps(name)}\ndescription: {json.dumps(description, ensure_ascii=False)}"
+    return f"---\n{front}\n---\n\n{body.strip()}\n"
 
 
 def write_skill(root: Path) -> Path:
@@ -146,7 +154,10 @@ def make_planning_server() -> McpSdkServerConfig:
     @tool("replan", "Choose a new bay and slot for a late lorry.", schema, annotations=READ_ONLY)
     async def replan_tool(args: dict[str, Any]) -> dict[str, Any]:
         free = {int(item["bay"]): str(item["from"]) for item in args["free_from"]}
-        found = replan(args["booked_at"], args["minutes_late"], free)
+        try:
+            found = replan(args["booked_at"], args["minutes_late"], free)
+        except ValueError as error:
+            return {"content": [{"type": "text", "text": str(error)}], "is_error": True}
         if found is None:
             return {"content": [{"type": "text", "text": "No bay is free today."}], "is_error": True}
         facts = {"bay": found.bay, "starts_at": found.starts_at, "waits": found.waits}

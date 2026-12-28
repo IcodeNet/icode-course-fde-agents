@@ -49,7 +49,7 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 5.5 | Recap | What Module 5 solved | | Written |
 | 6.1 | Sub-agents | A narrow helper defined with `AgentDefinition`: when to use it, its own brief, read-only tools, its own turn limit and its own context; Claude Code's own sub-agents refused by rule; what it returns to the main agent, as data | A delay analyst, and what it did read from the messages | Written |
 | 6.2 | Agent skills | A `SKILL.md` with a valid YAML front matter whose description says when to use it, in a plugin folder, turned on by its plugin-qualified name with no settings file read; the arithmetic in code served as a tool, not worked out by the model | The depot's bay re-plan skill and its planning tool | Written |
-| 6.3 | Testing a skill | A check of every skill folder (valid YAML, name, description, no key that grants tools, no shell command, the files and tools it names) and of the plugin's parts, the code tested with known cases and a property, and recorded sessions of when the skill is chosen | `check_skill`, `check_plugin` and `chosen_skills` | Written |
+| 6.3 | Testing a skill | A check of every skill folder (valid YAML, name, description, no key that grants tools, no shell command, every file it names in backticks, inside its folder, and the tools it names) and of the plugin's parts, the code tested with known cases and a property, and recorded sessions of when the skill is chosen | `check_skill`, `check_plugin` and `chosen_skills` | Written |
 | 6.4 | Recap | What Module 6 solved | | Written |
 | 7 | Capstone (advanced) | The acme-freight depot and fleet coordinator | Two servers, the coordinator, approval and escalation, tested end to end and handed over | Coming soon |
 

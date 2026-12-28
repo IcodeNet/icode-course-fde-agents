@@ -75,6 +75,12 @@ def test_bays_that_start_at_the_same_time_go_to_the_lowest_number():
     assert replan("07:00", 40, {8: "07:00", 3: "07:20"}) == Replan(bay=3, starts_at="07:40", waits=0)
 
 
+def test_a_slot_that_would_be_tomorrow_is_refused():
+    with pytest.raises(ValueError, match=r"^The new slot would be tomorrow: book it as tomorrow's slot\.$"):
+        replan("23:30", 40, {4: "22:00"})
+    assert replan("23:30", 29, {4: "22:00"}) == Replan(bay=4, starts_at="23:59", waits=0)
+
+
 def test_no_free_bay_is_none_and_a_negative_delay_is_refused():
     assert replan("07:00", 40, {}) is None
     with pytest.raises(ValueError, match=r"^minutes_late cannot be negative\.$"):
@@ -90,9 +96,28 @@ def test_the_arithmetic_crosses_the_hour():
 
 def test_a_skill_md_is_front_matter_then_the_body():
     text = skill_md("bay-replan", "Use when a lorry is late.", "# Steps\n\n1. Do this.\n")
-    assert text == '---\nname: bay-replan\ndescription: "Use when a lorry is late."\n---\n\n# Steps\n\n1. Do this.\n'
+    assert text == '---\nname: "bay-replan"\ndescription: "Use when a lorry is late."\n---\n\n# Steps\n\n1. Do this.\n'
     assert front_matter(text) == ({"name": "bay-replan", "description": "Use when a lorry is late."},
                                   "# Steps\n\n1. Do this.")  # fmt: skip
+
+
+@pytest.mark.parametrize("name", ["true", "yes", "null", "no", "1024"])
+def test_a_name_that_yaml_would_read_as_another_type_stays_a_string(name):
+    front, _ = front_matter(skill_md(name, SKILL_DESCRIPTION, PROCEDURE))
+    assert front is not None and front["name"] == name
+
+
+def test_an_emoji_in_the_description_round_trips():
+    description = "Use when a lorry \U0001f69a is late."
+    front, _ = front_matter(skill_md(SKILL, description, PROCEDURE))
+    assert front is not None and front["description"] == description
+
+
+def test_the_description_limit_is_1024_characters_counted_before_any_strip():
+    assert front_matter(skill_md(SKILL, "U" * 1024, PROCEDURE))[0] is not None
+    for description in ("U" * 1025, "Use when late" + " " * 1100):
+        with pytest.raises(ValueError, match=r"^A skill's description is one line"):
+            skill_md(SKILL, description, PROCEDURE)
 
 
 def test_the_front_matter_is_valid_yaml_even_with_a_colon_in_the_description():

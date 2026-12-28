@@ -49,10 +49,22 @@ READ_TOOLS = (full_name("telematics", "lorry_eta"), full_name("dock", "free_bays
 DRAFT_TOOLS = (full_name("dock", "propose_move"),)
 SUPERVISOR_TOOLS = (full_name("dock", "waiting"), full_name("dock", "decide"))  # kept out of view, as in step 5.2
 AGENT_TOOL = "Agent"  # Claude Code's own tool that runs a sub-agent
-ANALYST_RULE = f"Agent({ANALYST})"  # a permission rule for one sub-agent type: only this one runs without asking
-# Claude Code's own sub-agents, which inherit every tool the coordinator has: refused by rule.
-BUILT_IN_RULES = ("Agent(general-purpose)", "Agent(fork)")
-NO_BUILT_IN_AGENTS = {"CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"}  # removes the default general-purpose agent
+# Claude Code's own sub-agent types (its sub-agents page), most with many of the coordinator's tools. The Agent tool
+# asks no permission, so no allow rule narrows which type runs: each one is refused by a deny rule instead.
+BUILT_IN_TYPES = (
+    "general-purpose",
+    "Explore",
+    "Plan",
+    "claude",
+    "statusline-setup",
+    "claude-code-guide",
+    "web-fetch",
+    "fork",
+)
+BUILT_IN_RULES = tuple(f"Agent({name})" for name in BUILT_IN_TYPES)
+# Removes every built-in type but fork, in a run without a terminal such as an SDK run; the deny rules hold anywhere.
+NO_BUILT_IN_AGENTS = {"CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"}
+WAIT_FOR_AGENTS = {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}  # Claude waits for a sub-agent's report
 LAUNCHED = "status: async_launched"  # the start of the result of a sub-agent that runs in the background
 PARTIAL = "status: partial"  # the line that marks a sub-agent's report as unfinished, at its turn limit
 
@@ -73,8 +85,7 @@ class AnalystRun:
 
 def delay_analyst() -> AgentDefinition:
     """The delay analyst: AgentDefinition with description ANALYST_DESCRIPTION, prompt ANALYST_BRIEF, tools
-    READ_TOOLS only (as a list), model "inherit" (the coordinator's model), maxTurns ANALYST_TURNS and
-    background False, so the coordinator waits for its report instead of launching it in the background."""
+    READ_TOOLS only (as a list), model "inherit" (the coordinator's model) and maxTurns ANALYST_TURNS."""
     raise NotImplementedError("Not implemented: delay_analyst")
 
 
@@ -84,9 +95,11 @@ def coordinator_options(dock: MCPServer, feed: dict[str, Position]) -> ClaudeAge
     - system_prompt BRIEF, setting_sources [], permission_mode "dontAsk", max_turns 8, max_budget_usd 0.50;
     - tools [AGENT_TOOL]: of Claude Code's own tools, only the one that runs a sub-agent;
     - mcp_servers {"telematics": make_telematics_server(feed), "dock": in_process(dock)};
-    - allowed_tools READ_TOOLS, then DRAFT_TOOLS, then ANALYST_RULE: the analyst runs without asking, and no other
-      sub-agent does (a bare AGENT_TOOL here would allow them all);
-    - disallowed_tools SUPERVISOR_TOOLS, then BUILT_IN_RULES; env NO_BUILT_IN_AGENTS;
+    - allowed_tools READ_TOOLS, then DRAFT_TOOLS: the Agent tool asks no permission, so it needs no entry, and an
+      entry would narrow nothing;
+    - disallowed_tools SUPERVISOR_TOOLS, then BUILT_IN_RULES: every built-in sub-agent type refused by rule;
+    - env NO_BUILT_IN_AGENTS and WAIT_FOR_AGENTS, merged: no built-in types, and the coordinator waits for the
+      analyst's report instead of getting a launch notice;
     - agents {ANALYST: delay_analyst()}.
     """
     raise NotImplementedError("Not implemented: coordinator_options")

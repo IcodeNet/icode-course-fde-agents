@@ -96,7 +96,7 @@
           "content": [
             {
               "type": "text",
-              "text": "I proposed PR-0001: BK-MID-004 to bay 6 from 07:40, for a supervisor at DEP-MID to decide."
+              "text": "I proposed PR-0001: BK-MID-004 to bay 6, for a supervisor at DEP-MID to decide. 07:40 is the planning tool's calculated start, not part of the proposal."
             }
           ],
           "stop_reason": "end_turn",

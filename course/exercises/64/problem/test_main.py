@@ -5,6 +5,7 @@ import asyncio
 import itertools
 import random
 import shutil
+import sys
 
 import pytest
 from claude_agent_sdk import query
@@ -50,6 +51,7 @@ def test_the_depots_own_plugin_has_no_findings():
 
 def test_a_good_skill_has_no_findings(tmp_path):
     assert check_skill(skill(tmp_path), TOOLS) == []
+    assert check_skill(skill(tmp_path / "long", description="Use when " + "x" * 1015), TOOLS) == []  # 1024 exactly
 
 
 def test_a_folder_with_no_skill_md_or_no_front_matter(tmp_path):
@@ -80,6 +82,7 @@ def test_the_name_must_be_the_folders_and_follow_the_rule(tmp_path):
         ("", "it has no description."),
         ("   ", "it has no description."),
         ("Use when " + "x" * 1020, "its description is longer than 1024 characters."),
+        ('"Use when late' + " " * 1100 + '"', "its description is longer than 1024 characters."),
         ("Re-plans bays.", "its description does not say when to use it."),
         ("Explains when lorries arrive.", "its description does not say when to use it."),
     ],
@@ -132,10 +135,47 @@ def test_a_shell_command_run_as_the_skill_loads_is_reported(tmp_path, body):
 
 
 def test_claude_codes_own_tools_and_tools_in_any_case_are_reported(tmp_path):
-    body = "Run the numbers with Bash, then call mcp__dock__Decide and mcp__planning__replan."
+    body = (
+        "Run the numbers with `Bash`, then Write(notes.txt), MCP__dock__decide, mcp__dock__Decide and"
+        " mcp__planning__replan."
+    )
     assert check_skill(skill(tmp_path, body=body), TOOLS) == [
         "bay-replan: it names Bash, which the coordinator may not call.",
+        "bay-replan: it names MCP__dock__decide, which the coordinator may not call.",
+        "bay-replan: it names Write, which the coordinator may not call.",
         "bay-replan: it names mcp__dock__Decide, which the coordinator may not call.",
+    ]
+
+
+def test_an_ordinary_word_that_is_also_a_tools_name_is_not_a_finding(tmp_path):
+    body = "Read the feed. Edit nothing. Write down the bay. Then call mcp__planning__replan."
+    assert check_skill(skill(tmp_path, body=body), TOOLS) == []
+
+
+def test_a_named_file_must_stay_inside_the_folder(tmp_path):
+    (tmp_path / "secret.md").write_text("not for the model\n", encoding="utf-8")
+    folder = skill(tmp_path / "plugin", body="See `references/../../../secret.md` and `/etc/hostname`.")
+    (folder / "references").mkdir()
+    assert check_skill(folder, TOOLS) == [
+        "bay-replan: it names /etc/hostname, which is outside the folder.",
+        "bay-replan: it names references/../../../secret.md, which is outside the folder.",
+    ]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="making a link on Windows needs a privilege")
+def test_a_link_to_a_file_outside_the_folder_is_outside_it(tmp_path):
+    (tmp_path / "secret.md").write_text("not for the model\n", encoding="utf-8")
+    folder = skill(tmp_path / "plugin", body="See `references/bays.md`.")
+    (folder / "references").mkdir()
+    (folder / "references" / "bays.md").symlink_to(tmp_path / "secret.md")
+    assert check_skill(folder, TOOLS) == ["bay-replan: it names references/bays.md, which is outside the folder."]
+
+
+def test_any_file_named_in_backticks_is_checked_but_not_a_web_address(tmp_path):
+    body = "Open `docs/missing.md`, `missing.md` and `https://acme-freight.example/bays`."
+    assert check_skill(skill(tmp_path, body=body), TOOLS) == [
+        "bay-replan: it names docs/missing.md, which is not in the folder.",
+        "bay-replan: it names missing.md, which is not in the folder.",
     ]
 
 
