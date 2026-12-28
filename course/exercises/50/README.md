@@ -25,9 +25,9 @@ The SDK's permission modes are `"default"`, `"acceptEdits"` (file edits run with
 
 **What `query` yields.** The messages arrive in order: a `SystemMessage` with subtype `"init"` (the session's id and the tools it offers), then for each turn an `AssistantMessage` (the model's `TextBlock`s and `ToolUseBlock`s) and, after tools ran, a `UserMessage` carrying their results, and last a `ResultMessage`. The result says how the run ended (`subtype`: `"success"`, `"error_max_turns"`, `"error_max_budget_usd"`, ...), how many turns it took (`num_turns`) and what it cost (`total_cost_usd`, the cost Claude Code reports for the run; the provider's bill is the final word).
 
-**When a run fails.** A run that hits a limit still ends with a `ResultMessage`, with `is_error` set. Claude Code then exits with an error, which the SDK raises as `ResultError` after you have read the result. `run_agent` keeps the result and returns the run; an error before any result, such as a program that could not start, is still raised, because there is no run to report.
+**When a run fails.** A run that hits a limit still ends with a `ResultMessage`, with `is_error` set. Claude Code then exits with an error, which the SDK raises as `ResultError` after you have read the result. A failed call to the model can even end a run with subtype `"success"` and `is_error` set, so a run keeps both. `run_agent` keeps the result and returns the run; an error before any result, such as a program that could not start, is still raised, because there is no run to report.
 
-**One log line, and what is never in it.** Course 2's [step 5.6](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/58/README.md) writes one log line per model call. Here it is one per run: the session, the outcome, the turns, the cost and the names of the tools the model asked for. Never the prompt or the model's words. A supervisor's prompt can name a driver, and the model repeats what it is given; a log is read by more people, and kept longer, than the conversation.
+**One log line, and what is never in it.** Course 2's [step 5.6](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/58/README.md) writes one log line per model call. Here it is one per run: the session, the outcome and whether it is an error, the turns, the cost and the names of the tools the model asked for. Never the prompt or the model's words. A supervisor's prompt can name a driver, and the model repeats what it is given; a log is read by more people, and kept longer, than the conversation.
 
 **Testing with no program, no key and no money.** The SDK's `testing` package holds only a check for session stores, so a test needs its own seam. `query` takes a `transport`: an object with six methods (`connect`, `write`, `read_messages`, `end_input`, `close` and `is_ready`) that carries the program's lines of JSON. The given `replay.py` implements one, `RecordedClaudeCode`, which plays a recorded session from `sessions.json` in Claude Code's place. The SDK's own code runs unchanged on our side. What the player does between the recorded replies is this course's small model of Claude Code's loop, described in `replay.py`'s docstring, and it is not Claude Code. One difference matters at once: the SDK passes most options to the real program as command-line flags, and a custom transport never receives those flags (the SDK's docstring for `query` says so), so the player reads them from the options object it is given. At a customer, the same options reach the real program as flags.
 
@@ -91,9 +91,9 @@ explanation: >-
 
 - `coordinator_options(max_turns, max_budget_usd)`: the six fields in the table above.
 - `run_agent(prompt, options, transport)`: run `query` and fill a `Run` from the messages; return it after an error result, and raise when there is no result.
-- `summary_line(run)`: the five keys of the log line, with the cost rounded to 4 places.
+- `summary_line(run)`: the six keys of the log line, with the cost rounded to 4 places.
 
-Mistakes the tests catch: `tools` left as `None`, a permission mode that allows everything, settings files read, a run lost when it hits a limit, a crash reported as a run, and the model's words in the log.
+Mistakes the tests catch: `tools` left as `None`, a permission mode that allows everything, settings files read, a run lost when it hits a limit, an error result reported as a success, a crash reported as a run, and the model's words in the log.
 
 Press **Run tests**. Red at the start is normal.
 

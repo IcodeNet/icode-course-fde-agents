@@ -49,7 +49,7 @@ def test_a_run_has_a_turn_limit_and_a_budget():
 
 def test_a_short_answer_is_one_turn_with_its_cost():
     run, _ = play("late_lorry", coordinator_options())
-    assert run.outcome == "success"
+    assert run.outcome == "success" and run.is_error is False
     assert run.turns == 1
     assert run.cost_usd == pytest.approx(0.0031)
     assert run.session_id == "sess_acme_5001"
@@ -74,7 +74,7 @@ def test_the_turn_limit_ends_a_model_that_keeps_trying():
         run, _ = play("keeps_trying", coordinator_options(max_turns=3))
     except ResultError:
         pytest.fail("A run that hit its turn limit was lost: run_agent must return it after the error result.")
-    assert run.outcome == "error_max_turns"
+    assert run.outcome == "error_max_turns" and run.is_error is True
     assert run.turns == 3
     assert run.cost_usd == pytest.approx(0.0133)
     assert run.texts[-1] == "Let me try once more."
@@ -85,6 +85,26 @@ def test_the_budget_ends_a_run_that_costs_too_much():
     assert run.outcome == "error_max_budget_usd"
     assert run.turns == 2
     assert run.cost_usd == pytest.approx(0.60)
+
+
+class ApiFails(RecordedClaudeCode):
+    """A run whose last model call fails: Claude Code reports subtype "success" with is_error, then exits with an
+    error, as the SDK's ResultError docstring describes."""
+
+    async def _finish(self, subtype: str, turns: int, errors: list[str]) -> None:
+        self._failed = True
+        result = {"type": "result", "subtype": "success", "is_error": True, "num_turns": turns, "duration_ms": 0,
+                  "duration_api_ms": 0, "session_id": self.session_id, "total_cost_usd": 0.0031,
+                  "result": "API Error: overloaded", "api_error_status": 529}  # fmt: skip
+        await self._outbox.put(result)
+        await self._outbox.put(None)
+
+
+def test_a_run_that_ends_in_an_api_error_says_so_though_its_subtype_is_success():
+    options = coordinator_options()
+    run = asyncio.run(run_agent(PROMPT, options, ApiFails(recorded("late_lorry"), options)))
+    assert (run.outcome, run.is_error) == ("success", True)
+    assert summary_line(run)["is_error"] is True
 
 
 class Crashes(Transport):
@@ -123,6 +143,7 @@ def test_the_log_line_has_the_outcome_turns_cost_and_tools():
     assert summary_line(run) == {
         "session": "sess_acme_5002",
         "outcome": "error_max_turns",
+        "is_error": True,
         "turns": 3,
         "cost_usd": 0.0133,
         "tools_called": ["Bash", "Bash", "Bash"],

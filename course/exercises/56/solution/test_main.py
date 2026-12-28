@@ -109,7 +109,10 @@ def test_the_sdk_trace_reads_each_call_and_its_result():
 def test_an_sdk_call_with_no_result_counts_as_an_error():
     messages, _, _ = sdk("late_lorry")
     without_results = [m for m in messages if type(m).__name__ != "UserMessage"]
-    assert all(call.is_error for call in sdk_trace(without_results))
+    assert sdk_trace(without_results) == [
+        Call("mcp__dock__free_bays", '{"depot": "DEP-MID"}', True),
+        Call("mcp__dock__propose_move", '{"bay": 6, "booking_id": "BK-MID-004"}', True),
+    ]
 
 
 # Cost.

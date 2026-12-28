@@ -932,6 +932,7 @@ PLANTED = [
         '        "tools_called": list(run.tools_called),\n',
         '        "tools_called": list(run.tools_called),\n        "texts": run.texts,\n',
     ),
+    ("50", "an error result is reported as a success", "                run.is_error = message.is_error\n", ""),
     (
         "50",
         "the cost is not rounded",
@@ -959,11 +960,10 @@ PLANTED = [
     ),
     (
         "52",
-        "the token file is readable by everyone",
-        'os.O_TRUNC, 0o600)\n    with os.fdopen(descriptor, "w", encoding="utf-8") as file:\n        os.chmod(path, 0o600)\n',
-        'os.O_TRUNC, 0o644)\n    with os.fdopen(descriptor, "w", encoding="utf-8") as file:\n',
+        "the token file is written in place",
+        '    descriptor, temporary = tempfile.mkstemp(dir=folder, prefix=".mcp-", suffix=".json")\n    try:\n        with os.fdopen(descriptor, "w", encoding="utf-8") as file:\n            json.dump(config, file)\n        os.replace(temporary, path)\n    except BaseException:\n        Path(temporary).unlink(missing_ok=True)\n        raise\n',
+        '    path.write_text(json.dumps(config), encoding="utf-8")\n',
     ),
-    ("52", "an old token file keeps its old mode", "        os.chmod(path, 0o600)\n", ""),
     (
         "52",
         "the set-up in a log shows the servers' configs",
@@ -992,8 +992,14 @@ PLANTED = [
     (
         "54",
         "every argument is logged",
-        '"arguments": {key: tool_input[key] for key in LOGGED_ARGUMENTS if key in tool_input},',
-        '"arguments": dict(tool_input),',
+        "            for key, valid in LOGGED_ARGUMENTS.items()\n            if key in tool_input and valid(tool_input[key])\n",
+        "            for key in tool_input\n",
+    ),
+    (
+        "54",
+        "a value that is not of its type is logged",
+        "            if key in tool_input and valid(tool_input[key])\n",
+        "            if key in tool_input\n",
     ),
     (
         "54",
@@ -1029,8 +1035,14 @@ PLANTED = [
 ]
 
 
+# Bugs that only a POSIX file mode shows: Windows keeps no such mode, so their tests are skipped there, and so are they.
+POSIX_ONLY = {("52", "the token file is written in place")}
+
+
 @pytest.mark.parametrize(("step", "bug", "old", "new"), PLANTED, ids=[f"{step}: {bug}" for step, bug, _, _ in PLANTED])
 def test_the_steps_tests_catch_the_planted_bug(step, bug, old, new, tmp_path):
+    if (step, bug) in POSIX_ONLY and sys.platform == "win32":
+        pytest.skip("the tests that catch this bug check a POSIX file mode")
     copy = tmp_path / step
     shutil.copytree(EXERCISES / step / "solution", copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
     source = (copy / "main.py").read_text(encoding="utf-8")

@@ -6,6 +6,7 @@ session in Claude Code's place. Run it with `python main.py`.
 """
 
 import asyncio
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -44,8 +45,16 @@ READ_TOOLS = ("mcp__dock__free_bays", "mcp__dock__whoami")
 DRAFT_TOOLS = ("mcp__dock__propose_move",)
 ACT_TOOLS = ("mcp__dock__decide",)
 SUPERVISOR_TOOLS = ("mcp__dock__waiting", "mcp__dock__decide")  # kept out of the model's view, as in step 5.2
-# The typed arguments a log line may keep; anything else a model sends, such as a note, can hold any text.
-LOGGED_ARGUMENTS = ("depot", "booking_id", "bay", "proposal_id", "decision")
+# The typed arguments a log line may keep, each with the check of its type. The hooks see a call before the server
+# checks it, so a model can put any text in any field, such as a note in "decision"; a value that fails its check is
+# left out of the line.
+LOGGED_ARGUMENTS: dict[str, Callable[[Any], bool]] = {
+    "depot": lambda value: value in ("DEP-MID", "DEP-NW"),
+    "booking_id": lambda value: isinstance(value, str) and re.fullmatch(r"BK-(MID|NW)-\d{3}", value) is not None,
+    "bay": lambda value: type(value) is int and 1 <= value <= 8,
+    "proposal_id": lambda value: isinstance(value, str) and re.fullmatch(r"PR-\d{4,}", value) is not None,
+    "decision": lambda value: value in ("approve", "reject"),
+}
 ONLY_SUPERVISORS = "Only a supervisor decides a proposal, on the supervisors' screen. Propose the move instead."
 Outcome = Literal["done", "refused", "failed"]
 
@@ -67,12 +76,16 @@ class AgentLog:
 
 def agent_line(tool: str, tool_use_id: str, tool_input: dict[str, Any], outcome: Outcome, at: float) -> dict[str, Any]:
     """One line: "at" (the time in UTC, to the second, as ISO 8601), "tool", "tool_use_id", "arguments" (only the keys
-    in LOGGED_ARGUMENTS, in that order) and "outcome"."""
+    in LOGGED_ARGUMENTS, in that order, and only a value that passes its key's check) and "outcome"."""
     return {
         "at": datetime.fromtimestamp(at, UTC).replace(microsecond=0).isoformat(),
         "tool": tool,
         "tool_use_id": tool_use_id,
-        "arguments": {key: tool_input[key] for key in LOGGED_ARGUMENTS if key in tool_input},
+        "arguments": {
+            key: tool_input[key]
+            for key, valid in LOGGED_ARGUMENTS.items()
+            if key in tool_input and valid(tool_input[key])
+        },
         "outcome": outcome,
     }
 

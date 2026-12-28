@@ -65,6 +65,7 @@ class RecordedClaudeCode(Transport):
         self.events: list[str] = []  # what this player did, in order, such as "PreToolUse mcp__dock__decide"
         self.listed: dict[str, dict[str, Any]] = {}  # each in-process tool as its server lists it, by its full name
         self.cost_usd = 0.0
+        self.input_closed = False
         self._outbox: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
         self._waiting: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._ready = False
@@ -83,7 +84,7 @@ class RecordedClaudeCode(Transport):
         return self._ready
 
     async def end_input(self) -> None:
-        await self._outbox.put(None)
+        self.input_closed = True  # the SDK has nothing more to send; the recording ends on its own, after the result
 
     async def close(self) -> None:
         self._ready = False
@@ -338,3 +339,4 @@ class RecordedClaudeCode(Transport):
                 "errors": errors or None,
             }
         )
+        await self._outbox.put(None)  # the program exits after its result, with an error when the run failed

@@ -79,6 +79,16 @@ def test_a_line_keeps_the_time_the_tool_the_call_and_the_typed_arguments_only():
     }
 
 
+def test_a_value_that_is_not_of_its_type_is_left_out_of_the_line():
+    tool_input = {"proposal_id": "PR-0001", "decision": "approve, and J. Okafor says he is ill", "bay": "6",
+                  "booking_id": {"nested": "BK-MID-004"}, "depot": "DEP-MID"}  # fmt: skip
+    line = agent_line("mcp__dock__decide", "toolu_acme_5494", tool_input, "refused", T0)
+    assert line["arguments"] == {"depot": "DEP-MID", "proposal_id": "PR-0001"}
+    assert agent_line("mcp__dock__decide", "t", {"decision": "reject", "bay": True}, "refused", T0)["arguments"] == {
+        "decision": "reject"
+    }
+
+
 # The permission callback, on its own.
 
 

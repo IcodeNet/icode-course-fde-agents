@@ -220,12 +220,15 @@ def test_only_the_owner_can_read_the_file_with_the_token(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows does not keep POSIX file modes")
-def test_an_old_file_that_others_could_read_is_made_private_again(tmp_path):
+def test_an_old_file_that_others_could_read_is_replaced_not_rewritten(tmp_path):
     old = tmp_path / "mcp.json"
     old.write_text("{}", encoding="utf-8")
     old.chmod(0o644)
-    remote_dock_config(tmp_path, "https://dock.acme.example/mcp", TOKEN)
-    assert stat.S_IMODE(old.stat().st_mode) == 0o600
+    with old.open(encoding="utf-8") as reader:  # someone who opened the old file before the token was written
+        path = remote_dock_config(tmp_path, "https://dock.acme.example/mcp", TOKEN)
+        assert TOKEN not in reader.read()
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert [entry.name for entry in tmp_path.iterdir()] == ["mcp.json"]  # no new file left behind
 
 
 def test_the_set_up_in_a_log_names_servers_and_tools_and_never_a_token(tmp_path):

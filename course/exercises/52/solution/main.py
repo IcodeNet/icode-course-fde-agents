@@ -8,6 +8,7 @@ session in Claude Code's place. Run it with `python main.py`.
 import asyncio
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -111,16 +112,21 @@ def remote_dock_config(folder: Path, url: str, token: str) -> Path:
     """The dock server at a customer: a remote server over HTTP, written to folder / "mcp.json" as
     {"mcpServers": {"dock": {"type": "http", "url": url, "headers": {"Authorization": "Bearer <token>"}}}}.
 
-    The file is created readable and writable by its owner only (mode 0o600), before the token is written into it.
-    Pass its path as mcp_servers=str(path): a dict of servers would put the token on Claude Code's command line. Returns
-    the path.
+    The config goes into a new file in the same folder, made by tempfile.mkstemp, which only its owner can read and
+    write (mode 0o600); then os.replace puts it in place of mcp.json, so whoever had an old mcp.json open never sees
+    the token. On a failure the new file is deleted. Pass the path as mcp_servers=str(path): a dict of servers would
+    put the token on Claude Code's command line. Returns the path.
     """
     path = folder / "mcp.json"
     config = {"mcpServers": {"dock": {"type": "http", "url": url, "headers": {"Authorization": f"Bearer {token}"}}}}
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-        os.chmod(path, 0o600)
-        json.dump(config, file)
+    descriptor, temporary = tempfile.mkstemp(dir=folder, prefix=".mcp-", suffix=".json")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            json.dump(config, file)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
     return path
 
 

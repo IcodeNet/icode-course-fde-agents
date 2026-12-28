@@ -8,6 +8,7 @@ session in Claude Code's place. Run it with `python main.py`.
 import asyncio
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -75,9 +76,10 @@ def remote_dock_config(folder: Path, url: str, token: str) -> Path:
     """The dock server at a customer: a remote server over HTTP, written to folder / "mcp.json" as
     {"mcpServers": {"dock": {"type": "http", "url": url, "headers": {"Authorization": "Bearer <token>"}}}}.
 
-    The file is created readable and writable by its owner only (mode 0o600), before the token is written into it.
-    Pass its path as mcp_servers=str(path): a dict of servers would put the token on Claude Code's command line. Returns
-    the path.
+    The config goes into a new file in the same folder, made by tempfile.mkstemp, which only its owner can read and
+    write (mode 0o600); then os.replace puts it in place of mcp.json, so whoever had an old mcp.json open never sees
+    the token. On a failure the new file is deleted. Pass the path as mcp_servers=str(path): a dict of servers would
+    put the token on Claude Code's command line. Returns the path.
     """
     raise NotImplementedError("Not implemented: remote_dock_config")
 

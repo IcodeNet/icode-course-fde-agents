@@ -38,7 +38,7 @@ The tests switch layers off one at a time. With `"bypassPermissions"` and no dis
 | "done" | A `PostToolUse` hook, told the tool's result |
 | "failed" | A `PostToolUseFailure` hook, told the tool's error, such as the server refusing another depot's booking |
 
-Each line has the time in UTC, the tool, the tool call's id (`tool_use_id`, which Claude Code gives every call and which the hook and the callback both receive), the typed arguments only (`booking_id`, `bay`, `depot`, `proposal_id`, `decision`) and the outcome. Never the tool's result, and never another argument: a model can put any text in a field, such as a driver's name in a note. The log keeps one line per `tool_use_id`, so a second delivery of the same event, for whatever reason, writes nothing more; a test delivers every `PostToolUse` twice to check it. A call that Claude Code refuses by its own rules, such as a tool that is out of view, reaches none of these functions; step 5.1's run log, which lists every tool the model asked for, shows it.
+Each line has the time in UTC, the tool, the tool call's id (`tool_use_id`, which Claude Code gives every call and which the hook and the callback both receive), the typed arguments only (`booking_id`, `bay`, `depot`, `proposal_id`, `decision`), each kept only when its value has its type, and the outcome. Never the tool's result, and never another argument: the hooks see a call before the server checks it, so a model can put any text in any field, such as a driver's name in a note, or a sentence in `decision`. The log keeps one line per `tool_use_id`, so a second delivery of the same event, for whatever reason, writes nothing more; a test delivers every `PostToolUse` twice to check it. A call that Claude Code refuses by its own rules, such as a tool that is out of view, reaches none of these functions; step 5.1's run log, which lists every tool the model asked for, shows it.
 
 **What the recorded player models.** `replay.py` asks the hook first, then applies the options, then asks `can_use_tool`, as its docstring says. That follows what the SDK's own docstrings say: a `PreToolUse` hook sees every call, an "allow" from it skips the callback, and an allowed tool or `"bypassPermissions"` never reaches the callback. The tests check this step's code against that model, not against Claude Code itself.
 
@@ -104,7 +104,7 @@ explanation: >-
 - `make_record_outcome(log, now)`: one hook for `PostToolUse` and `PostToolUseFailure`.
 - `coordinator_options(dock, log, now, permission_mode)`: the options with the callback, the three hooks, and the read tools allowed.
 
-Mistakes the tests catch: the rule only in the callback, which `"bypassPermissions"` skips; a refusing hook that fails open; a refusal with no line; a failure logged as done; a free-text argument in the log; and a repeated event logged twice.
+Mistakes the tests catch: the rule only in the callback, which `"bypassPermissions"` skips; a refusing hook that fails open; a refusal with no line; a failure logged as done; a free-text argument, or a value that is not of its type, in the log; and a repeated event logged twice.
 
 Press **Run tests**. Red at the start is normal.
 

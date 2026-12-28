@@ -37,6 +37,7 @@ class Run:
 
     session_id: str = ""
     outcome: str = ""  # the result's subtype: "success", "error_max_turns", "error_max_budget_usd", ...
+    is_error: bool = False  # the result's is_error: a failed API call can end a run with subtype "success"
     turns: int = 0
     cost_usd: float = 0.0
     tools_offered: list[str] = field(default_factory=list)  # the tools the session started with
@@ -69,7 +70,7 @@ async def run_agent(prompt: str, options: ClaudeAgentOptions, transport: Transpo
 
     - the init SystemMessage (subtype "init"): session_id and tools_offered, from its data;
     - each AssistantMessage: the text of its TextBlocks in texts, the name of its ToolUseBlocks in tools_called;
-    - the ResultMessage: outcome (its subtype), turns (num_turns), cost_usd (total_cost_usd, or 0.0).
+    - the ResultMessage: outcome (its subtype), is_error, turns (num_turns), cost_usd (total_cost_usd, or 0.0).
 
     A run that ends with an error result is still a Run: Claude Code then exits with an error, which the SDK raises
     as ResultError after the ResultMessage. Return the Run when a result was read; re-raise when none was.
@@ -88,6 +89,7 @@ async def run_agent(prompt: str, options: ClaudeAgentOptions, transport: Transpo
                         run.tools_called.append(block.name)
             elif isinstance(message, ResultMessage):
                 run.outcome = message.subtype
+                run.is_error = message.is_error
                 run.turns = message.num_turns
                 run.cost_usd = message.total_cost_usd or 0.0
     except ResultError:
@@ -97,7 +99,7 @@ async def run_agent(prompt: str, options: ClaudeAgentOptions, transport: Transpo
 
 
 def summary_line(run: Run) -> dict[str, Any]:
-    """The one log line for a run: session, outcome, turns, cost_usd (rounded to 4 places) and tools_called.
+    """The one log line for a run: session, outcome, is_error, turns, cost_usd (rounded to 4 places) and tools_called.
 
     Never the prompt or the model's words: either can hold a driver's name, a booking note or a pasted secret, and a
     log line is read by more people, and kept longer, than the conversation.
@@ -105,6 +107,7 @@ def summary_line(run: Run) -> dict[str, Any]:
     return {
         "session": run.session_id,
         "outcome": run.outcome,
+        "is_error": run.is_error,
         "turns": run.turns,
         "cost_usd": round(run.cost_usd, 4),
         "tools_called": list(run.tools_called),
