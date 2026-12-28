@@ -28,7 +28,10 @@ SUPERVISOR = ("emp-2214", "A. Supervisor", "dock:read manifests:read", "DEP-MID"
 
 def world():
     secret = SecretStr(secrets.token_urlsafe(24))
-    idp = FakeIdP({CLIENT_ID: (secret.get_secret_value(), {"tracker:read", "dock:read"})})
+    # Who may exchange what, set as the customer's administrator would: the coordinator, for the manifest system.
+    idp = FakeIdP(
+        {CLIENT_ID: (secret.get_secret_value(), {"tracker:read", "dock:read"})}, exchanges={CLIENT_ID: {MANIFESTS}}
+    )
     return secret, idp, ManifestsApi()
 
 
@@ -221,3 +224,28 @@ def test_an_error_reply_that_names_no_error_is_refused_with_no_reason(reply):
         asyncio.run(go())
     assert isinstance(raised.value, ExchangeRefused)
     assert str(raised.value) == "The identity provider refused the exchange: no reason."
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx2.Response(200, json={}),
+        httpx2.Response(200, json=["a-token"]),
+        httpx2.Response(200, json={"access_token": 42}),
+        httpx2.Response(200, text="<html>Signed in</html>"),
+    ],
+)
+def test_a_200_with_no_token_in_it_is_refused(reply):
+    secret, idp, _ = world()
+    person_token = idp.person_token(*SUPERVISOR)
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: reply)) as http:
+            await exchange(http, secret, person_token, MANIFESTS, ["manifests:read"])
+
+    with pytest.raises(Exception) as raised:  # a crash on the reply is a bug too
+        asyncio.run(go())
+    assert isinstance(raised.value, ExchangeRefused)
+    assert str(raised.value) == (
+        "The token is not for emp-2214 through acme-coordinator with manifests:read; not using it."
+    )

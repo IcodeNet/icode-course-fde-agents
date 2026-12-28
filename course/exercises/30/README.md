@@ -84,8 +84,9 @@ answer: >-
   in a message that steers the model, would reach them. The agent should get it by token exchange, for one person,
   for one system, for a few minutes.
 explanation: >-
-  A right on a service account is there all the time, for every request. A right by token exchange exists only while
-  a person who holds it is asking.
+  A right on a service account is there all the time, for every request. A right by token exchange is limited to one
+  person who holds it, one system, the scopes asked for and a short life. It is not taken back the moment she stops
+  asking: the token works until it expires (step 3.3).
 ```
 
 ## Hands-on

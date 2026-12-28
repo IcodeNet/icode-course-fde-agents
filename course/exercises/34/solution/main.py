@@ -108,7 +108,8 @@ async def exchange(
     - The new token, decoded with PUBLIC_KEY, RS256, issuer ISSUER, audience `resource` and every claim in
       REQUIRED_CLAIMS, must have: an aud that is exactly `resource` (one string: PyJWT also accepts a list that holds
       it), the person's sub (person_of), an act that is an object whose sub is CLIENT_ID, no scope beyond `scopes`,
-      and an exp no later than the person's own. A token that fails any check, or cannot be decoded, raises
+      and an exp no later than the person's own. A 200 whose body is not a JSON object with a string access_token,
+      or a token that fails any check or cannot be decoded, raises
       ExchangeRefused("The token is not for <person's sub> through acme-coordinator with <scopes joined by spaces>;
       not using it.").
     Returns the Exchanged token, with its scopes sorted.
@@ -120,11 +121,17 @@ async def exchange(
     )
     if answer.status_code != 200:
         raise ExchangeRefused(f"The identity provider refused the exchange: {error_of(answer)}.")
-    token = str(answer.json()["access_token"])
     person = person_of(person_token)
     refused = ExchangeRefused(
         f"The token is not for {person['sub']} through {CLIENT_ID} with {' '.join(scopes)}; not using it."
     )
+    try:
+        body = answer.json()
+    except ValueError as error:  # a 200 that is not JSON
+        raise refused from error
+    token = body.get("access_token") if isinstance(body, dict) else None
+    if not isinstance(token, str):
+        raise refused
     try:
         claims = jwt.decode(
             token,
@@ -168,7 +175,10 @@ def in_process(idp: FakeIdP, manifests: ManifestsApi) -> httpx2.AsyncClient:
 async def show() -> None:
     secret = SecretStr(secrets.token_urlsafe(24))  # in production, step 3.2's client_secret reads it
     idp, manifests = (
-        FakeIdP({CLIENT_ID: (secret.get_secret_value(), {"tracker:read", "dock:read"})}),
+        FakeIdP(
+            {CLIENT_ID: (secret.get_secret_value(), {"tracker:read", "dock:read"})},
+            exchanges={CLIENT_ID: {MANIFESTS}},  # who may exchange what, as the customer's administrator sets it
+        ),
         ManifestsApi(),
     )
     # A. Supervisor (emp-2214, her employee id) signs in to the supervisors' chat and asks about a load.

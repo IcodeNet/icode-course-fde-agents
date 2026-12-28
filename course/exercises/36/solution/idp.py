@@ -90,7 +90,9 @@ def oauth_error(code: str, status: int = 400) -> JSONResponse:
 class FakeIdP:
     """The identity provider. `clients` maps each registered program's client id to its secret and the scopes it may
     have; `clock` gives the time in seconds, so a test can move it; `exchanges` is EXCHANGES unless a test gives
-    another. `faults` lets a test make it misbehave, in an exchanged token:
+    another. That default exists only in this fake: a real identity provider lets no program exchange tokens until
+    the customer's administrator says which may, for which systems. `faults` lets a test make it misbehave, in an
+    exchanged token:
 
     - "wider" adds manifests:write; "other-subject" gives another person's sub; "no-subject" gives no sub;
     - "no-actor" leaves out who acts for the person; "actor-as-text" gives act as a plain string, not an object;

@@ -538,8 +538,8 @@ PLANTED = [
     (
         "32",
         "the retry never stops",
-        "    if answer.status_code == 401:\n",
-        "    while answer.status_code == 401:\n",
+        '    if answer.status_code == 401:\n        source.forget(sent)\n        answer = await http.get(url, headers={"Authorization": f"Bearer {await source.token()}"})\n',
+        '    while answer.status_code == 401:\n        source.forget(sent)\n        sent = await source.token()\n        answer = await http.get(url, headers={"Authorization": f"Bearer {sent}"})\n',
     ),
     (
         "34",
@@ -589,6 +589,24 @@ PLANTED = [
         '        data={"grant_type": CLIENT_CREDENTIALS, "resource": resource, "scope": " ".join(scopes)},\n',
         '        data={"grant_type": CLIENT_CREDENTIALS, "resource": resource, "scope": " ".join(scopes),\n'
         '              "client_secret": secret.get_secret_value()},\n',
+    ),
+    (
+        "34",
+        "an error reply that is not JSON crashes the refusal",
+        'refused the exchange: {error_of(answer)}.")',
+        "refused the exchange: {answer.json().get('error', 'no reason')}.\")",
+    ),
+    (
+        "34",
+        "a 200 with no token in it crashes the exchange",
+        '    token = body.get("access_token") if isinstance(body, dict) else None\n    if not isinstance(token, str):\n        raise refused\n',
+        '    token = body["access_token"]\n',
+    ),
+    (
+        "32",
+        "a 401 clears the cache instead of forgetting the token that was sent",
+        "        source.forget(sent)\n",
+        "        source.current = None\n",
     ),
     (
         "34",

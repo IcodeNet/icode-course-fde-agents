@@ -98,7 +98,7 @@ explanation: >-
 - `exchange_form(person_token, resource, scopes)`: the RFC 8693 request.
 - `exchange(http, secret, person_token, resource, scopes)`: the exchange, and the checks on what comes back.
 
-Mistakes the tests catch: asking for a scope she does not hold, a form with the wrong token type, a crash on an error reply that is not JSON, and using a token with an extra scope, another person's subject or none, no actor, a bad signature, another or a second audience, or a later expiry than hers.
+Mistakes the tests catch: asking for a scope she does not hold, a form with the wrong token type, a crash on an error reply that is not JSON, a crash on a 200 with no token in it, and using a token with an extra scope, another person's subject or none, no actor, a bad signature, another or a second audience, or a later expiry than hers.
 
 Press **Run tests**. Red at the start is normal.
 

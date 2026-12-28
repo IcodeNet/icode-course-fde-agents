@@ -106,17 +106,20 @@ class TokenSource:
                 current = self.current = await fetch_token(self.http, self.secret, self.resource, self.scopes, now)
             return current.value.get_secret_value()
 
-    def forget(self) -> None:
-        """Drop the token, so the next token() asks the identity provider again."""
-        self.current = None
+    def forget(self, token: str) -> None:
+        """Drop `token`, so the next token() asks the identity provider again; but only if it is still the one kept.
+        A 401 for an old token that arrives late must not throw away the new one that replaced it."""
+        if self.current is not None and self.current.value.get_secret_value() == token:
+            self.current = None
 
     def __repr__(self) -> str:
         return f"TokenSource({self.resource!r}, scopes={self.scopes!r})"
 
 
 async def call(http: httpx2.AsyncClient, source: TokenSource, url: str) -> httpx2.Response:
-    """GET `url` with "Authorization: Bearer <source.token()>". On a 401, forget the token, get a new one and try
-    once more. Return the last answer, whatever it is: a second 401 is not retried again."""
+    """GET `url` with "Authorization: Bearer <source.token()>". On a 401, forget the token that was sent
+    (source.forget(token)), get a new one and try once more. Return the last answer, whatever it is: a second 401 is
+    not retried again."""
     raise NotImplementedError("Not implemented: call")
 
 

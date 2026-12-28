@@ -290,3 +290,39 @@ def test_calls_made_at_the_same_time_share_one_token_request():
             return await asyncio.gather(*(call(http, source, LATE_URL) for _ in range(3)))
 
     assert [answer.status_code for answer in run(go())] == [200, 200, 200] and len(idp.requests) == 1
+
+
+def test_forget_drops_only_the_token_it_is_given():
+    secret, clock, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            kept = await source.token()
+            source.forget("an-older-token")  # a late 401 for a token already replaced
+            assert await source.token() == kept and len(idp.requests) == 1
+            source.forget(kept)
+            return kept, await source.token()
+
+    kept, fresh = run(go())
+    assert fresh != kept and len(idp.requests) == 2
+
+
+def test_a_401_forgets_the_token_that_was_sent():
+    secret, clock, idp, tracker = world()
+    forgotten: list[str] = []
+
+    class Recording(TokenSource):
+        def forget(self, token):
+            forgotten.append(token)
+            super().forget(token)
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = Recording(http, secret, TRACKER, ["tracker:read"], clock)
+            sent = await source.token()
+            tracker.revoked.add(idp.issued[-1]["jti"])
+            await call(http, source, LATE_URL)
+            return sent
+
+    assert forgotten == [run(go())]
