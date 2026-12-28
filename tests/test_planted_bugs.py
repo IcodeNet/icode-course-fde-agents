@@ -1485,9 +1485,9 @@ PLANTED = [
     ("64", "a missing file is not reported", "        elif not target.is_file():\n", "        elif False:\n"),
     (
         "64",
-        "a link that goes round in a loop is taken for a missing file",
-        "(folder / file).resolve(strict=True)",
-        "(folder / file).resolve()",
+        "a link that goes round in a loop is not reported",
+        '        if target is None:\n            findings.append(f"it names {file}, which cannot be followed.")\n',
+        "        if target is None:\n",
     ),
     (
         "64",

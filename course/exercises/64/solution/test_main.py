@@ -179,6 +179,16 @@ def test_a_link_that_goes_round_in_a_loop_is_reported_not_a_crash(tmp_path):
     assert check_skill(folder, TOOLS) == ["bay-replan: it names references/loop.md, which cannot be followed."]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="making a link on Windows needs a privilege")
+def test_a_loop_named_through_a_missing_folder_is_reported_not_a_crash(tmp_path):
+    folder = skill(tmp_path / "plugin", body="See `references/missing/../loop.md`.")
+    (folder / "references").mkdir()
+    (folder / "references" / "loop.md").symlink_to(folder / "references" / "loop.md")
+    assert check_skill(folder, TOOLS) == [
+        "bay-replan: it names references/missing/../loop.md, which cannot be followed."
+    ]
+
+
 def test_file_names_with_spaces_and_long_extensions_are_checked(tmp_path):
     body = "Open `references/bay plan.md`, `instructions.markdown` and `bays.parquet`, then run `Bash(ls)`."
     assert check_skill(skill(tmp_path, body=body), TOOLS) == [

@@ -130,10 +130,17 @@ def check_skill(folder: Path, tools: Sequence[str]) -> list[str]:
     base = folder.resolve()
     for file in named_files(body):
         try:
-            target = (folder / file).resolve(strict=True)
+            target: Path | None = (folder / file).resolve(strict=True)
         except FileNotFoundError:  # nothing there: where it would be still decides inside or outside
-            target = (folder / file).resolve()
+            try:
+                target = (folder / file).resolve()
+            except (OSError, RuntimeError):  # Python 3.12 raises here for a loop behind a missing folder
+                target = None
+            if target is not None and target.is_symlink():  # a link left unresolved goes round in a loop
+                target = None
         except (OSError, RuntimeError):  # a link that points back to itself, or round in a loop
+            target = None
+        if target is None:
             findings.append(f"it names {file}, which cannot be followed.")
             continue
         if not target.is_relative_to(base):
