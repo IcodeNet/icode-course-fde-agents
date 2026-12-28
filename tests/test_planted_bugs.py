@@ -1525,14 +1525,20 @@ PLANTED = [
 ]
 
 
-# Bugs that only a POSIX file mode shows: Windows keeps no such mode, so their tests are skipped there, and so are they.
-POSIX_ONLY = {("52", "the token file is written in place")}
+# Bugs whose catching tests are skipped on Windows, so they are skipped there too, with the reason. They stay required
+# everywhere else.
+POSIX_ONLY = {
+    ("52", "the token file is written in place"): "the tests that catch this bug check a POSIX file mode",
+    ("64", "a link that goes round in a loop is not reported"): (
+        "the tests that catch this bug make a link, which needs a privilege on Windows"
+    ),
+}
 
 
 @pytest.mark.parametrize(("step", "bug", "old", "new"), PLANTED, ids=[f"{step}: {bug}" for step, bug, _, _ in PLANTED])
 def test_the_steps_tests_catch_the_planted_bug(step, bug, old, new, tmp_path):
     if (step, bug) in POSIX_ONLY and sys.platform == "win32":
-        pytest.skip("the tests that catch this bug check a POSIX file mode")
+        pytest.skip(POSIX_ONLY[(step, bug)])
     copy = tmp_path / step
     shutil.copytree(
         EXERCISES / step / "solution",
