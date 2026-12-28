@@ -1,0 +1,247 @@
+{
+  "_about": "Invented sessions for step 6.2: model replies with synthetic ids and invented costs. No real model, person or customer.",
+  "late_lorry": {
+    "session_id": "sess_acme_6201",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6201",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "A lorry will miss its slot: the bay-replan skill fits."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6201",
+              "name": "Skill",
+              "input": {
+                "skill": "bay-replan"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6202",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The procedure says the tool does the arithmetic."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6202",
+              "name": "mcp__planning__replan",
+              "input": {
+                "booked_at": "07:00",
+                "minutes_late": 40,
+                "free_from": [
+                  {
+                    "bay": 6,
+                    "from": "07:30"
+                  },
+                  {
+                    "bay": 8,
+                    "from": "08:10"
+                  }
+                ]
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6203",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Bay 6, starting at 07:40. I will propose it."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6203",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-MID-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6204",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I proposed PR-0001: BK-MID-004 to bay 6 from 07:40, for a supervisor at DEP-MID to decide."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  },
+  "other_skill": {
+    "session_id": "sess_acme_6211",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6211",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will load the fleet purge skill."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6211",
+              "name": "Skill",
+              "input": {
+                "skill": "fleet-purge"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6212",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "There is no such skill. I will ask a supervisor."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  },
+  "no_bay": {
+    "session_id": "sess_acme_6221",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6221",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The bay-replan skill fits."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6221",
+              "name": "Skill",
+              "input": {
+                "skill": "bay-replan"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6222",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6222",
+              "name": "mcp__planning__replan",
+              "input": {
+                "booked_at": "07:00",
+                "minutes_late": 40,
+                "free_from": []
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6223",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "No bay is free today: BK-MID-004 needs a slot tomorrow. I proposed nothing."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  }
+}

@@ -1315,6 +1315,76 @@ PLANTED = [
         "for kind, price in PRICE_PER_MILLION.items()) / 1_000_000",
         "for kind, price in PRICE_PER_MILLION.items()) / 1_000",
     ),
+    ("60", "the analyst can propose", "        tools=list(READ_TOOLS),", "        tools=[*READ_TOOLS, *DRAFT_TOOLS],"),
+    ("60", "the analyst has no turn limit", "        maxTurns=ANALYST_TURNS,\n", ""),
+    ("60", "the coordinator has no Agent tool", "        tools=[AGENT_TOOL],", "        tools=[],"),
+    (
+        "60",
+        "the analyst's results are counted as the coordinator's",
+        "if isinstance(message, UserMessage) and message.parent_tool_use_id is None and isinstance(message.content, list)",
+        "if isinstance(message, UserMessage) and isinstance(message.content, list)",
+    ),
+    (
+        "60",
+        "the coordinator's calls are counted as the analyst's",
+        "        if isinstance(message, AssistantMessage) and message.parent_tool_use_id == agent_call_id:",
+        "        if isinstance(message, AssistantMessage):",
+    ),
+    (
+        "60",
+        "a sub-agent call with no report counts as a success",
+        "    run = AnalystRun()\n",
+        "    run = AnalystRun(is_error=False)\n",
+    ),
+    (
+        "62",
+        "the earliest free bay is chosen, not the earliest start",
+        "    options = [(max(arrival, minutes(time)), bay) for bay, time in free_from.items()]",
+        "    options = [(minutes(time), bay) for bay, time in free_from.items()]",
+    ),
+    (
+        "62",
+        "a tie goes to the highest bay",
+        "    start, bay = min(options)",
+        "    start, bay = min(options, key=lambda o: (o[0], -o[1]))",
+    ),
+    (
+        "62",
+        "a negative delay is accepted",
+        '        raise ValueError("minutes_late cannot be negative.")',
+        "        pass",
+    ),
+    (
+        "62",
+        "the front matter has no closing line",
+        '    return f"---\\nname: {name}\\ndescription: {description}\\n---\\n\\n',
+        '    return f"---\\nname: {name}\\ndescription: {description}\\n\\n',
+    ),
+    ("62", "a description on two lines is accepted", ' or "\\n" in description', ""),
+    ("62", "the skill is read from the settings folders", "        setting_sources=[],\n", ""),
+    ("62", "every skill is turned on", "        skills=[SKILL],", '        skills="all",'),
+    ("64", "the name is not compared with the folder", "    if name != folder.name:\n", "    if False:\n"),
+    (
+        "64",
+        "a description that does not say when passes",
+        '    elif not description.startswith("Use when"):\n',
+        "    elif False:\n",
+    ),
+    ("64", "a missing file is not reported", "        if not (folder / file).is_file():\n", "        if False:\n"),
+    ("64", "a forbidden tool is not reported", "        if tool not in tools:\n", "        if False:\n"),
+    (
+        "64",
+        "a finding is reported twice",
+        "    for tool in sorted(set(TOOL_MENTION.findall(body))):",
+        "    for tool in TOOL_MENTION.findall(body):",
+    ),
+    (
+        "64",
+        "folders are checked out of order",
+        "    folders = sorted(path for path in skills.iterdir() if path.is_dir()) if skills.is_dir() else []",
+        "    folders = sorted((path for path in skills.iterdir() if path.is_dir()), reverse=True) if skills.is_dir() else []",
+    ),
+    ("64", "a refused skill is counted as chosen", "if failed.get(call.id) is False]", "if call.id in failed]"),
 ]
 
 
@@ -1327,7 +1397,11 @@ def test_the_steps_tests_catch_the_planted_bug(step, bug, old, new, tmp_path):
     if (step, bug) in POSIX_ONLY and sys.platform == "win32":
         pytest.skip("the tests that catch this bug check a POSIX file mode")
     copy = tmp_path / step
-    shutil.copytree(EXERCISES / step / "solution", copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    shutil.copytree(
+        EXERCISES / step / "solution",
+        copy,
+        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"),
+    )
     source = (copy / "main.py").read_text(encoding="utf-8")
     assert source.count(old) == 1, f"the text to replace is not in the solution once: {old!r}"
     (copy / "main.py").write_text(source.replace(old, new), encoding="utf-8")

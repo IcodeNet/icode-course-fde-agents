@@ -1,0 +1,101 @@
+# Testing a skill
+
+## Concept
+
+Step 6.2 writes one skill and loads it in one recorded session. At a customer a plugin grows: a second procedure for a closed bay, a third for a hazardous load, edits from supervisors who know the depot and not Python. A skill can break without any code changing: a renamed folder that no longer matches its name, a description that stops saying when to use it, a step that names a file nobody added, or one that tells the model to call `mcp__dock__decide`, a tool the coordinator must never hold. None of that fails until a lorry is late and the model loads the skill.
+
+This step tests skills the way a team keeps any code working: a check of every skill folder, the planning code tested as code, and recorded sessions that show when the skill is chosen.
+
+## Theory
+
+**Check every folder.** `check_skill` reads one folder and returns findings in words a supervisor can act on, each starting with the folder's name:
+
+| Check | Why |
+|---|---|
+| A `SKILL.md` with a front matter | Without it, there is no name or description to list, and the skill is never chosen |
+| The name is the folder's name, and follows step 6.2's rule | The options turn a skill on by its name; a name that differs from the folder is a skill nobody can find |
+| The description is there, short, and starts with "Use when" | The model chooses by it (step 6.2) |
+| Every file it names in backticks, such as `scripts/replan.py`, is in the folder | A step that points at a missing file fails only when it is followed |
+| Every tool it names (`mcp__<server>__<tool>`) is one the coordinator may call | A skill is instructions, and instructions can ask for a tool the coordinator was never given; better to find that in a test than in a refusal at a customer |
+
+`check_plugin` checks the plugin's manifest and every folder under `skills/`. A test runs it on the depot's own plugin, `depot/`, and expects no findings: that is the check a team runs in continuous integration (CI) on every change to a skill.
+
+**The code, tested as code.** The arithmetic of step 6.2 is `planning.py` here, given. Its tests are of two kinds. **Known cases**, a table of inputs and the answers a supervisor agrees with, as course 1 writes them. And a **property**, a rule that must hold for every input: on 300 invented yards, made with a fixed random seed so a failure can be repeated, no bay could start sooner than the one chosen, the wait is the gap between arrival and start, and a tie goes to the lowest bay. A property finds the case nobody thought to write down.
+
+**When the skill is chosen.** Whether the model loads a skill depends on its description and the question, so it cannot be proved by a check of the folder. A recorded session can show it for the cases you care about: a late lorry loads `bay-replan`, a routine question about free bays loads nothing, and a request for a skill that does not exist is refused and not counted. `chosen_skills` reads that from the messages. With a real model, record new sessions when the description changes, and keep them as the tests that it is still chosen, and still not chosen, where it should be. [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals) measures this kind of choice over many questions.
+
+## Check questions
+
+```question
+id: what-breaks
+prompt: A supervisor renames the folder skills/bay-replan to skills/replan-bays and changes nothing else. What does check_skill report, and why does it matter?
+options:
+  - Nothing; the folder name does not matter
+  - "replan-bays: its name is 'bay-replan', not the folder's name.", because the options turn skills on by name, and a name that differs from its folder is a skill nobody can find
+  - That the description is missing
+answer: "replan-bays: its name is 'bay-replan', not the folder's name.", because the options turn skills on by name, and a name that differs from its folder is a skill nobody can find
+explanation: >-
+  A skill breaks without any code changing. The check finds it before a late lorry does.
+```
+
+```question
+id: tool-mention
+prompt: A new step in the skill says "then call mcp__dock__decide to approve it". Why does the check report it, when the coordinator would be refused anyway?
+options:
+  - It should not report it; the refusal is enough
+  - Because a skill that asks for a tool the coordinator may not call is a wrong procedure, and a test finds it now instead of a refusal finding it at a customer
+  - Because the Skill tool cannot load a skill that names a tool
+answer: Because a skill that asks for a tool the coordinator may not call is a wrong procedure, and a test finds it now instead of a refusal finding it at a customer
+explanation: >-
+  The refusal keeps the customer safe; the check keeps the procedure right. Both are needed.
+```
+
+```question
+id: property
+prompt: What does the property test of replan check that the table of known cases does not?
+options:
+  - That replan is fast
+  - That on hundreds of invented yards no bay could start sooner than the one chosen, so a case nobody wrote down is covered too
+  - That the model calls replan
+answer: That on hundreds of invented yards no bay could start sooner than the one chosen, so a case nobody wrote down is covered too
+explanation: >-
+  Known cases say what the answer is for inputs you thought of. A property says what must be true of every answer,
+  and the fixed seed lets a failure be repeated.
+```
+
+```question
+id: chosen
+prompt: In your own words, why is a recorded session where the skill is not chosen as useful as one where it is?
+answer: >-
+  A description that is too broad makes the model load the procedure for questions it does not fit, which costs
+  context and can lead it to propose moves nobody asked for. A routine question that loads no skill shows the
+  description says when, and also when not.
+explanation: >-
+  A skill is chosen by its description, so both sides of the choice need a test.
+```
+
+## Hands-on
+
+`replay.py` and `sessions.json` (three recorded sessions), `planning.py` (step 6.2's planning code), the depot's plugin in `depot/`, and step 4.1's dock server in `dock_server.py`, with `dock.py`, `access.py` and `audit.py`, are given. `main.py` gives the names, the patterns that find files and tools in a skill's text, and `coordinator_options`. Write three functions, and read `test_main.py` first:
+
+- `check_skill(folder, tools)`: the findings for one skill folder.
+- `check_plugin(root, tools)`: the plugin's manifest and every skill folder.
+- `chosen_skills(messages)`: the skills a run loaded.
+
+The tests of `planning.py` pass from the start: they are there to show the code tested as code. Mistakes the tests catch: a name not compared with its folder, a description that does not say when, a missing file or a forbidden tool not reported, a finding reported twice, folders checked out of order, and a refused skill counted as chosen.
+
+Press **Run tests**. Red at the start is normal.
+
+**Then run it.** In your second terminal, in the `course` folder:
+
+```sh
+source .venv/bin/activate
+cd .workshop/tracks/python/playgrounds/64   # this step's folder: 64 is step 6.3
+python main.py
+```
+
+It prints the findings in the depot's plugin (none), and the skills chosen in two recorded sessions: `bay-replan` for a late lorry, none for a routine question.
+
+## Recap and next
+
+Every skill folder is checked, the code it relies on is tested as code, and recorded sessions show when it is chosen. **Next:** the [recap of Module 6](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/69/README.md).

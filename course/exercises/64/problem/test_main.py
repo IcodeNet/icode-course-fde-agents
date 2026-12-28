@@ -1,0 +1,186 @@
+"""Tests for step 6.3. Skill folders are made in a temporary folder and checked; the planning code is tested as
+code; RecordedClaudeCode plays each session in Claude Code's place, as its docstring describes."""
+
+import asyncio
+import itertools
+import random
+import shutil
+
+import pytest
+from claude_agent_sdk import query
+
+from audit import AuditLog
+from dock import sample_yard
+from dock_server import make_dock_server, signed_in
+from main import DEPOT, TOOLS, check_plugin, check_skill, chosen_skills, coordinator_options
+from planning import Replan, minutes, replan
+from replay import RecordedClaudeCode, recorded
+
+GOOD = "Use when a lorry will miss its slot."
+
+
+def skill(root, folder="bay-replan", name="bay-replan", description=GOOD, body="1. Call mcp__planning__replan."):
+    path = root / folder
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {description}\n---\n\n{body}\n", encoding="utf-8")
+    return path
+
+
+def play(name):
+    signed_in("acme-coordinator", "dock:read dock:propose", "DEP-MID", "acme-coordinator")
+    options = coordinator_options(make_dock_server(sample_yard(), AuditLog()))
+    transport = RecordedClaudeCode(recorded(name), options)
+    messages = []
+
+    async def run():
+        async for message in query(prompt="A question from DEP-MID.", options=options, transport=transport):
+            messages.append(message)
+
+    asyncio.run(run())
+    return messages
+
+
+# Every skill folder, checked.
+
+
+def test_the_depots_own_plugin_has_no_findings():
+    # The check a team runs in CI on every change to a skill.
+    assert check_plugin(DEPOT, TOOLS) == []
+
+
+def test_a_good_skill_has_no_findings(tmp_path):
+    assert check_skill(skill(tmp_path), TOOLS) == []
+
+
+def test_a_folder_with_no_skill_md_or_no_front_matter(tmp_path):
+    (tmp_path / "empty").mkdir()
+    assert check_skill(tmp_path / "empty", TOOLS) == ["empty: no SKILL.md."]
+    (tmp_path / "plain").mkdir()
+    (tmp_path / "plain" / "SKILL.md").write_text("# Just steps\n", encoding="utf-8")
+    assert check_skill(tmp_path / "plain", TOOLS) == ["plain: SKILL.md has no front matter."]
+
+
+def test_the_name_must_be_the_folders_and_follow_the_rule(tmp_path):
+    assert check_skill(skill(tmp_path, folder="bay-replan", name="replan"), TOOLS) == [
+        "bay-replan: its name is 'replan', not the folder's name."
+    ]
+    assert check_skill(skill(tmp_path, folder="Bay_Replan", name="Bay_Replan"), TOOLS) == [
+        "Bay_Replan: its name is not lowercase letters, digits and hyphens, at most 64 characters."
+    ]
+    long = "a" * 65
+    assert check_skill(skill(tmp_path, folder=long, name=long), TOOLS)[0].endswith("at most 64 characters.")
+
+
+@pytest.mark.parametrize(
+    ("description", "finding"),
+    [
+        ("", "it has no description."),
+        ("   ", "it has no description."),
+        ("Use when " + "x" * 1020, "its description is longer than 1024 characters."),
+        ("Re-plans bays.", "its description does not say when to use it."),
+    ],
+)
+def test_the_description_must_say_when_and_be_short(tmp_path, description, finding):
+    assert check_skill(skill(tmp_path, description=description), TOOLS) == [f"bay-replan: {finding}"]
+
+
+def test_every_file_the_skill_names_must_be_in_its_folder(tmp_path):
+    body = "Read `references/bays.md`, run `scripts/replan.py`, then read `references/bays.md` again."
+    folder = skill(tmp_path, body=body)
+    (folder / "references").mkdir()
+    (folder / "references" / "bays.md").write_text("Bays 1 to 8.\n", encoding="utf-8")
+    assert check_skill(folder, TOOLS) == ["bay-replan: it names scripts/replan.py, which is not in the folder."]
+
+
+def test_every_tool_the_skill_names_must_be_one_the_coordinator_may_call(tmp_path):
+    body = "Call mcp__planning__replan, then mcp__dock__decide and mcp__dock__decide again, then mcp__fleet__wipe."
+    assert check_skill(skill(tmp_path, body=body), TOOLS) == [
+        "bay-replan: it names mcp__dock__decide, which the coordinator may not call.",
+        "bay-replan: it names mcp__fleet__wipe, which the coordinator may not call.",
+    ]
+
+
+def test_a_plugin_needs_its_manifest_and_a_skill_and_every_folder_is_checked(tmp_path):
+    assert check_plugin(tmp_path, TOOLS) == [
+        "The plugin has no .claude-plugin/plugin.json.",
+        "The plugin has no skills.",
+    ]
+    shutil.copytree(DEPOT, tmp_path / "depot")
+    root = tmp_path / "depot"
+    skill(root / "skills", folder="z-last", name="z-last", description="Moves lorries.")
+    skill(root / "skills", folder="a-first", name="wrong")
+    assert check_plugin(root, TOOLS) == [
+        "a-first: its name is 'wrong', not the folder's name.",
+        "z-last: its description does not say when to use it.",
+    ]
+
+
+# The planning code, tested as code.
+
+
+@pytest.mark.parametrize(
+    ("booked_at", "late", "free", "expected"),
+    [
+        ("07:00", 40, {6: "07:30", 8: "08:10"}, Replan(6, "07:40", 0)),
+        ("07:00", 10, {6: "07:30"}, Replan(6, "07:30", 20)),
+        ("07:00", 0, {5: "06:00", 2: "06:30"}, Replan(2, "07:00", 0)),
+        ("23:30", 25, {4: "22:00"}, Replan(4, "23:55", 0)),
+    ],
+)
+def test_replan_on_known_cases(booked_at, late, free, expected):
+    assert replan(booked_at, late, free) == expected
+
+
+def test_replan_always_starts_as_early_as_any_bay_allows():
+    # A property, checked on many invented yards: no bay could start sooner, and the wait is the gap.
+    shuffle = random.Random(6)  # a fixed seed, so a failure can be repeated
+    for _ in range(300):
+        free = {bay: f"{shuffle.randint(5, 9):02d}:{shuffle.choice([0, 15, 30, 45]):02d}" for bay in range(1, 9)
+                if shuffle.random() < 0.5}  # fmt: skip
+        late, arrival = shuffle.randint(0, 180), minutes("07:00")
+        found = replan("07:00", late, free)
+        if not free:
+            assert found is None
+            continue
+        assert found is not None
+        best = min(max(arrival + late, minutes(time)) for time in free.values())
+        assert minutes(found.starts_at) == best and found.waits == best - arrival - late
+        assert found.bay == min(bay for bay, time in free.items() if max(arrival + late, minutes(time)) == best)
+
+
+def test_replan_refuses_a_negative_delay():
+    with pytest.raises(ValueError):
+        replan("07:00", -1, {6: "07:30"})
+
+
+# Recorded sessions: when the skill is chosen.
+
+
+def test_a_late_lorry_chooses_the_skill():
+    assert chosen_skills(play("late_lorry")) == ["bay-replan"]
+
+
+def test_a_routine_question_chooses_no_skill():
+    assert chosen_skills(play("routine_question")) == []
+
+
+def test_a_refused_skill_is_not_counted_as_chosen():
+    assert chosen_skills(play("wrong_skill")) == ["bay-replan"]
+
+
+def test_a_skill_call_with_no_result_is_not_counted():
+    messages = [m for m in play("late_lorry") if type(m).__name__ != "UserMessage"]
+    assert chosen_skills(messages) == []
+
+
+def test_the_checks_cover_every_combination_of_good_and_bad_fields(tmp_path):
+    # Two bad fields at once give both findings, in order.
+    for number, (bad_name, bad_description) in enumerate(itertools.product([False, True], repeat=2)):
+        root = tmp_path / str(number)
+        folder = skill(
+            root, name="other" if bad_name else "bay-replan", description="Plans." if bad_description else GOOD
+        )
+        expected = (["bay-replan: its name is 'other', not the folder's name."] if bad_name else []) + (
+            ["bay-replan: its description does not say when to use it."] if bad_description else []
+        )
+        assert check_skill(folder, TOOLS) == expected

@@ -77,4 +77,4 @@ explanation: >-
 - [Calling frontier models in production, step 5.6](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/58/README.md), one log line per model call
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project this course builds
 
-**Next:** Module 6, coming soon, gives the coordinator a narrow helper with its own context, a delay analyst, and the depot's bay re-plan procedure as an agent skill. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.
+**Next:** Module 6 gives the coordinator a narrow helper with its own context, a delay analyst, and the depot's bay re-plan procedure as an agent skill, starting with [step 6.1, Sub-agents](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/60/README.md).

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Testing a skill",
+  "description": "Keep a skill working the way a team keeps code working: a check of every skill folder in a plugin (its name, its description and every file and tool it names), the planning code tested as code, with known cases and a property, and recorded sessions that show when the coordinator chooses the skill and when it does not.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement check_skill, check_plugin and chosen_skills in main.py, then run the tests."
+}

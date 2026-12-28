@@ -95,6 +95,9 @@ LEARNER_FUNCTIONS = {
     "52": ["make_telematics_server", "full_name", "coordinator_options", "remote_dock_config", "describe"],
     "54": ["agent_line", "make_check_tool", "make_refuse_act", "make_record_outcome", "coordinator_options"],
     "56": ["build_graph", "sdk_trace", "graph_trace", "graph_cost"],
+    "60": ["delay_analyst", "coordinator_options", "analyst_run", "seen_by_coordinator"],
+    "62": ["replan", "skill_md", "write_skill", "coordinator_options"],
+    "64": ["check_skill", "check_plugin", "chosen_skills"],
 }
 
 
