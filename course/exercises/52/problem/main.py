@@ -78,8 +78,10 @@ def remote_dock_config(folder: Path, url: str, token: str) -> Path:
 
     The config goes into a new file in the same folder, made by tempfile.mkstemp, which only its owner can read and
     write (mode 0o600); then os.replace puts it in place of mcp.json, so whoever had an old mcp.json open never sees
-    the token. On a failure the new file is deleted. Pass the path as mcp_servers=str(path): a dict of servers would
-    put the token on Claude Code's command line. Returns the path.
+    the token. On a failure the new file is deleted. The mode is POSIX only: on Windows the file gets the folder's
+    access rules (ACL), and this function sets none, so keep the folder readable by the agent's account only.
+    Pass the path as mcp_servers=str(path): a dict of servers, or a string of JSON, would put the token on Claude
+    Code's command line. Returns the path.
     """
     raise NotImplementedError("Not implemented: remote_dock_config")
 

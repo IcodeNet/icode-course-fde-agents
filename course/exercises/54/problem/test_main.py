@@ -280,3 +280,5 @@ def test_a_hook_that_fails_refuses_the_call_instead_of_letting_it_through():
     assert "PreToolUse failed" in transport.events
     assert "call mcp__dock__decide" not in transport.events
     assert yard.bookings["BK-MID-004"].bay == 7
+    # The gap the lesson names: the server's audit trail holds no line for decide, and the broken log holds none.
+    assert [line["tool"] for line in audit.lines] == ["propose_move"]
