@@ -183,8 +183,8 @@ def deadline_check(yard: Yard, outbox: Outbox, audit: AuditLog, at: float) -> li
     - still for the depot (needs "dock:approve"): escalate. Send REGIONAL_MANAGER "<id> at <depot> waits for a
       decision: nobody decided in 15 minutes." (event "<id>:1:escalated"), write the audit line (SCHEDULER,
       "deadline_check", {"proposal_id": id}, "escalated", at) with the same event, then needs becomes REGIONAL_SCOPE
-      and decide_by becomes DEADLINE_SECONDS after the later of the old deadline and `at`, so a check that runs
-      late still gives the manager 15 minutes;
+      and decide_by becomes DEADLINE_SECONDS after `at`, the time of the check, so a check that runs late still
+      gives the manager 15 minutes;
     - already escalated: expire. Send COORDINATOR "<id> expired: nobody decided in 30 minutes. Propose again if it
       is still needed." (event "<id>:expired"), write the audit line with "expired" and the same event, then the
       status becomes "expired". Nothing moves.

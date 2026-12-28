@@ -22,13 +22,13 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** The analyst, the skill, approval and the deadline each worked alone, and nothing watched the clock on the Agent SDK's proposals.
 - **Our approach.** One set of options with the analyst, the skill and its planning tool, the two servers and the coordinator's own sign-in, `decide` and every built-in sub-agent type refused; a clock started on each new proposal with one notice to the depot; a deadline check that escalates to the regional transport manager after 15 minutes and expires the proposal after 30, notices and lines first and the change last; and an outcome for every run.
-- **In production?** Yes, with the deadline check on a scheduler that the customer's operations team watches, and its state in the dock system's own database, or in step 4.4's checkpointed LangGraph run, so that a restart loses nothing. Run it in the customer's environment ([course 7](https://github.com/IcodeNet/icode-course-fde-ship), coming soon, shows how).
+- **In production?** Yes, with the deadline check on a scheduler that the customer's operations team watches, and its state in the dock system's own database, or in step 4.4's checkpointed LangGraph run, so that a restart loses nothing. Run it in the customer's environment ([course 7](https://github.com/IcodeNet/icode-course-fde-ship) shows how).
 
 ### 7.4 · Tested end to end, and handed over
 
 - **The problem.** A handful of tests could not say whether the coordinator met the customer's criteria, and nothing checked the audit trail against what each run did.
 - **Our approach.** Thirty cases and recorded outputs in course 5's shape, read through the coordinator's own adapter; seven of them replayed live to show the code gives the recorded lines; the audit trail checked against every run; each criterion counted over its slice, with schema failures counted apart; and a handover that says what it does, what it does not, who owns what and how to test it.
-- **In production?** Yes. Record new cases from real mornings (with the drivers' names removed) as the set grows, run the gate on every change ([course 5](https://github.com/IcodeNet/icode-course-fde-evals), coming soon, builds it), and give the handover to the people who will own each part, in a meeting, not only as a file.
+- **In production?** Yes. Record new cases from real mornings (with the drivers' names removed) as the set grows, run the gate on every change ([course 5](https://github.com/IcodeNet/icode-course-fde-evals) builds it, from its Module 3, regression gates in CI), and give the handover to the people who will own each part, in a meeting, not only as a file.
 
 ## Check questions
 
@@ -85,7 +85,7 @@ explanation: >-
 ## Further reading
 
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project that starts from this capstone's solution
-- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals), coming soon: [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) has its gate read this capstone's cases and recorded outputs through the coordinator's adapter
+- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) has its capstone, which is being written, read this capstone's cases and recorded outputs through the coordinator's adapter
 - [MCP specification: resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources), how a client reads a resource and how a server reports an error reading one
 - [The Claude Agent SDK for Python](https://github.com/anthropics/claude-agent-sdk-python), pinned here at 0.2.205
 - [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals), for golden sets and measuring an agent over many questions

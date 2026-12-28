@@ -7,9 +7,10 @@ import dataclasses
 from typing import Any
 
 import pytest
-from claude_agent_sdk import ResultMessage
+from claude_agent_sdk import ProcessError, ResultError, ResultMessage
 from mcp import Client
 
+import coordinator
 from audit import AuditLog
 from brief import METRICS, NEEDS, SET_SIZE
 from coordinator import DEADLINE_SECONDS, REGIONAL_SCOPE, Outbox, Run, coordinate, deadline_check
@@ -34,6 +35,7 @@ from main import (
     output_line,
     read_jsonl,
 )
+from replay import RecordedClaudeCode
 from telematics import FEED
 
 T0 = 1_800_000_000.0  # 2027-01-15T08:00:00+00:00
@@ -250,6 +252,34 @@ def test_a_run_cut_off_by_its_limit_is_a_schema_failure_with_its_error():
     line = output_line(CASE["DC-017"], run, yard, audit.lines, COMMIT, "t", 1)
     assert (line["schema_valid"], line["error"], line["text"]) == (False, "error_max_turns", None)
     assert line["outcome"] == "proposed" and yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
+
+
+class StopsWithNoResult(RecordedClaudeCode):
+    """The recorded Claude Code, stopped after its first four turns the way a crashed program or a dropped
+    connection stops: with no result message. The SDK then raises ProcessError, and no ResultMessage comes."""
+
+    def __init__(self, session: dict[str, Any], options: Any) -> None:
+        super().__init__({**session, "turns": session["turns"][:4]}, options)  # late_lorry proposes at turn 4
+
+    async def _finish(self, subtype: str, turns: int, errors: list[str]) -> None:
+        await self._outbox.put(None)  # the stream ends, and no result message comes before it
+
+    async def read_messages(self) -> Any:
+        async for frame in super().read_messages():
+            yield frame
+        raise ProcessError("Claude Code stopped with no result", exit_code=1)
+
+
+def test_a_run_that_stops_with_no_result_is_raised_and_its_proposal_still_has_its_clock(monkeypatch):
+    # Step 7.3's coordinator, given: a run with no result is no Run, so it gives no output line, and the gate then
+    # refuses the set for the missing case. The proposal it made still waits for a person, with its clock.
+    monkeypatch.setattr(coordinator, "RecordedClaudeCode", StopsWithNoResult)
+    yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
+    with pytest.raises(ProcessError) as raised:
+        asyncio.run(coordinate("late_lorry", CASE["DC-001"]["input"]["prompt"], yard, audit, outbox, T0))
+    assert not isinstance(raised.value, ResultError)  # a crash, not an error result
+    assert yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
+    assert [to for to, _ in outbox.sent] == [coordinator.DEPOT_SUPERVISORS["DEP-MID"]]
 
 
 def test_a_successful_run_with_an_empty_reply_is_a_schema_failure():

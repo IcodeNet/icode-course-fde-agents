@@ -31,7 +31,7 @@ FLEET_SCOPE = "fleet:read"
 # The coordinator's grant on the two servers, and nothing more: read the fleet and the yard, and propose.
 COORDINATOR_SCOPES = "fleet:read dock:read dock:propose"
 LORRY = "telematics://lorries/{vehicle}"  # the resource of one lorry, by its vehicle id
-VEHICLE_PATTERN = r"^ACME-\d{3}$"
+VEHICLE_PATTERN = r"^ACME-[0-9]{3}$"  # [0-9], not \d: \d also matches the digits of other scripts
 VehicleId = Annotated[str, Field(pattern=VEHICLE_PATTERN, description="A lorry's vehicle id, such as ACME-104.")]
 # A text parameter is free-form unless its schema narrows it with one of these.
 NARROWED_BY = ("pattern", "enum", "const", "format")

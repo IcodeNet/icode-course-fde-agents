@@ -231,7 +231,8 @@ def test_the_resource_names_a_lorry_not_on_the_feed():
     )
 
 
-@pytest.mark.parametrize("vehicle", ["ACME-1%0Afoo", "ACME-" + "1" * 50, "acme-104"])
+# A new line (%0A in a URL), too many digits, lower case, and ACME-104 in Arabic-Indic digits, which \d would match.
+@pytest.mark.parametrize("vehicle", ["ACME-1%0Afoo", "ACME-" + "1" * 50, "acme-104", "ACME-\u0661\u0660\u0664"])
 def test_the_resource_refuses_a_vehicle_id_that_is_not_one_before_it_is_audited(vehicle):
     audit = AuditLog()
     assert read_error(telematics(audit), COORDINATOR, f"telematics://lorries/{vehicle}") == (
@@ -326,14 +327,24 @@ def test_a_refused_read_stops_before_the_dock_server_is_asked():
     assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
 
 
-def test_a_booking_at_another_depot_than_the_lorrys_is_refused_before_the_dock_server_is_asked():
+@pytest.mark.parametrize(
+    ("sign_in", "booking_id", "vehicle", "depot"),
+    [
+        (COORDINATOR, "BK-NW-004", "ACME-104", "DEP-MID"),  # a North West booking for a Midlands lorry
+        (NW_COORDINATOR, "BK-MID-004", "ACME-207", "DEP-NW"),  # and a Midlands booking for a North West lorry
+    ],
+    ids=["a DEP-NW booking for a DEP-MID lorry", "a DEP-MID booking for a DEP-NW lorry"],
+)
+def test_a_booking_at_another_depot_than_the_lorrys_is_refused_before_the_dock_server_is_asked(
+    sign_in, booking_id, vehicle, depot
+):
     audit = AuditLog()
 
     async def run() -> ReplanFacts:
-        signed_in(*COORDINATOR)
-        return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), "BK-NW-004", "ACME-104")
+        signed_in(*sign_in)
+        return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), booking_id, vehicle)
 
-    with pytest.raises(ToolError, match="BK-NW-004 is not at DEP-MID, where ACME-104 is heading."):
+    with pytest.raises(ToolError, match=f"{booking_id} is not at {depot}, where {vehicle} is heading."):
         asyncio.run(run())
     assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
 

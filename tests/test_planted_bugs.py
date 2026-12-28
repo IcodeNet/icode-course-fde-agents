@@ -1700,6 +1700,18 @@ PLANTED = [
         "        tools = (await client.list_tools()).tools",
     ),
     (
+        "72",
+        "a vehicle id in the digits of another script is taken",
+        'VEHICLE_PATTERN = r"^ACME-[0-9]{3}$"',
+        'VEHICLE_PATTERN = r"^ACME-\\d{3}$"',
+    ),
+    (
+        "72",
+        "a Midlands booking for a North West lorry is read",
+        '            if DEPOT_OF.get((booking_id.split("-") + ["", ""])[1]) != lorry.depot:',
+        '            if booking_id.startswith("BK-NW-") and lorry.depot == "DEP-MID":',
+    ),
+    (
         "74",
         "the analyst can propose",
         "        tools=list(READ_TOOLS),\n",
@@ -1797,6 +1809,19 @@ PLANTED = [
         "if False:",
     ),
     ("74", "an expired run is not called escalated", 'p.status in ("waiting", "expired")', 'p.status == "waiting"'),
+    (
+        "74",
+        "a run that stops with no result starts no clock",
+        "            raise\n    finally:\n",
+        "            raise\n    if True:\n",
+    ),
+    (
+        "74",
+        "an error result that reaches no message is kept as a run",
+        "        if not any(isinstance(message, ResultMessage) for message in messages):\n            raise\n",
+        "        pass\n",
+    ),
+    ("74", "any failure after a result is kept as a run", "    except ResultError:\n", "    except Exception:\n"),
     (
         "76",
         "tool calls are compared as a set",

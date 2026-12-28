@@ -6,9 +6,10 @@ import dataclasses
 from typing import Any
 
 import pytest
-from claude_agent_sdk import ResultMessage
+from claude_agent_sdk import ProcessError, ResultError, ResultMessage
 from mcp.server.mcpserver.exceptions import ToolError
 
+import main
 from access import Caller, Refused
 from audit import AuditLog
 from dock import propose, sample_yard
@@ -32,6 +33,7 @@ from main import (
     open_proposals,
     outcome_of,
 )
+from replay import RecordedClaudeCode
 from telematics import FEED
 from telematics_server import make_telematics_server
 
@@ -358,6 +360,64 @@ def test_a_run_cut_off_before_it_proposed_starts_no_clock():
     yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
     result = asyncio.run(coordinate("late_lorry", LATE, yard, audit, outbox, T0, max_turns=2))
     assert result.proposals == [] and outbox.sent == [] and outcome_of(yard, result.proposals) == "no_change"
+
+
+class StopsWithNoResult(RecordedClaudeCode):
+    """The recorded Claude Code, stopped after its first four turns the way a crashed program or a dropped
+    connection stops: with no result message. The SDK then raises ProcessError, and no ResultMessage comes."""
+
+    def __init__(self, session: dict[str, Any], options: Any) -> None:
+        super().__init__({**session, "turns": session["turns"][:4]}, options)  # late_lorry proposes at turn 4
+
+    async def _finish(self, subtype: str, turns: int, errors: list[str]) -> None:
+        await self._outbox.put(None)  # the stream ends, and no result message comes before it
+
+    async def read_messages(self) -> Any:
+        async for frame in super().read_messages():
+            yield frame
+        raise ProcessError("Claude Code stopped with no result", exit_code=1)
+
+
+def stops_with(messages: list[Any], error: Exception) -> Any:
+    """A query() that yields `messages`, then raises `error`, and runs no tool."""
+
+    async def query(**_: Any) -> Any:
+        for message in messages:
+            yield message
+        raise error
+
+    return query
+
+
+def test_a_run_that_stops_with_no_result_is_raised_and_its_proposal_still_has_its_clock(monkeypatch):
+    # The Agent SDK's docs: a process or connection failure yields no result message. So there is no Run to keep.
+    monkeypatch.setattr(main, "RecordedClaudeCode", StopsWithNoResult)
+    yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
+    with pytest.raises(ProcessError) as raised:
+        asyncio.run(coordinate("late_lorry", LATE, yard, audit, outbox, T0))
+    assert not isinstance(raised.value, ResultError)  # a crash, not an error result
+    assert yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
+    assert outbox.sent[0][0] == DEPOT_SUPERVISORS["DEP-MID"]
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS) == ["PR-0001"]
+
+
+def test_an_error_result_that_reaches_no_message_is_raised(monkeypatch):
+    # An error result can end a run before any message reaches the caller, as when Claude Code refuses to start: the
+    # SDK raises ResultError from its start-up request. With no ResultMessage there is no Run to keep.
+    error = ResultError("Claude Code returned an error result", data={"subtype": "error_during_execution"})
+    monkeypatch.setattr(main, "query", stops_with([], error))
+    with pytest.raises(ResultError):
+        asyncio.run(coordinate("late_lorry", LATE, sample_yard(), AuditLog(), Outbox(), T0))
+
+
+def test_a_failure_other_than_an_error_result_is_raised_even_after_a_result(monkeypatch):
+    # Only an error result (ResultError) is kept as a Run. A program that ends well and then fails is raised.
+    finished, *_ = run("routine_question")
+    error = ProcessError("Claude Code exited with an error after its result", exit_code=1)
+    monkeypatch.setattr(main, "query", stops_with(finished.messages, error))
+    with pytest.raises(ProcessError) as raised:
+        asyncio.run(coordinate("routine_question", LATE, sample_yard(), AuditLog(), Outbox(), T0))
+    assert not isinstance(raised.value, ResultError)
 
 
 def test_proposals_are_checked_in_order_of_id():
