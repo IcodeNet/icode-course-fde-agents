@@ -10,7 +10,7 @@ import jwt
 import pytest
 from pydantic import SecretStr
 
-from idp import ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE, TOKEN_URL, FakeIdP
+from idp import ACCESS_TOKEN_TYPE, SIGNING_KEY, TOKEN_EXCHANGE, TOKEN_URL, FakeIdP
 from main import (
     CLIENT_ID,
     ExchangeRefused,
@@ -131,7 +131,7 @@ def test_an_expired_person_token_cannot_be_exchanged():
     idp.clock = lambda: time.time() - 2 * 3600  # she signed in two hours ago, for an hour
     person_token = idp.person_token(*SUPERVISOR)
     idp.clock = time.time
-    with pytest.raises(ExchangeRefused, match=r"^The identity provider refused the exchange: invalid_grant\.$"):
+    with pytest.raises(ExchangeRefused, match=r"^The identity provider refused the exchange: invalid_request\.$"):
         swap(idp, manifests, secret, person_token)
 
 
@@ -143,8 +143,8 @@ def test_a_wrong_secret_is_refused():
 
 
 # Each fault plays a misconfigured identity provider: a scope too many, another person or none, no actor or an actor
-# that is not an object, a token signed with another key, for another system, for two systems, or one that outlives
-# the person's own token.
+# that is not an object, a token signed with another key, for another system, for two systems, one that outlives
+# the person's own token, or one from another issuer signed with the same key.
 FAULTS = [
     "wider",
     "other-subject",
@@ -155,6 +155,7 @@ FAULTS = [
     "other-audience",
     "two-audiences",
     "longer",
+    "other-issuer",
 ]
 
 
@@ -201,7 +202,7 @@ def test_the_coordinator_may_exchange_only_for_the_manifest_system():
             scopes=("tracker:read",),
             resource="https://tracker.acme-freight.example",
         )
-    assert str(raised.value) == "The identity provider refused the exchange: unauthorized_client."
+    assert str(raised.value) == "The identity provider refused the exchange: invalid_target."
 
 
 @pytest.mark.parametrize(
@@ -249,3 +250,33 @@ def test_a_200_with_no_token_in_it_is_refused(reply):
     assert str(raised.value) == (
         "The token is not for emp-2214 through acme-coordinator with manifests:read; not using it."
     )
+
+
+def test_a_subject_token_that_is_not_an_access_token_is_refused_with_invalid_request():
+    # An ID token says who signed in to an app; it is not an access token, so it cannot be exchanged.
+    secret, idp, manifests = world()
+    claims = jwt.decode(idp.person_token(*SUPERVISOR), options={"verify_signature": False})
+    id_token = jwt.encode(claims, SIGNING_KEY, algorithm="RS256", headers={"typ": "JWT"})
+    with pytest.raises(ExchangeRefused) as raised:
+        swap(idp, manifests, secret, id_token)
+    assert str(raised.value) == "The identity provider refused the exchange: invalid_request." and idp.issued == []
+
+
+def test_a_broken_basic_header_is_an_unknown_client():
+    _, idp, manifests = world()
+
+    async def go():
+        async with in_process(idp, manifests) as http:
+            return await http.post(TOKEN_URL, data={"grant_type": "client_credentials"},
+                                   headers={"Authorization": "Basic !!!not-base64"})  # fmt: skip
+
+    answer = asyncio.run(go())
+    assert (answer.status_code, answer.json()) == (401, {"error": "invalid_client"})
+
+
+def test_the_manifest_system_refuses_an_actor_that_is_not_an_object():
+    _, idp, manifests = world()
+    claims = {"iss": "https://login.acme-freight.example", "aud": MANIFESTS, "sub": "emp-2214",
+              "exp": int(time.time()) + 60, "scope": "manifests:read", "depot": "DEP-MID",
+              "act": "acme-coordinator"}  # fmt: skip
+    assert loads_with(idp, manifests, idp.sign(claims)).status_code == 401 and manifests.log == []

@@ -610,6 +610,42 @@ PLANTED = [
     ),
     (
         "34",
+        "the issuer of the new token is not checked",
+        "            audience=resource,\n            issuer=ISSUER,\n",
+        "            audience=resource,\n",
+    ),
+    (
+        "32",
+        "a 200 with no token in it crashes the fetch",
+        '        raise TokenRefused(f"The identity provider refused {CLIENT_ID}: no token in the answer.")\n',
+        "        pass\n",
+    ),
+    (
+        "32",
+        "any refusal is retried with a new token",
+        "    if answer.status_code == 401:\n",
+        "    if answer.status_code >= 400:\n",
+    ),
+    (
+        "32",
+        "the token is sent to any url",
+        '    if url != source.resource and not url.startswith(source.resource + "/"):\n',
+        "    if False:\n",
+    ),
+    (
+        "36",
+        "metadata on another host is fetched",
+        '    if not url.startswith(f"https://{host}/"):\n',
+        "    if False:\n",
+    ),
+    (
+        "36",
+        "metadata that cannot be read crashes discovery",
+        "    if answer.status_code != 200 or not isinstance(body, dict):\n        raise unreadable\n",
+        "",
+    ),
+    (
+        "34",
         "the signature of the new token is not checked",
         '            options={"require": REQUIRED_CLAIMS},\n        )\n    except jwt.PyJWTError',
         '            options={"require": REQUIRED_CLAIMS, "verify_signature": False},\n        )\n    except jwt.PyJWTError',

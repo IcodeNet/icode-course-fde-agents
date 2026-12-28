@@ -55,5 +55,8 @@ class ManifestsApi:
             return JSONResponse({"error": "invalid_token"}, status_code=401)
         if "manifests:read" not in str(claims.get("scope", "")).split():
             return JSONResponse({"error": "insufficient_scope"}, status_code=403)
-        self.log.append({"sub": claims["sub"], "act": (claims.get("act") or {}).get("sub")})
+        act = claims.get("act")
+        if act is not None and not isinstance(act, dict):  # RFC 8693's actor is an object; anything else is refused
+            return JSONResponse({"error": "invalid_token"}, status_code=401)
+        self.log.append({"sub": claims["sub"], "act": act.get("sub") if act else None})
         return JSONResponse([load for load in LOADS if load["depot"] == claims.get("depot")])

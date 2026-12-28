@@ -118,6 +118,57 @@ def test_a_401_that_does_not_point_to_metadata_is_a_problem():
         asyncio.run(go())
 
 
+PROTECTED = httpx2.Response(
+    401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://dock.acme-freight.example/.well-known/x"'}
+)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        httpx2.Response(200, text="<html>Not here</html>"),
+        httpx2.Response(404, json={"error": "not_found"}),
+        httpx2.Response(200, json=[DOCK]),
+        httpx2.Response(200, json={"authorization_servers": [ISSUER]}),
+        httpx2.Response(200, json={"resource": DOCK, "authorization_servers": ISSUER}),
+    ],
+)
+def test_metadata_that_cannot_be_read_is_a_problem(metadata):
+    def answer(request):
+        return PROTECTED if request.method == "POST" else metadata
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(answer)) as http:
+            await discover(http, DOCK)
+
+    with pytest.raises(Exception) as raised:  # a crash on the reply is a bug too
+        asyncio.run(go())
+    assert isinstance(raised.value, SignInProblem)
+    assert str(raised.value) == f"{DOCK}'s metadata could not be read."
+
+
+def test_metadata_on_another_host_is_not_fetched():
+    # A server could point the client at an internal address, such as a cloud machine's own metadata service.
+    fetched: list[str] = []
+
+    def answer(request):
+        if request.method == "POST":
+            return httpx2.Response(
+                401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://169.254.169.254/x"'}
+            )
+        fetched.append(str(request.url))
+        return httpx2.Response(200, json={})
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(answer)) as http:
+            await discover(http, DOCK)
+
+    with pytest.raises(SignInProblem) as raised:
+        asyncio.run(go())
+    assert str(raised.value) == f"{DOCK} points to metadata on another host, 169.254.169.254."
+    assert fetched == []
+
+
 # preflight
 
 

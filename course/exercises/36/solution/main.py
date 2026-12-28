@@ -16,7 +16,7 @@ import httpx2
 from mcp import Client
 from mcp.client.oauth import ClientCredentialsAuth
 from mcp.client.streamable_http import streamable_http_client
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr, ValidationError
 from starlette.applications import Starlette
 
 from idp import ISSUER, FakeIdP
@@ -46,7 +46,12 @@ async def discover(http: httpx2.AsyncClient, server_url: str) -> Discovered:
       answered <status> without a token, so it is not protected.").
     - The 401's WWW-Authenticate header holds resource_metadata="<url>". With none, SignInProblem("<server_url> does
       not say where its metadata is.").
+    - That url must be on the server's own host (https://<the same host>/...); otherwise SignInProblem("<server_url>
+      points to metadata on another host, <that url's host>."), and nothing is fetched there.
     - GET that url; its JSON gives resource, authorization_servers and scopes_supported (an empty list if missing).
+      Any status but 200, a body that is not a JSON object, or a resource that is not a string or
+      authorization_servers that is not a list of strings: SignInProblem("<server_url>'s metadata could not be
+      read.").
     """
     first = await http.post(server_url, json={})
     if first.status_code != 401:
@@ -56,12 +61,25 @@ async def discover(http: httpx2.AsyncClient, server_url: str) -> Discovered:
     if marker not in header:
         raise SignInProblem(f"{server_url} does not say where its metadata is.")
     url = header.split(marker, 1)[1].split('"', 1)[0]
-    body = (await http.get(url)).json()
-    return Discovered(
-        resource=body["resource"],
-        authorization_servers=body["authorization_servers"],
-        scopes_supported=body.get("scopes_supported", []),
-    )
+    host = server_url.split("/")[2]
+    if not url.startswith(f"https://{host}/"):
+        raise SignInProblem(f"{server_url} points to metadata on another host, {url.split('/')[2]}.")
+    unreadable = SignInProblem(f"{server_url}'s metadata could not be read.")
+    answer = await http.get(url)
+    try:
+        body = answer.json()
+    except ValueError as error:
+        raise unreadable from error
+    if answer.status_code != 200 or not isinstance(body, dict):
+        raise unreadable
+    try:
+        return Discovered(
+            resource=body["resource"],
+            authorization_servers=body["authorization_servers"],
+            scopes_supported=body.get("scopes_supported", []),
+        )
+    except (KeyError, ValidationError) as error:
+        raise unreadable from error
 
 
 def preflight(found: Discovered, server_url: str, needed: list[str]) -> list[str]:

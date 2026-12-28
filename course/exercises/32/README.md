@@ -24,7 +24,7 @@ The answer holds `access_token`, `expires_in` (seconds) and the `scope` granted.
 
 **Keep the token, with a margin.** A token is good for five minutes here. Asking for a new one before every request doubles the requests and puts load on the identity provider; keeping one past its expiry gets every request refused. `still_good` keeps the token until 60 seconds before it expires (`MARGIN_SECONDS`), so no request leaves with a token that dies on the way, and a clock that is a little off does not matter. A token that lives less than the margin is never still good, so every call would fetch a new one; a team whose identity provider issues such short tokens sets a smaller margin. The given `TokenSource` uses `still_good` and `fetch_token` to hand out the current token, and holds a lock, so calls made at the same time wait for one fetch instead of each asking the identity provider.
 
-**One retry on 401.** A token can stop working before it expires: the identity provider can withdraw it, or the system can have rotated its keys. The system then answers **401** (unauthorized). `call` forgets the token it sent, gets a new one, and tries once more. It names the token it forgets, so a late 401 for an old token cannot throw away a new one that another call has fetched meanwhile. A second 401 is returned as it is: it means the problem is not the token, and a loop that asks for token after token would hammer both systems.
+**One retry on 401.** A token can stop working before it expires: the identity provider can withdraw it, or the system can have rotated its keys. The system then answers **401** (unauthorized). `call` forgets the token it sent, gets a new one, and tries once more. It names the token it forgets, so a late 401 for an old token cannot throw away a new one that another call has fetched meanwhile. A second 401 is returned as it is: it means the problem is not the token, and a loop that asks for token after token would hammer both systems. Any other refusal, such as a 403 (a missing scope) or a 500, is returned at once: a new token cannot fix it. And `call` sends the token only to the system it is for: a URL elsewhere raises `WrongSystem` before any token is fetched.
 
 **Never logged.** The only log line is "Got a token for <system>, valid for <seconds> s". A test runs the whole flow, a withdrawn token and a retry included, with every logger at its most detailed level, and checks that neither the secret nor any token appears: not the withdrawn token, and not the one that replaced it.
 
@@ -92,7 +92,7 @@ explanation: >-
 - `still_good(token, now)`: whether to keep a token.
 - `call(http, source, url)`: a request with the token, and one retry on 401.
 
-Mistakes the tests catch: the secret in the form, in the form as well as the header, or in an error; a crash on an error reply that is not JSON; no margin before the expiry, no retry on 401, a retry that never stops, and a token in a log line.
+Mistakes the tests catch: the secret in the form, in the form as well as the header, or in an error; a crash on an error reply that is not JSON; a crash on a 200 with no token in it; no margin before the expiry, no retry on 401, a retry on an answer a new token cannot fix (a 403 or a 500), a retry that never stops, a token sent to another system, and a token in a log line.
 
 Press **Run tests**. Red at the start is normal.
 

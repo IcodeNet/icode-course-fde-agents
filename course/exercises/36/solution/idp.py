@@ -17,10 +17,14 @@ gives an access token, so a server can tell it from other kinds of token.
 
 Being registered is not enough to exchange a person's token: `exchanges` says which program may exchange a token
 issued for the coordinator, and for which systems (RFC 8693 leaves that choice to the identity provider). Any other
-program, or another system, gets unauthorized_client.
+program gets unauthorized_client, and a listed program asking for a system not on its list gets invalid_target.
+A subject token that is not a good access token for the coordinator (wrong type, signature, issuer or audience, or
+expired) gets invalid_request, as RFC 8693 section 2.2.2 asks.
 """
 
 import base64
+import binascii
+import hmac
 import itertools
 import time
 from collections.abc import Callable
@@ -98,7 +102,10 @@ class FakeIdP:
     - "no-actor" leaves out who acts for the person; "actor-as-text" gives act as a plain string, not an object;
     - "other-key" signs it with another key; "other-audience" makes it for the dock server; "two-audiences" makes it
       for the system asked for and the dock server;
-    - "longer" makes it outlive the person's own token by an hour.
+    - "longer" makes it outlive the person's own token by an hour;
+    - "other-issuer" names another identity provider as its issuer, signed with the same key: some providers sign
+      for many issuers (such as a cloud directory with many organisations) with one key, so only the issuer check
+      tells such a token apart.
     """
 
     def __init__(
@@ -157,12 +164,17 @@ class FakeIdP:
         """The client id of a program whose secret matches, or None."""
         header = request.headers.get("authorization", "")
         if header.startswith("Basic "):
-            client_id, _, secret = base64.b64decode(header[6:]).decode("utf-8").partition(":")
+            try:
+                decoded = base64.b64decode(header[6:], validate=True).decode("utf-8")
+            except (binascii.Error, UnicodeDecodeError):  # a broken header proves nothing
+                return None
+            client_id, _, secret = decoded.partition(":")
             client_id, secret = unquote(client_id), unquote(secret)
         else:
             client_id, secret = str(form.get("client_id", "")), str(form.get("client_secret", ""))
         registered = self.clients.get(client_id)
-        return client_id if registered is not None and registered[0] == secret else None
+        # compare_digest takes as long for a near miss as for a far one, so timing gives nothing away
+        return client_id if registered is not None and hmac.compare_digest(registered[0], secret) else None
 
     async def token(self, request: Request) -> JSONResponse:
         form = await request.form()
@@ -191,21 +203,26 @@ class FakeIdP:
         elif form.get("grant_type") == TOKEN_EXCHANGE:
             if form.get("subject_token_type") != ACCESS_TOKEN_TYPE:
                 return oauth_error("invalid_request")
-            if resource not in self.exchanges.get(client_id, set()):
-                return oauth_error("unauthorized_client")  # registered, but not allowed to act for people here
+            if client_id not in self.exchanges:
+                return oauth_error("unauthorized_client")  # registered, but not allowed to act for people
+            if resource not in self.exchanges[client_id]:
+                return oauth_error("invalid_target")  # allowed to act for people, but not at this system
+            subject = str(form.get("subject_token", ""))
             try:
+                if jwt.get_unverified_header(subject).get("typ") != ACCESS_TOKEN_JWT:
+                    return oauth_error("invalid_request")  # an ID token or another kind is not an access token
                 person = jwt.decode(
-                    str(form.get("subject_token", "")),
+                    subject,
                     PUBLIC_KEY,
                     algorithms=["RS256"],
                     audience=COORDINATOR_API,
                     issuer=ISSUER,
-                    options={"verify_exp": False},
+                    options={"verify_exp": False, "require": REQUIRED_CLAIMS},  # expiry: by this clock, below
                 )
             except jwt.PyJWTError:
-                return oauth_error("invalid_grant")
-            if person["exp"] <= now:
-                return oauth_error("invalid_grant")
+                return oauth_error("invalid_request")
+            if int(person["exp"]) <= now:
+                return oauth_error("invalid_request")
             held = set(str(person["scope"]).split())
             if not set(scopes) <= held & RESOURCES[resource]:
                 return oauth_error("invalid_scope")
@@ -250,4 +267,6 @@ class FakeIdP:
             changes["aud"] = [resource, DOCK_MCP]
         if "longer" in self.faults:
             changes["exp"] = person_exp + 3600
+        if "other-issuer" in self.faults:
+            changes["iss"] = "https://login.other.example"
         return changes

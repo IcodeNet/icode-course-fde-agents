@@ -16,7 +16,7 @@ import httpx2
 from mcp import Client
 from mcp.client.oauth import ClientCredentialsAuth
 from mcp.client.streamable_http import streamable_http_client
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr, ValidationError
 from starlette.applications import Starlette
 
 from idp import ISSUER, FakeIdP
@@ -46,7 +46,12 @@ async def discover(http: httpx2.AsyncClient, server_url: str) -> Discovered:
       answered <status> without a token, so it is not protected.").
     - The 401's WWW-Authenticate header holds resource_metadata="<url>". With none, SignInProblem("<server_url> does
       not say where its metadata is.").
+    - That url must be on the server's own host (https://<the same host>/...); otherwise SignInProblem("<server_url>
+      points to metadata on another host, <that url's host>."), and nothing is fetched there.
     - GET that url; its JSON gives resource, authorization_servers and scopes_supported (an empty list if missing).
+      Any status but 200, a body that is not a JSON object, or a resource that is not a string or
+      authorization_servers that is not a list of strings: SignInProblem("<server_url>'s metadata could not be
+      read.").
     """
     raise NotImplementedError("Not implemented: discover")
 

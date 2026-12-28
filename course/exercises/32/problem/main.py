@@ -32,6 +32,10 @@ class TokenRefused(Exception):
     """The identity provider would not give a token."""
 
 
+class WrongSystem(Exception):
+    """A call to a URL that is not on the system the token is for."""
+
+
 class CachedToken(BaseModel):
     """A token and when it expires. SecretStr shows "**********" when printed or logged, never the token."""
 
@@ -69,6 +73,8 @@ async def fetch_token(
     only letters, digits, "-" and "_", which form-encoding leaves as they are. A secret with other characters would
     need urllib.parse.quote(value, safe="") first.
     - Any status but 200: TokenRefused("The identity provider refused acme-coordinator: <error_of(answer)>.").
+    - 200 whose body is not a JSON object with a string access_token, a whole number expires_in and a string scope:
+      TokenRefused("The identity provider refused acme-coordinator: no token in the answer.").
     - 200: CachedToken with the access_token, expires_at now + expires_in, and the answer's scope; then log at INFO
       "Got a token for <resource>, valid for <expires_in> s" (never the token or the secret).
     """
@@ -118,8 +124,11 @@ class TokenSource:
 
 async def call(http: httpx2.AsyncClient, source: TokenSource, url: str) -> httpx2.Response:
     """GET `url` with "Authorization: Bearer <source.token()>". On a 401, forget the token that was sent
-    (source.forget(token)), get a new one and try once more. Return the last answer, whatever it is: a second 401 is
-    not retried again."""
+    (source.forget(token)), get a new one and try once more. Any other answer, a 403 or a 500 included, is returned
+    as it is: a new token cannot fix it. A second 401 is not retried again.
+
+    A url that is not source.resource or under it (source.resource + "/...") raises WrongSystem("<url> is not on
+    <source.resource>, so its token is not sent there."), before any token is fetched or sent."""
     raise NotImplementedError("Not implemented: call")
 
 

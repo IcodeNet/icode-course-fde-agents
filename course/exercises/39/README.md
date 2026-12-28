@@ -21,7 +21,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 3.3 · Acting for a user
 
 - **The problem.** Passing the supervisor's own token on is forbidden token passthrough, and giving the agent the right on its own account lets it see more than she may.
-- **Our approach.** Token exchange (RFC 8693): her token in, a token out that names her (`sub`) and the coordinator acting for her (`act`), for the manifest system only, with only `manifests:read`, and never outliving her own. The coordinator refuses a token that is not what it asked for: a bad signature, another or a second audience, another person, no actor, an extra scope or a later expiry. The identity provider lets only the coordinator exchange her token, and only for the manifest system, so a registered program cannot act for her by mistake (the confused deputy).
+- **Our approach.** Token exchange (RFC 8693): her token in, a token out that names her (`sub`) and the coordinator acting for her (`act`), for the manifest system only, with only `manifests:read`, and never outliving her own. The coordinator refuses a token that is not what it asked for: a bad signature, another issuer, another or a second audience, another person, no actor, an extra scope or a later expiry. The identity provider lets only the coordinator exchange her token, and only for the manifest system, so a registered program cannot act for her by mistake (the confused deputy).
 - **In production?** Yes, where the identity provider supports token exchange; agree the fallback with the security team where it does not. An expiry limits access but does not end it at sign-out: keep exchanged tokens short-lived, or use token introspection where access must end at once.
 
 ### 3.4 · An MCP client that signs in

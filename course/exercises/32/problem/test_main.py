@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from idp import CLIENT_CREDENTIALS, TOKEN_SECONDS, TOKEN_URL, FakeIdP
+from idp import CLIENT_CREDENTIALS, ISSUER, TOKEN_SECONDS, TOKEN_URL, FakeIdP
 from main import (
     CLIENT_ID,
     MARGIN_SECONDS,
@@ -19,6 +19,7 @@ from main import (
     MissingSecret,
     TokenRefused,
     TokenSource,
+    WrongSystem,
     call,
     client_secret,
     fetch_token,
@@ -326,3 +327,71 @@ def test_a_401_forgets_the_token_that_was_sent():
             return sent
 
     assert forgotten == [run(go())]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx2.Response(200, json={}),
+        httpx2.Response(200, json=["a-token"]),
+        httpx2.Response(200, json={"access_token": "t", "expires_in": "300", "scope": "tracker:read"}),
+        httpx2.Response(200, text="<html>Signed in</html>"),
+    ],
+)
+def test_a_200_with_no_token_in_it_is_refused(reply):
+    secret = SecretStr(secrets.token_urlsafe(24))
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: reply)) as http:
+            await fetch_token(http, secret, TRACKER, ["tracker:read"], T0)
+
+    with pytest.raises(Exception) as raised:  # a crash on the reply is a bug too
+        run(go())
+    assert isinstance(raised.value, TokenRefused)
+    assert str(raised.value) == "The identity provider refused acme-coordinator: no token in the answer."
+
+
+@pytest.mark.parametrize("status", [403, 500])
+def test_an_answer_a_new_token_cannot_fix_is_not_retried(status):
+    secret, clock, idp, _ = world()
+    seen: list[str] = []
+
+    def tracker(request):
+        seen.append(request.headers["authorization"])
+        return httpx2.Response(status, json={"error": "insufficient_scope" if status == 403 else "server_error"})
+
+    async def go():
+        mounts = {ISSUER: httpx2.ASGITransport(app=idp.app), TRACKER: httpx2.MockTransport(tracker)}
+        async with httpx2.AsyncClient(mounts=mounts) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            return await call(http, source, LATE_URL)
+
+    assert run(go()).status_code == status and len(seen) == 1 and len(idp.requests) == 1
+
+
+def test_the_token_goes_only_to_the_system_it_is_for():
+    secret, clock, idp, tracker = world()
+    elsewhere: list[str] = []  # a host that only looks like the tracker's, played in the test, never the network
+
+    def record(request):
+        elsewhere.append(request.headers.get("authorization", ""))
+        return httpx2.Response(200, json=[])
+
+    async def go():
+        mounts = {
+            ISSUER: httpx2.ASGITransport(app=idp.app),
+            TRACKER: httpx2.ASGITransport(app=tracker.app),
+            "https://tracker.acme-freight.example.evil.example": httpx2.MockTransport(record),
+        }
+        async with httpx2.AsyncClient(mounts=mounts) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            await call(http, source, "https://tracker.acme-freight.example.evil.example/lorries/late")
+
+    with pytest.raises(WrongSystem) as raised:
+        run(go())
+    assert elsewhere == []
+    assert str(raised.value) == (
+        "https://tracker.acme-freight.example.evil.example/lorries/late is not on "
+        "https://tracker.acme-freight.example, so its token is not sent there."
+    )
+    assert idp.requests == [] and tracker.seen == 0
