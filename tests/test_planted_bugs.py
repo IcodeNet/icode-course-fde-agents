@@ -1678,8 +1678,14 @@ PLANTED = [
     (
         "72",
         "a driver in an output is not reported",
-        "        if '\"driver\"' in json.dumps(tool.output_schema or {}):",
+        '        if "driver" in property_names(tool.output_schema or {}):',
         "        if False:",
+    ),
+    (
+        "72",
+        "the word driver anywhere in the output schema is reported",
+        '        if "driver" in property_names(tool.output_schema or {}):',
+        "        if \"'driver'\" in str(tool.output_schema or {}):",
     ),
     (
         "72",
@@ -1882,6 +1888,25 @@ PLANTED = [
         '    written = output["text"] or ""',
     ),
     ("76", "criteria with findings are counted", "    if findings:\n", "    if False:\n"),
+    (
+        "76",
+        "a proposal for another booking at the expected bay passes",
+        '        "bay": (fields.get("booking_id"), fields.get("bay"))\n        == (expected["fields"].get("booking_id"), expected["fields"].get("bay")),',
+        '        "bay": fields.get("bay") == expected["fields"].get("bay"),',
+    ),
+    (
+        "76",
+        "the reported outcome is trusted over the case's recorded decision",
+        '    approved = output["outcome"] == "approved" and case["input"]["supervisor"] == "approve"',
+        '    approved = output["outcome"] == "approved"',
+    ),
+    ("76", "a rejection counts for a move", '            and line["arguments"].get("decision") == "approve"\n', ""),
+    (
+        "76",
+        "a case id given twice is counted twice",
+        '        if case["id"] in ids:\n            raise ValueError(f"Two cases {case[\'id\']}.")\n',
+        "",
+    ),
     ("76", "outputs of two commits are mixed", "    if len(commits) > 1:", "    if False:"),
     (
         "76",

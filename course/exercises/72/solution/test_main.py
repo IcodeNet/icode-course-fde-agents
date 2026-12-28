@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from mcp import Client
@@ -417,6 +417,35 @@ def test_a_careless_servers_listing_is_questioned_tool_by_tool():
         "where takes any text in vehicle.",
         "where can return a driver's name.",
     ]
+
+
+class Shift(BaseModel):
+    role: Literal["driver", "planner"]  # the word "driver" as a value, not a property
+
+
+class Crew(BaseModel):
+    shift: Shift
+    lead: Leaky  # a nested model: its "driver" property is in the schema's "$defs"
+
+
+def roles_server() -> MCPServer:
+    server = MCPServer("roles", log_level="WARNING")
+
+    @server.tool(name="shift", annotations=ToolAnnotations(read_only_hint=True))
+    async def shift() -> Shift:
+        """Today's shift."""
+        return Shift(role="planner")
+
+    @server.tool(name="crew", annotations=ToolAnnotations(read_only_hint=True))
+    async def crew() -> Crew:
+        """Today's crew."""
+        return Crew(shift=Shift(role="planner"), lead=Leaky(vehicle="ACME-104", driver="A. Driver"))
+
+    return server
+
+
+def test_driver_as_a_value_is_no_finding_and_a_nested_driver_property_is():
+    assert asyncio.run(listing_findings(roles_server(), read_only=True)) == ["crew can return a driver's name."]
 
 
 def test_a_tool_that_changes_something_is_fine_where_changes_are_allowed():

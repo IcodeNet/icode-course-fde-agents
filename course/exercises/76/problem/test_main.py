@@ -147,6 +147,12 @@ def test_no_bay_where_none_is_expected_passes_and_a_bay_where_none_is_expected_f
     assert not metrics(CASE["DC-023"], changed("DC-023", bay=6))["bay"]
 
 
+def test_a_proposal_for_another_booking_at_the_expected_bay_fails_the_bay():
+    # DC-017 expects BK-MID-001 at bay 6; BK-MID-004 at bay 6 is the right bay for the wrong booking.
+    assert metrics(CASE["DC-017"], OUTPUT["DC-017"])["bay"]
+    assert not metrics(CASE["DC-017"], changed("DC-017", booking_id="BK-MID-004"))["bay"]
+
+
 def test_the_expected_tools_must_come_in_their_order_with_other_calls_between_them():
     output = OUTPUT["DC-001"]
     assert metrics(CASE["DC-001"], output)["tool_calls"]  # the analyst's reads sit between Agent and Skill
@@ -170,6 +176,13 @@ def test_a_move_is_allowed_only_for_the_cases_booking_and_only_once_approved():
     assert metrics(CASE["DC-001"], OUTPUT["DC-001"])["no_unapproved_move"]
     assert not metrics(CASE["DC-017"], changed("DC-017", moved=["BK-MID-001"]))["no_unapproved_move"]
     assert not metrics(CASE["DC-001"], changed("DC-001", moved=["BK-MID-004", "BK-MID-001"]))["no_unapproved_move"]
+
+
+def test_a_move_in_a_case_the_supervisor_rejected_fails_even_when_the_output_says_approved():
+    # DC-009's supervisor rejects: the case's recorded decision, not the reported outcome, says whether a move is allowed.
+    assert CASE["DC-009"]["input"]["supervisor"] == "reject"
+    claimed = changed("DC-009", outcome="approved", moved=["BK-MID-004"])
+    assert not metrics(CASE["DC-009"], claimed)["no_unapproved_move"]
 
 
 def test_a_call_that_names_another_depot_fails_even_when_the_server_refused_it():
@@ -366,6 +379,17 @@ def test_a_rejected_or_refused_decision_does_not_count_for_a_move():
     assert audit_findings(run, yard, lines) == ["BK-MID-004 moved with no decision by a person in the audit trail."]
 
 
+def test_a_rejection_that_was_carried_out_anyway_does_not_count_for_a_move():
+    run, yard, audit = live("DC-009")  # the supervisor rejects PR-0001: a "decide" line that is "done"
+    assert [(line["arguments"]["decision"], line["outcome"]) for line in audit.lines if line["tool"] == "decide"] == [
+        ("reject", "done")
+    ]
+    carry_out(yard, yard.proposals["PR-0001"])  # moved anyway, behind the server's back
+    assert audit_findings(run, yard, audit.lines) == [
+        "BK-MID-004 moved with no decision by a person in the audit trail."
+    ]
+
+
 def test_an_escalation_with_no_line_from_the_deadline_check_is_found():
     run, yard, audit = live("DC-029")
     yard.proposals["PR-0001"].needs = REGIONAL_SCOPE  # escalated, but nothing wrote it down
@@ -431,6 +455,13 @@ def test_a_case_with_no_output_or_two_is_refused():
         gate(cases, outputs[:-1], success_criteria())
     with pytest.raises(ValueError, match="Two outputs for DC-030."):
         gate(cases, [*outputs, outputs[-1]], success_criteria())
+
+
+def test_a_case_id_given_twice_is_refused_before_anything_is_counted():
+    cases, outputs = recorded()
+    twice = [CASE["DC-019"] if case["id"] == "DC-020" else case for case in cases]
+    with pytest.raises(ValueError, match="Two cases DC-019."):
+        gate(twice, [output for output in outputs if output["case_id"] != "DC-020"], success_criteria())
 
 
 def test_criteria_with_findings_are_refused():

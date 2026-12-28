@@ -274,6 +274,31 @@ def test_after_the_escalation_the_supervisor_is_refused_and_the_manager_decides(
     assert yard.bookings["BK-MID-004"].bay == 6 and outcome_of(yard, ["PR-0001"]) == "approved"
 
 
+def test_a_decision_at_the_deadline_is_refused_whichever_runs_first():
+    # At decide_by the deadline check counts the proposal as due, so the supervisor's decision is late too.
+    yard, outbox, audit = opened()
+    with pytest.raises(ToolError, match="PR-0001 passed its deadline"):
+        decide(yard, "PR-0001", "approve", SUPERVISOR, T0 + DEADLINE_SECONDS)
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS) == ["PR-0001"]
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_a_stale_proposal_is_refused_and_never_moves_the_booking():
+    # Two proposals for BK-MID-004, both made at version 1. Once one is approved, the other describes a yard that
+    # has gone: it would move the booking from where it is now, not from the bay it names.
+    yard = sample_yard()
+    waiting_proposal(yard)  # PR-0001: bay 7 to bay 6
+    propose(yard, "BK-MID-004", 8, "acme-coordinator", "acme-coordinator", at=T0)  # PR-0002: bay 7 to bay 8
+    outbox = Outbox()
+    open_proposals(yard, outbox, ["PR-0001", "PR-0002"], T0)
+    decide(yard, "PR-0002", "approve", SUPERVISOR, T0 + 60)
+    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0001 was proposed. Propose again."):
+        decide(yard, "PR-0001", "approve", SUPERVISOR, T0 + 120)
+    booking, stale = yard.bookings["BK-MID-004"], yard.proposals["PR-0001"]
+    assert (booking.bay, booking.version) == (8, 2)
+    assert (stale.status, stale.decided_by) == ("waiting", None)  # nothing written: its deadline still runs
+
+
 def test_after_thirty_minutes_with_no_decision_the_proposal_expires_and_nothing_moves():
     yard, outbox, audit = opened()
     deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS)

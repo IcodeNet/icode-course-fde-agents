@@ -7,7 +7,6 @@ puts it. Run it with `python main.py`.
 """
 
 import asyncio
-import json
 import re
 import time
 from collections.abc import Callable, Mapping
@@ -111,6 +110,22 @@ def free_form(schema: Mapping[str, Any]) -> list[str]:
     )
 
 
+def property_names(schema: Any) -> set[str]:
+    """Every property name anywhere in a JSON schema: the keys of each "properties" mapping, in nested objects,
+    lists and "$defs" too. A value such as "driver" in an "enum" or a description is not a property. Given."""
+    names: set[str] = set()
+    if isinstance(schema, Mapping):
+        properties = schema.get("properties")
+        if isinstance(properties, Mapping):
+            names |= set(properties)
+        for value in schema.values():
+            names |= property_names(value)
+    elif isinstance(schema, list):
+        for value in schema:
+            names |= property_names(value)
+    return names
+
+
 async def listing_findings(server: MCPServer, read_only: bool = False) -> list[str]:
     """What a security team would question in a server's listing, read through Client(server), tool by tool in name
     order, and for each tool in this order:
@@ -119,7 +134,7 @@ async def listing_findings(server: MCPServer, read_only: bool = False) -> list[s
       destructive_hint is set; otherwise, on a server that should only read (read_only), "<tool> can change
       something, on a server that only reads." when read_only_hint is not True;
     - "<tool> takes any text in <parameter>." for each free_form parameter of its input schema;
-    - "<tool> can return a driver's name." when its output schema has a property "driver" anywhere in it.
+    - "<tool> can return a driver's name." when "driver" is one of the property_names of its output schema.
     """
     raise NotImplementedError("Not implemented: listing_findings")
 
