@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The coordinator",
+  "description": "Put the course together in one Agent SDK coordinator over the two servers: the delay analyst as its sub-agent, the depot's bay re-plan skill with its planning tool, a proposal for the depot's supervisors with a 15-minute deadline, and the deadline check that escalates to the regional transport manager, then expires the proposal.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement delay_analyst, coordinator_options, open_proposals, deadline_check and outcome_of in main.py, then run the tests."
+}

@@ -73,4 +73,4 @@ explanation: >-
 - [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals), for measuring whether an agent chooses the right helper or skill over many questions
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project this course builds
 
-**Next:** Module 7, coming soon, is the capstone: the acme-freight depot and fleet coordinator, tested end to end and handed over. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.
+**Next:** Module 7 is the capstone: the acme-freight depot and fleet coordinator, from the customer's brief to a tested handover. It starts with [step 7.1, the brief and the success criteria](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/70/README.md).

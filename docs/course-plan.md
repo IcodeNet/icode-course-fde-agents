@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 6 are written; Module 7 follows this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Every module is written, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -129,16 +129,16 @@ Module 5's agent does every job in one context. This module gives it a narrow he
 | 6.3 | `64` | Testing a skill | `check_skill` and `check_plugin` (a front matter that is valid YAML, name, description, no key that grants tools or adds hooks, no shell command run as it loads, every backticked span that looks like a file path (it contains a `/` or ends in `.something`, and no `(`, which marks a tool call), which must stay inside its folder, the tools it names, and no plugin part the depot does not expect), the planning code tested with known cases and a property, and `chosen_skills` on recorded sessions where the skill is and is not chosen |
 | 6.4 | `69` | Recap | |
 
-### Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator
+### Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator (written)
 
-The capstone's solution is the starting point of the portfolio repository [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), which links back to this course.
+Module 6 leaves every part of the coordinator working on its own, and nobody has said what "working" means to the customer. This module puts the parts together for Acme Freight, from the brief to the handover. The capstone's solution is the starting point of the portfolio repository [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), which links back to this course.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 7.1 | `70` | The brief and the success criteria | The engagement's brief: a motorway delay, a late trunking lorry, bays to re-plan; success criteria written as tests |
-| 7.2 | `72` | Two servers | Telematics (lorry positions and arrival estimates, read-only resources and tools) and the dock schedule (reads and proposals), each secured with scopes |
-| 7.3 | `74` | The coordinator | An agent with the delay analyst as a sub-agent, the bay re-plan skill, a proposal for the supervisor, and escalation after 15 minutes |
-| 7.4 | `76` | Tested end to end, and handed over | About 30 recorded runs, written in course 5's `cases.jsonl` and `outputs.jsonl` shape, with the adapter fields `name`, `outcomes` and `metrics`, and `tool_calls`, `fields`, `schema_valid`, `commit`, `trace_id`, `usage` and `latency_ms`; outcomes include `proposed`, `approved`, `rejected`, `escalated` and `no_change`. The audit trail is checked, and a written handover goes to the customer's team |
+| 7.1 | `70` | The brief and the success criteria | The engagement's brief (a motorway delay, a late trunking lorry, bays to re-plan) as seven needs; `at_risk` (the bookings whose lorry will miss its slot, from the booked and expected times, with the depot's 15-minute grace); `success_criteria` (C1 to C7, one per need, each with its metrics, its slice of cases and a bar in whole cases, every case for a need that must hold every time); `criteria_findings` and `meets` (a bar is written for a set of one size) |
+| 7.2 | `72` | Two servers | `make_telematics_server` (lorry positions and arrival estimates: `lorry_eta` and `late_lorries`, read-only, and the resource `telematics://lorries/{vehicle}`, behind `fleet:read` and the caller's depot, the scope checked before the feed, no driver in any result, a resource refusal raised as `ResourceError`, an audit line with the vehicle for every call) beside step 4.1's dock schedule server (reads and proposals); `replan_facts` through both; `listing_findings` (no hints, a change on a read-only server, free-form text, a driver in an output) |
+| 7.3 | `74` | The coordinator | `delay_analyst` and `coordinator_options` (the delay analyst as a sub-agent, the bay re-plan skill and its planning tool, the two servers, `decide` and every built-in sub-agent type refused); `open_proposals` (a 15-minute clock and one notice per proposal); `deadline_check` (escalation to the regional transport manager after 15 minutes and expiry after 30, notices and lines first, the change last); `outcome_of` |
+| 7.4 | `76` | Tested end to end, and handed over | 30 recorded runs in course 5's `cases.jsonl` and `outputs.jsonl` shape, with the adapter fields `name`, `outcomes` and `metrics`, and `tool_calls`, `fields`, `schema_valid`, `commit`, `trace_id`, `usage` and `latency_ms`; outcomes `proposed`, `approved`, `rejected`, `escalated` and `no_change`. `metrics` (eight, one per entry of step 7.1's list), `output_line` (from a live replay, equal to the recorded line for seven cases), `audit_findings` (the audit trail checked against each run), `gate` (each criterion over its slice, schema failures counted apart) and `handover` (the written handover for the customer's team) |
 | 7.5 | `79` | Recap | |
 
 ## Ends with
@@ -181,7 +181,10 @@ Each lesson names the existing lesson it builds on, or says "new". LC is [LangCh
 | 6.1 Sub-agents | LC 11 (a supervisor with subgraphs) | Sub-agents in the Agent SDK, with their own context |
 | 6.2 Agent skills | new | |
 | 6.3 Testing a skill | new | |
-| 7 Capstone | everything above | Logistics 2 |
+| 7.1 The brief and the success criteria | Step 0.1 (a grant agreed before any code); the draft opening in course 5's plan (criteria with bars in whole cases) | Needs and criteria from one customer's brief, checked before any run |
+| 7.2 Two servers | Steps 1.1, 1.3, 2.3 and 2.4 (tools, resources, scopes, audit); step 0.2 (a review through the protocol) | A second system as its own server, a resource's refusal, a listing reviewed for a security team |
+| 7.3 The coordinator | Steps 4.4, 5.2, 6.1 and 6.2 | The parts in one Agent SDK run, and the deadline kept on the proposals for a run that has ended |
+| 7.4 Tested end to end, and handed over | The case and output shape in course 5's plan; step 2.4 (the audit trail) | Live replays that give the recorded lines, the audit trail checked against each run, a written handover |
 
 ## Libraries
 
@@ -194,9 +197,9 @@ Each lesson names the existing lesson it builds on, or says "new". LC is [LangCh
 | `httpx2` | from `mcp` | Module 1, step 1.4 (the dock system's API) |
 | `PyJWT` and `cryptography` | from `mcp` | Module 2 (signed tokens in tests), Module 3 (the pretend identity provider) |
 | `starlette` | from `mcp` | Module 3 (the pretend identity provider and APIs, served in-process) |
-| `langgraph` | 1.3.6 | Module 4, step 4.4, and Modules 5 and 7 |
-| `langchain`, `langchain-core` | `langchain-core` from `langgraph`; `langchain` to pin when a module uses it | Modules 5 and 7 |
-| `claude-agent-sdk` | 0.2.205, which carries Claude Code 2.1.358 | Modules 5 to 7 |
+| `langgraph` | 1.3.6 | Module 4, step 4.4, and Module 5, step 5.4 |
+| `langchain`, `langchain-core` | `langchain-core` from `langgraph`; `langchain` not needed: no step imports it | Module 4, step 4.4 (`langchain-core`) |
+| `claude-agent-sdk` | 0.2.205, which carries Claude Code 2.1.358 | Modules 5 to 7 (steps 7.3 and 7.4 in Module 7) |
 | `anthropic` | not needed: no step plays a model through it | |
 
 Each module adds the libraries it uses when it is written, in `pyproject.toml` and `requirements.lock`.
@@ -223,6 +226,7 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - An error raised inside `async with Client(...)` leaves the block inside an `ExceptionGroup`, which can hold groups.
 - Module 3: `ClientCredentialsAuth` gets one token per server with the client credentials grant, sends the server's address as `resource`, reuses the token for later calls, and asks only the issuer it is given, even when the server's metadata names another; an auth made for one server refuses to send anything to another (`OAuthError`, wrong server); a wrong secret fails with `OAuthError` and reaches no tool.
 - Module 4: `ctx.elicit` works in memory under `mode="legacy"` (2025-11-25) and fails with `NoBackChannelError` under 2026-07-28; a resolver that returns `Elicit(...)` asks under both, its parameter is not in the tool's input schema, and under 2026-07-28 it runs once to ask and once more on the retried call; a client with no elicitation callback declares no elicitation.
+- Module 7: a resource template that raises anything but `ResourceError`, a `ToolError` included, reaches the client only as "Error creating resource from template <uri>"; a `ResourceError` reaches it in its own words.
 - Module 4, checked against langgraph 1.3.6: a paused run carries on in a new compiled graph with the same checkpointer; a node runs again from its start on resume; `durability` is "sync", "async" or "exit", and the default is "async".
 - Module 5, checked against claude-agent-sdk 0.2.205 without starting Claude Code: it carries Claude Code 2.1.358 and accepts mcp 2; `query` takes a `transport` with six methods, and its `testing` package holds only a session-store check; the six permission modes; the options become command-line flags, and a dict of `mcp_servers` puts each server's headers on the command line while a path does not; `create_sdk_mcp_server` gives a low-level MCP `Server`, and mcp 2.4.1's `MCPServer` keeps one in `_lowlevel_server`; an allowed tool and `"bypassPermissions"` each make the SDK warn that `can_use_tool` is shadowed; `HookMatcher(on_failure="block")`. The steps' own tests check, through the SDK: the arguments of an in-process tool are checked against its schema before it runs; an error result is followed by `ResultError`. What Claude Code itself does between the model's replies is modelled by `replay.py` from the SDK's docstrings, and the lessons say so: the order of hooks, rules and the callback; a `PreToolUse` hook asked even for a tool that is out of view; an MCP error result sent to `PostToolUseFailure` (step 5.3's hook writes "failed" for an error flag on `PostToolUse` too); how `max_turns` counts a turn; whether a deny rule holds under `"bypassPermissions"`; and whether an administrator's managed settings apply with `setting_sources=[]`; the pages of the SDK's documentation on claude.com could not be fetched while the module was written.
 
@@ -230,7 +234,7 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 
 - **A skill's arithmetic as a tool, not a script.** The plan for step 6.2 says a script does the arithmetic. Claude Code runs a skill's scripts with its `Bash` tool, and the coordinator has no shell, so the code is served as an in-process tool that the skill tells the model to call, and step 6.3 tests it as code.
 
-- **Python, not TypeScript, and no Temporal.** The logistics portfolio describes the coordinator with TypeScript MCP servers and a Temporal workflow. The track's rule is that every course is Python, so the servers are Python, and the durable pause with its 15-minute escalation uses LangGraph's checkpoints and interrupts (LC 9 and 10). Temporal is not taught here; course 7 can name it as further reading.
+- **Python, not TypeScript, and no Temporal.** The logistics portfolio describes the coordinator with TypeScript MCP servers and a Temporal workflow. The track's rule is that every course is Python, so the servers are Python, and the durable pause with its 15-minute escalation uses LangGraph's checkpoints and interrupts (LC 9 and 10) in step 4.4. In the capstone the Agent SDK's run ends once it has proposed, so the deadline check reads the proposals the dock server holds (their `needs` and `decide_by`), the same rule with the yard as its record. Temporal is not taught here; course 7 can name it as further reading.
 - **mcp 2.x.** LC 12 teaches mcp 1.x's `FastMCP`. This course uses the current major release, so a learner coming from LC 12 meets `MCPServer` and `Client` instead; step 0.2 and step 1.1 say so.
 
 ## Check the plan

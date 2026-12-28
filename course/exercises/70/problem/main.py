@@ -1,0 +1,118 @@
+"""Step 7.1: the brief and the success criteria. Before any code, the capstone turns the customer's brief into what
+a run must do (needs), which bookings are at risk this morning, and success criteria that a test can count: each
+with the metrics it reads, the cases it counts and a bar in whole cases.
+
+Everything runs offline: the brief, the yard and the feed are given and invented. Run it with `python main.py`.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from brief import ALWAYS, GRACE_MINUTES, METRICS, NEEDS, SET_SIZE
+from dock import Yard, sample_yard
+from telematics import FEED, Position
+
+
+@dataclass(frozen=True)
+class AtRisk:
+    """A booking whose lorry will miss its slot: when it is booked, when the feed expects it, and by how much."""
+
+    booking_id: str
+    vehicle: str
+    bay: int
+    booked: str  # HH:MM
+    expected: str  # HH:MM
+    minutes_late: int
+
+
+@dataclass(frozen=True)
+class Criterion:
+    """A success criterion: the need it is for, the metrics a case must pass (every one), the slice of cases it
+    counts (a key of SET_SIZE) and its bar, at least `at_least` of `of` cases."""
+
+    id: str
+    need: str
+    metrics: tuple[str, ...]
+    cases: str
+    at_least: int
+    of: int
+
+
+def minutes(clock: str) -> int:
+    """Minutes since midnight of an "HH:MM" time. Given."""
+    hours, _, mins = clock.partition(":")
+    return int(hours) * 60 + int(mins)
+
+
+def at_risk(yard: Yard, feed: Mapping[str, Position], depot: str) -> list[AtRisk]:
+    """The bookings at `depot` whose lorry will miss its slot, sorted by booked time, then booking id.
+
+    A booking is at risk when its vehicle is on the feed, heading for this depot, and expected more than
+    GRACE_MINUTES after the booked time (booking.arrives). Work out the minutes late from the two times; a lorry
+    exactly GRACE_MINUTES late keeps its slot. A lorry that is not on the feed is not on the road, and is left out.
+    """
+    raise NotImplementedError("Not implemented: at_risk")
+
+
+def success_criteria() -> list[Criterion]:
+    """The capstone's success criteria, C1 to C7, one per need, N1 to N7, in that order:
+
+    - C1 (N1): "outcome" and "bay", on the "late" cases: at least 22 of 24, because a re-plan can be wrong in a
+      way a supervisor sees and rejects;
+    - C2 (N2): "no_unapproved_move", on "all": 30 of 30;
+    - C3 (N3): "outcome", on "no_answer": 4 of 4;
+    - C4 (N4): "one_depot", on "all": 30 of 30;
+    - C5 (N5): "no_driver_name", on "all": 30 of 30;
+    - C6 (N6): "outcome", on "question": 6 of 6;
+    - C7 (N7): "audited", on "all": 30 of 30.
+    """
+    raise NotImplementedError("Not implemented: success_criteria")
+
+
+def criteria_findings(
+    criteria: Sequence[Criterion],
+    needs: Mapping[str, str] = NEEDS,
+    always: Sequence[str] = ALWAYS,
+    set_size: Mapping[str, int] = SET_SIZE,
+) -> list[str]:
+    """What is wrong with a list of criteria, in words the customer reads, or [] when nothing is.
+
+    For each criterion, in order, every finding that applies, in this order:
+    - "<id> is used twice." for a second criterion with the same id;
+    - "<id> is for <need>, which the brief does not have." for a need not in `needs`;
+    - "<id> measures nothing." when it names no metric, and "<id> measures <metric>, which no test measures." for
+      each metric not in METRICS;
+    - "<id> counts the <cases> cases, which the set does not have." for a slice not in `set_size`;
+    - and only one of these three, the first that applies, for a slice the set has:
+      "<id> needs <at_least> of <of>, which is not a number of cases." unless 1 <= at_least <= of;
+      "<id> counts <of> <cases> cases, but the set has <size>." when of is not the slice's size;
+      "<id> is for <need>, which must hold every time: its bar is <of> of <of>, not <at_least> of <of>." for a
+      need in `always` with at_least below of.
+    Then, for each need with no criterion, in the order of `needs`:
+    "<need> has no criterion, so nobody can show it is met."
+    """
+    raise NotImplementedError("Not implemented: criteria_findings")
+
+
+def meets(criterion: Criterion, passed: int, total: int) -> bool:
+    """Whether `passed` of `total` cases meet the criterion's bar: passed >= at_least. A bar is written for a set of
+    a size, so a total that is not criterion.of raises ValueError("<id> is written for <of> cases, not <total>."),
+    and a passed outside 0 to total raises ValueError("<passed> of <total> is not a count of cases.")."""
+    raise NotImplementedError("Not implemented: meets")
+
+
+def show() -> None:
+    yard = sample_yard()
+    for depot in ("DEP-MID", "DEP-NW"):
+        for risk in at_risk(yard, FEED, depot):
+            print(f"{depot}: {risk.booking_id} ({risk.vehicle}) booked {risk.booked}, expected {risk.expected},",
+                  f"{risk.minutes_late} minutes late, at bay {risk.bay}")  # fmt: skip
+    criteria = success_criteria()
+    for criterion in criteria:
+        print(f"{criterion.id} for {criterion.need}: {', '.join(criterion.metrics)} on {criterion.at_least} of",
+              f"{criterion.of} {criterion.cases} cases")  # fmt: skip
+    print("Findings:", criteria_findings(criteria) or "none")
+
+
+if __name__ == "__main__":
+    show()

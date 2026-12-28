@@ -180,6 +180,37 @@ def test_a_resource_error_reaches_the_client_as_its_message_step_1_3():
     assert with_module_1(work) == "No depot DEP-SOUTH."
 
 
+def test_a_resource_template_hides_any_error_but_a_resource_error_step_7_2():
+    # Step 7.2's telematics resource raises ResourceError with the refusal's words, because a ToolError (and so a
+    # Refused) from a resource template reaches the client only as "Error creating resource from template ...".
+    from mcp.server.mcpserver.exceptions import ResourceError, ToolError
+    from mcp.shared.exceptions import MCPError
+
+    server = MCPServer("acme-resource-facts", log_level="CRITICAL")
+
+    @server.resource("facts://refused/{vehicle}")
+    async def refused(vehicle: str) -> str:
+        raise ToolError(f"Your sign-in may not see {vehicle}.")
+
+    @server.resource("facts://reported/{vehicle}")
+    async def reported(vehicle: str) -> str:
+        raise ResourceError(f"Your sign-in may not see {vehicle}.")
+
+    async def read(uri: str) -> str:
+        async with Client(server) as client:
+            try:
+                await client.read_resource(uri)
+            except MCPError as error:
+                return str(error)
+        return ""
+
+    assert (
+        asyncio.run(read("facts://refused/ACME-207"))
+        == "Error creating resource from template facts://refused/ACME-207"
+    )
+    assert asyncio.run(read("facts://reported/ACME-207")) == "Your sign-in may not see ACME-207."
+
+
 def test_a_prompt_argument_that_breaks_its_type_is_refused_step_1_3():
     from mcp.shared.exceptions import MCPError
 

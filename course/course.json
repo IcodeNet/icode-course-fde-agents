@@ -292,6 +292,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-07-capstone",
+      "title": "Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator",
+      "exercises": [
+        {
+          "id": "brief-and-criteria",
+          "title": "The brief and the success criteria",
+          "steps": [
+            "70"
+          ]
+        },
+        {
+          "id": "two-servers",
+          "title": "Two servers",
+          "steps": [
+            "72"
+          ]
+        },
+        {
+          "id": "the-coordinator",
+          "title": "The coordinator",
+          "steps": [
+            "74"
+          ]
+        },
+        {
+          "id": "end-to-end-handover",
+          "title": "Tested end to end, and handed over",
+          "steps": [
+            "76"
+          ]
+        },
+        {
+          "id": "module-07-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "79"
+          ]
+        }
+      ]
     }
   ]
 }

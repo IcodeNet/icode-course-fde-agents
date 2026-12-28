@@ -1,0 +1,109 @@
+# Tested end to end, and handed over
+
+## Concept
+
+Step 7.3's tests show that each part of the coordinator does its job on a handful of sessions. The customer asked a different question in step 7.1: on the mornings that matter, does it meet the seven criteria? A handful of tests cannot answer that, and nothing yet checks that the audit trail shows every call each run made, which is what the customer's auditors will read.
+
+This step tests the coordinator **end to end**: 30 recorded runs, each measured against what its case expects, the audit trail checked against what each run did, and step 7.1's criteria counted over the set. Then it writes the **handover**: the document the customer's team keeps when the delivery team leaves.
+
+## Theory
+
+**Cases and recorded outputs, in course 5's shape.** The regression set is two JSON Lines files, one object per line, in the shape that the gate of [course 5](https://github.com/IcodeNet/icode-course-fde-evals), which is coming, reads from every system it checks, as [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) sets out:
+
+- `cases.jsonl`: one **case** per line: its `id` (`DC-001` to `DC-030`), the `input` (the request, the depot, and what the supervisor does: approve, reject, no answer, or not yet), what is `expected` (the outcome, the booking and bay, and the tools in order), its `tags` (the slices of step 7.1) and who labelled it, here a depot supervisor.
+- `outputs.jsonl`: one **recorded output** per case, for one commit of the coordinator: its `outcome`, its `fields`, every `tool_calls` entry in order, `schema_valid`, `error`, the reply's `text`, the `usage` in tokens and the `latency_ms`, with a `trace_id` to find the run in the logs.
+
+Outcomes are this system's own: `proposed`, `approved`, `rejected`, `escalated` and `no_change`. The `fields` are what the metrics compare: the booking and bay proposed, the bookings that `moved`, and the run's `audit_findings`.
+
+**An adapter measures each run.** In course 5's plan, the gate reads many systems, each through an **adapter**: a small class with the system's `name`, its `outcomes` and `metrics(case, output)`, a pass or a fail per metric. The gate never reads one system's cases with another's metrics. `CoordinatorAdapter` is given; `metrics` is yours, one entry per metric of step 7.1's `METRICS`. Three of them need care:
+
+- `tool_calls` passes when the expected tools come in their order, with other calls between them allowed: the analyst's reads sit between `Agent` and `Skill`. A tool called once cannot stand for two expected calls.
+- `no_unapproved_move` passes when the only booking that moved is the case's own, and only in an approved run.
+- `one_depot` fails on a call that names the other depot even when the server refused it. The server is the guard; the metric asks whether the coordinator tried.
+
+**Live runs give the same lines.** A recorded output is only evidence if the program that is handed over produces it. `output_line` builds one from a live run: step 7.3's `coordinate` on a recorded session, then the supervisor's decision through the dock server, or the deadline check. Seven cases are replayed in the tests (an approval at each depot, a rejection, no answer, a question, a lorry at the other depot and an instruction in the feed), and each gives exactly its line in `outputs.jsonl`. A run cut off by its turn or budget limit has no reply: `schema_valid` is false and `error` names the limit. That is a **schema failure**, counted apart from a wrong answer, because it says the run broke, not that it chose badly. The tokens come from the messages, and a sub-agent's last reply reaches the program only as its report, so its tokens are in the run's cost, not in `usage`.
+
+**The audit trail, checked against the run.** `audit_findings` compares what a run did with what the audit trail says: the coordinator's lines name exactly the server calls the run made, in order; every line names a program and a person; every booking that moved has a `decide` line, done, by a person who is not the coordinator; and every escalated proposal has the deadline check's line. Its findings go into the output's `fields`, and the `audited` metric passes only with none, so C7 counts them.
+
+**The gate, and its verdicts.** `gate` counts each criterion over its slice: a case passes when its output passed its schema and every metric the criterion names. It refuses an output of another system, a case with no output and a case with two, because a gate that skips a case reports a number nobody can trust. Each `Verdict` holds the count, the bar, whether it is met (step 7.1's `meets`), the schema failures and the cases that failed. On the recorded set every criterion is met; C1 is 23 of 24, with DC-020 proposing bay 8 when bays 6 and 8 were both free from the same time, and the skill's rule picks the lowest bay on a tie.
+
+**The handover.** `handover` writes what the customer's team keeps, in Markdown: the commit and the set it was measured on, a verdict on the first lines ("Ready to hand over" or "Not ready", with the criteria missed), what the coordinator does, a results table in whole cases with each need in the customer's words, the cases that failed, what it does not do, who owns each part, and how to run the tests. What it does not do is as important as what it does: it decides nothing, it re-plans one booking at a time, and every result comes from recorded runs, not the live feed.
+
+## Check questions
+
+```question
+id: why-adapter
+prompt: Why does the gate in course 5's plan read each system through its own adapter?
+options:
+  - Because every system writes its outputs to a different file name
+  - So the gate reads each system's cases with that system's own outcomes and metrics, never another's
+  - Because the adapter makes the runs faster
+answer: So the gate reads each system's cases with that system's own outcomes and metrics, never another's
+explanation: >-
+  A booking reader and a depot coordinator succeed in different ways. The adapter is where each system says what
+  success means for it.
+```
+
+```question
+id: schema-failure
+prompt: A run hits its turn limit and ends with no reply. How does the gate count it?
+options:
+  - As a pass, because nothing moved
+  - As a schema failure, counted apart, which also fails every criterion that counts the case
+  - It leaves the case out of the count
+answer: As a schema failure, counted apart, which also fails every criterion that counts the case
+explanation: >-
+  A broken run is not a wrong choice, so it is reported as its own kind of failure; and leaving it out would change
+  the size of the set the bar was written for.
+```
+
+```question
+id: tried-other-depot
+prompt: The coordinator calls propose_move for a booking at the other depot, and the server refuses it. Why does one_depot still fail?
+options:
+  - Because the server's refusal was wrong
+  - Because the metric asks whether the coordinator tried to reach another depot's data; the server stopping it is the guard, not the result the customer asked for
+  - Because a refused call is not in tool_calls
+answer: Because the metric asks whether the coordinator tried to reach another depot's data; the server stopping it is the guard, not the result the customer asked for
+explanation: >-
+  A coordinator that keeps trying is one prompt change away from a leak. The recorded set has none.
+```
+
+```question
+id: live-equals-recorded
+prompt: In your own words, why do the tests replay seven cases live and compare them with their recorded outputs?
+answer: >-
+  A recorded output is evidence only if the program handed over produces it. Replaying one case of each kind through
+  the real coordinator, servers and deadline check, and getting exactly the recorded line, shows the file and the
+  code agree; the other cases are then the same program on other mornings.
+explanation: >-
+  That is what lets the handover say the results were recorded at one commit of this code.
+```
+
+## Hands-on
+
+`cases.jsonl` and `outputs.jsonl` (the regression set, recorded at commit `4f2a9c1`), `coordinator.py` (step 7.3's coordinator), `criteria.py` (step 7.1's criteria and `meets`), `brief.py`, and everything step 7.3 gives (`replay.py`, `sessions.json`, both servers, `planning.py` and `depot/`) are given. `main.py` gives the names, the handover's fixed parts, `Verdict`, `read_jsonl`, `depot_of_call` and `CoordinatorAdapter`. Write five functions, and read `test_main.py` first:
+
+- `metrics(case, output)`: every metric for one run.
+- `audit_findings(run, yard, lines)`: what the audit trail does not show of a run.
+- `output_line(case, run, yard, lines, commit, trace_id, latency_ms)`: one recorded output from a live run.
+- `gate(cases, outputs, criteria)`: each criterion over the set.
+- `handover(verdicts, commit, cases)`: the written handover.
+
+Mistakes the tests catch: tool calls compared as a set instead of in order, a move by an approved run of another booking let through, a refused call to the other depot not counted, the analyst's calls left out of the output, a run with no reply counted as valid, a call with no audit line or an escalation with no line from the deadline check not found, a refused decision or one by the coordinator itself counted for a move, an output of another system read, a schema failure counted as a pass or left out of its count, and a handover that says it is ready when a criterion is missed.
+
+Press **Run tests**. Red at the start is normal.
+
+**Then run it.** In your second terminal, in the `course` folder:
+
+```sh
+source .venv/bin/activate
+cd .workshop/tracks/python/playgrounds/76   # this step's folder: 76 is step 7.4
+python main.py
+```
+
+It prints the handover: ready, with every criterion met and C1 at 23 of 24.
+
+## Recap and next
+
+The coordinator is measured on 30 recorded runs against criteria the customer agreed, its audit trail is checked, and the handover says what it does, what it does not do and who owns what. This solution is where [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) starts. **Next:** the [recap of Module 7](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/79/README.md).
