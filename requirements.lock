@@ -8,6 +8,7 @@ anyio==4.16.0 \
     --hash=sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb \
     --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
     # via
+    #   claude-agent-sdk
     #   httpx
     #   httpx2
     #   langsmith
@@ -363,6 +364,14 @@ charset-normalizer==3.5.3 \
     --hash=sha256:fcb17f1d40c38912a2cdb56ea47aadac3527cd0b06fe24f3a0c4896febbea063 \
     --hash=sha256:fd0341b9dea133d187d7c5a2cd7e21ae6449a7b68ea8c2454f9cf77def11ec1b
     # via requests
+claude-agent-sdk==0.2.205 \
+    --hash=sha256:54c62ab2fca0ba1ecb5c6b90949e2bd67a0de24390534252a5170a984974ffa8 \
+    --hash=sha256:6dd393ba1486fdaf1570f74bff1e582f03502d6466f4503899c8249633f7dbb6 \
+    --hash=sha256:93705641da3be6169cd3320677a9fede05d81e3ca188e613d7d6de4c4b46ba8c \
+    --hash=sha256:c6e9fb6d6eac3a9b5486aac2e7f34ee13807b5022f869f77199752b62e2f1ade \
+    --hash=sha256:d444f2eb02c3af346aed5b34b4631778f4dca2527e5d670125b43efc876391da \
+    --hash=sha256:fb5b4c846c4eed689276bf4971dacd98370640384d4079b747a36ddb6c471bc1
+    # via icode-course-fde-agents (pyproject.toml)
 click==8.5.1 ; sys_platform != 'emscripten' \
     --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 \
     --hash=sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4
@@ -498,7 +507,9 @@ jsonpointer==3.13 \
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
-    # via mcp
+    # via
+    #   claude-agent-sdk
+    #   mcp
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe \
     --hash=sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d
@@ -667,7 +678,9 @@ librt==0.17.0 ; platform_python_implementation != 'PyPy' \
 mcp==2.4.1 \
     --hash=sha256:172d0b4eca9ec477363d66482792d4f94fffed40d63983403bf4ed9d179f0681 \
     --hash=sha256:9617ceb4193b1f6600c38749a71a5ec707fbc1201f8ae5bff2d951252eb5030d
-    # via icode-course-fde-agents (pyproject.toml)
+    # via
+    #   icode-course-fde-agents (pyproject.toml)
+    #   claude-agent-sdk
 mcp-types==2.4.1 \
     --hash=sha256:330e190ecf6bf41386cf101fd275545f68479887c2c44d622658d749b367295a \
     --hash=sha256:7de6ba58ee5448a5609e7b78781c84bea90d6dbf624eaee0f62ff1adc8be8f3a
@@ -1292,7 +1305,9 @@ ruff==0.17.8 \
 sniffio==1.3.1 \
     --hash=sha256:2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2 \
     --hash=sha256:f4324edc670a0f49750a81b895f35c3adb843cca46f0530f79fc1babb23789dc
-    # via langsmith
+    # via
+    #   claude-agent-sdk
+    #   langsmith
 sse-starlette==4.0.4 \
     --hash=sha256:9e4527f9aa94b8ed73c41ebec1dc7be34c8558d03b3088a0dc4fa06b8b1853ca \
     --hash=sha256:bad1511af5b5033d067df6d9d45d3bb5158e31439d269eb9f6fd4ddd8e40a288

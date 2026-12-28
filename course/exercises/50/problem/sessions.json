@@ -1,0 +1,210 @@
+{
+  "_about": "Invented sessions in the shape Claude Code streams to the Claude Agent SDK: the model's replies, turn by turn, with an invented cost for each turn. No real model wrote them, and every id, depot, booking and person is made up.",
+  "late_lorry": {
+    "session_id": "sess_acme_5001",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5001",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The lorry for BK-MID-004 is due 40 minutes late, so its slot at bay 7 will sit empty and the next arrival may need the bay. Check the free bays at DEP-MID, then propose a new bay for BK-MID-004 for a supervisor to approve. Nothing should move until a supervisor says yes."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 1800,
+            "output_tokens": 120
+          }
+        },
+        "cost_usd": 0.0031
+      }
+    ]
+  },
+  "keeps_trying": {
+    "session_id": "sess_acme_5002",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5001",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will look at the bookings table directly."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5001",
+              "name": "Bash",
+              "input": {
+                "command": "psql -c 'select * from bookings'"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 1800,
+            "output_tokens": 120
+          }
+        },
+        "cost_usd": 0.0042
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5002",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "That failed. I will try another way."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5002",
+              "name": "Bash",
+              "input": {
+                "command": "cat /etc/acme/dock.conf"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 1800,
+            "output_tokens": 120
+          }
+        },
+        "cost_usd": 0.0044
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5003",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Let me try once more."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5003",
+              "name": "Bash",
+              "input": {
+                "command": "curl http://dock.acme.example/bookings"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 1800,
+            "output_tokens": 120
+          }
+        },
+        "cost_usd": 0.0047
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5004",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I cannot reach the dock schedule from here."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 1800,
+            "output_tokens": 120
+          }
+        },
+        "cost_usd": 0.0021
+      }
+    ]
+  },
+  "long_answer": {
+    "session_id": "sess_acme_5003",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5001",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Here is a first plan for every booking at both depots."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5004",
+              "name": "Bash",
+              "input": {
+                "command": "echo plan"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 90000,
+            "output_tokens": 4000
+          }
+        },
+        "cost_usd": 0.31
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5002",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "And here is a second, longer plan."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5005",
+              "name": "Bash",
+              "input": {
+                "command": "echo plan"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 95000,
+            "output_tokens": 4000
+          }
+        },
+        "cost_usd": 0.29
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5003",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "And a third."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 99000,
+            "output_tokens": 4000
+          }
+        },
+        "cost_usd": 0.3
+      }
+    ]
+  }
+}

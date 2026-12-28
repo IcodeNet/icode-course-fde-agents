@@ -78,4 +78,4 @@ explanation: >-
 - [LangChain and LangGraph, lesson 10](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/10/README.md), interrupts and resuming
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project this course builds
 
-**Next:** Module 5, coming soon, drives these servers with the Claude Agent SDK. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.
+**Next:** Module 5 drives these servers with the Claude Agent SDK, starting with [step 5.1, the agent loop as a library](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/50/README.md).

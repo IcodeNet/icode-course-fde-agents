@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 4 are written; Modules 5 to 7 follow this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 5 are written; Modules 6 and 7 follow this plan, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -106,16 +106,16 @@ Modules 2 and 3 decide who may call. This module makes every change wait for a n
 | 4.4 | `46` | Nobody answers | `build_graph` (wait, approved, rejected, escalate, expire; `approved` checks the yard again and is safe to run twice), `answer` (refused after the deadline, and after the escalation from anyone but the regional transport manager; the proposal's `needs` and `decide_by` carry the same rule to every way to decide, the screen included) and `deadline_check` (which also carries on a run that stopped midway); every node leaves a decision made on the screen alone and sends each notice once, run on a schedule with `now` passed in: escalation to the regional transport manager after 15 minutes, expiry after 30, each audited; `durability="sync"`; the pause carries on in a new compiled graph with the same checkpointer |
 | 4.5 | `49` | Recap | |
 
-### Module 5 · The Claude Agent SDK
+### Module 5 · The Claude Agent SDK (written)
 
 Modules 1 to 4 build servers that any agent can use safely. This module drives them with Claude Code's own loop.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 5.1 | `50` | The agent loop as a library | `query` with `ClaudeAgentOptions` (system prompt, allowed tools, `max_turns`, permission mode), the messages it yields and the result's cost, replayed from a recording through a custom `Transport` |
-| 5.2 | `52` | Your tools and your server | In-process tools with `create_sdk_mcp_server`, and the depot's MCP server; tool names as the SDK sees them |
-| 5.3 | `54` | Permissions and hooks | `can_use_tool` and a `PreToolUse` hook that refuse a write with no approval, and a `PostToolUse` hook that writes the audit line |
-| 5.4 | `56` | LangGraph or the Agent SDK | The same depot task both ways, compared on control, testing, cost and where it can run |
+| 5.1 | `50` | The agent loop as a library | `coordinator_options` (`ClaudeAgentOptions` with no built-in tools, no settings files, `"dontAsk"`, `max_turns` and `max_budget_usd`), `run_agent` (the messages `query` yields, read into a run, kept after an error result) and `summary_line` (outcome, turns, cost and tool names, never the conversation); replayed from a recording through `RecordedClaudeCode`, a custom `Transport` |
+| 5.2 | `52` | Your tools and your server | `make_telematics_server` (a read-only `lorry_eta` with `@tool` and `create_sdk_mcp_server`, whose schema the SDK checks), `full_name` (`mcp__<key>__<tool>`), `coordinator_options` (step 4.1's dock server in process, the read and draft tools allowed, the supervisors' tools out of view, the server's check behind them), `remote_dock_config` (the remote server's token in a file only its owner reads, off the command line) and `describe` (the set-up for a log, never a header) |
+| 5.3 | `54` | Permissions and hooks | `make_refuse_act` (a `PreToolUse` hook that refuses `decide` whatever the permission mode, with `on_failure="block"`), `make_check_tool` (`can_use_tool` for the calls no rule allows), `make_record_outcome` (`PostToolUse` and `PostToolUseFailure`), `agent_line` (one line per `tool_use_id`, typed arguments only) and `coordinator_options` |
+| 5.4 | `56` | LangGraph or the Agent SDK | `build_graph` (the loop as three nodes, with step 5.3's rules), `sdk_trace` and `graph_trace` (equal on every recorded session) and `graph_cost` (tokens times a price list); compared on control, testing, cost, models and where each can run |
 | 5.5 | `59` | Recap | |
 
 ### Module 6 · Sub-agents and agent skills
@@ -195,8 +195,8 @@ Each lesson names the existing lesson it builds on, or says "new". LC is [LangCh
 | `starlette` | from `mcp` | Module 3 (the pretend identity provider and APIs, served in-process) |
 | `langgraph` | 1.3.6 | Module 4, step 4.4, and Modules 5 and 7 |
 | `langchain`, `langchain-core` | `langchain-core` from `langgraph`; `langchain` to pin when a module uses it | Modules 5 and 7 |
-| `claude-agent-sdk` | to pin in Module 5 | Modules 5 to 7 |
-| `anthropic` | to pin in Module 5, if a step plays a model through it | Modules 5 to 7 |
+| `claude-agent-sdk` | 0.2.205, which carries Claude Code 2.1.358 | Modules 5 to 7 |
+| `anthropic` | not needed: no step plays a model through it | |
 
 Each module adds the libraries it uses when it is written, in `pyproject.toml` and `requirements.lock`.
 
@@ -208,7 +208,7 @@ Each item is checked against the pinned package before its module is written; a 
 - **Module 2:** the SDK's `TokenVerifier`, `AuthSettings` and protected resource metadata in mcp 2.4.1; the Host and Origin checks of its Streamable HTTP app.
 - **Module 3:** the MCP SDK's OAuth client support (`mcp.client.auth`) against a fake identity provider, with no browser. Checked: `mcp.client.auth`'s `ClientCredentialsOAuthProvider` is deprecated in favour of `ClientCredentialsAuth` in `mcp.client.oauth`, which works in-process against a fake identity provider with `http_client_factory`; step 3.4 uses it. The SDK has no token exchange grant, so step 3.3 builds the RFC 8693 request itself.
 - **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`. Checked: under 2026-07-28 the SDK asks through a resolver (`Resolve` and `Elicit`) and an `InputRequiredResult` round trip, and `ctx.elicit` works only under `mode="legacy"` (2025-11-25); step 4.3 uses the resolver, which works under both.
-- **Module 5:** claude-agent-sdk 0.2.205's `testing` package holds only `session_store_conformance`, so a recorded session replays through a custom `Transport` of our own passed to `query(transport=...)`, with no Claude Code program; to check which options a custom transport ignores (the SDK's docstring says those that become command-line flags). The SDK accepts mcp 2.x (`mcp>=1.23.0,<3.0.0`).
+- **Module 5:** claude-agent-sdk 0.2.205's `testing` package holds only `session_store_conformance`, so a recorded session replays through a custom `Transport` of our own passed to `query(transport=...)`, with no Claude Code program; checked: the options that become command-line flags (the system prompt, the tools, the permission mode, the limits, `mcp_servers`) never reach a custom transport, so the recorded player reads them from the options it is given. The SDK accepts mcp 2.x (`mcp>=1.23.0,<3.0.0`).
 - **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads.
 
 ## Facts checked, and how
@@ -223,6 +223,7 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - Module 3: `ClientCredentialsAuth` gets one token per server with the client credentials grant, sends the server's address as `resource`, reuses the token for later calls, and asks only the issuer it is given, even when the server's metadata names another; a wrong secret fails with `OAuthError` and reaches no tool.
 - Module 4: `ctx.elicit` works in memory under `mode="legacy"` (2025-11-25) and fails with `NoBackChannelError` under 2026-07-28; a resolver that returns `Elicit(...)` asks under both, its parameter is not in the tool's input schema, and under 2026-07-28 it runs once to ask and once more on the retried call; a client with no elicitation callback declares no elicitation.
 - Module 4, checked against langgraph 1.3.6: a paused run carries on in a new compiled graph with the same checkpointer; a node runs again from its start on resume; `durability` is "sync", "async" or "exit", and the default is "async".
+- Module 5, checked against claude-agent-sdk 0.2.205 without starting Claude Code: it carries Claude Code 2.1.358 and accepts mcp 2; `query` takes a `transport` with six methods, and its `testing` package holds only a session-store check; the six permission modes; the options become command-line flags, and a dict of `mcp_servers` puts each server's headers on the command line while a path does not; `create_sdk_mcp_server` gives a low-level MCP `Server`, and mcp 2.4.1's `MCPServer` keeps one in `_lowlevel_server`; an allowed tool and `"bypassPermissions"` each make the SDK warn that `can_use_tool` is shadowed; `HookMatcher(on_failure="block")`. The steps' own tests check, through the SDK: the arguments of an in-process tool are checked against its schema before it runs; an error result is followed by `ResultError`. What Claude Code itself does between the model's replies is modelled by `replay.py` from the SDK's docstrings, and the lessons say so: the order of hooks, rules and the callback; a `PreToolUse` hook asked even for a tool that is out of view; an MCP error result sent to `PostToolUseFailure` (step 5.3's hook writes "failed" for an error flag on `PostToolUse` too); how `max_turns` counts a turn; whether a deny rule holds under `"bypassPermissions"`; and whether an administrator's managed settings apply with `setting_sources=[]`; the pages of the SDK's documentation on claude.com could not be fetched while the module was written.
 
 ## Departures from fde-track.md
 

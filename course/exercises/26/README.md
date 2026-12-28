@@ -17,7 +17,7 @@ Step 2.3 makes every tool check the caller's scope and depot. The checks work, a
 
 `access.py` raises `Refused`, a kind of `ToolError`, for the checks of step 2.3, so the guard can tell a refusal from a failure. Because `Refused` is a `ToolError`, the guard catches it first.
 
-**Who, exactly.** The line names the client, from `client_id`. When the agent acts for a signed-in person, the line should name that person too; [Step 3.3](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/34/README.md) gives the agent a token for a user, and its `sub` claim then joins the line.
+**Who, exactly.** The line names the client, from `client_id`. When the agent acts for a signed-in person, the line should name that person too; [step 3.3](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/34/README.md) gives the agent a token for a user, and its `sub` claim then joins the line.
 
 **What a line never holds.** The token, which is a secret (step 2.2). And any argument that is not on a short list of typed values (`depot`, `booking_id`, `bay`): those come from fixed sets, so they cannot carry a name, a note or text that a model or a person wrote. An audit log is kept for a long time and read by many people, so what goes in it is chosen, not dumped.
 

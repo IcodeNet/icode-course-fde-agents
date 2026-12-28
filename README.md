@@ -42,7 +42,11 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 4.3 | Asking through the protocol | MCP elicitation: a yes-or-no form from facts only, asked only of a person who may decide; a closed form is no answer | `confirm_move`, tested with a person played by a callback | Written |
 | 4.4 | Nobody answers | A LangGraph pause per proposal with a deadline; a scheduled check that escalates after 15 minutes and expires after 30; a pause that survives a restart | `build_graph`, `answer` and `deadline_check` | Written |
 | 4.5 | Recap | What Module 4 solved | | Written |
-| 5 | The Claude Agent SDK | The agent loop of Claude Code from your program, replayed from a recording; your tools and your server; permissions and hooks in code; LangGraph or the Agent SDK | The depot's agent on the Agent SDK, with every write held for approval | Coming soon |
+| 5.1 | The agent loop as a library | Claude Code's loop from Python: options with no built-in tools and no settings files, a turn limit and a budget, the messages a run yields, and one log line per run; tested by playing a recorded session through the SDK's own transport | `coordinator_options`, `run_agent` and `summary_line` | Written |
+| 5.2 | Your tools and your server | An in-process tool with `@tool`, the depot's MCP server, tool names as the model sees them, only the read and draft tools allowed, and a remote server's token kept off the command line | The coordinator on the telematics feed and the dock server | Written |
+| 5.3 | Permissions and hooks | `can_use_tool` and a `PreToolUse` hook that refuses the act tier whatever the permission mode and fails closed; the agent's own log from `PostToolUse` and `PostToolUseFailure` | The coordinator's rules in code, and one line per tool call | Written |
+| 5.4 | LangGraph or the Agent SDK | The same task as a graph on the same recorded replies: the same calls and the same effect; control, testing, cost, models and where each runs | `build_graph`, two traces and a cost | Written |
+| 5.5 | Recap | What Module 5 solved | | Written |
 | 6 | Sub-agents and agent skills | A narrow helper with its own tools and context; the customer's procedure as a skill; testing both | A delay-analysis sub-agent and a bay re-plan skill | Coming soon |
 | 7 | Capstone (advanced) | The acme-freight depot and fleet coordinator | Two servers, the coordinator, approval and escalation, tested end to end and handed over | Coming soon |
 

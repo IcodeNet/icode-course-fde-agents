@@ -8,6 +8,7 @@ requires-python = ">=3.12"
 # `npm run setup` installs them into course/.venv, so the learner installs nothing else by hand. Each module adds the
 # libraries it uses when it is written; docs/course-plan.md lists them.
 dependencies = [
+  "claude-agent-sdk==0.2.205",
   "cryptography==51.0.1",
   "httpx2==2.18.2",
   "langgraph==1.3.6",
@@ -37,7 +38,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
 # Each lesson's tests import the lesson's own main.py, and a step's given server file.
-known-first-party = ["main", "access", "audit", "demo_server", "dock", "dock_api", "dock_server", "dock_tools", "identity", "idp", "manifests_api", "servers", "signin", "tracker_api", "yard"]
+known-first-party = ["main", "access", "audit", "coordinator", "demo_server", "dock", "dock_api", "dock_server", "dock_tools", "identity", "idp", "manifests_api", "replay", "servers", "signin", "telematics", "tracker_api", "yard"]
 
 [tool.ruff.lint.per-file-ignores]
 # A starter imports what its solution needs, before the learner writes the code that uses it.

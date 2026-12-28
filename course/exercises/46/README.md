@@ -4,7 +4,7 @@
 
 Steps 4.1 to 4.3 make every move wait for a named supervisor's yes. They say nothing about a supervisor who never answers. A proposal made at 06:40 for a lorry due at 07:00 that nobody reads is as bad as no proposal: the lorry arrives and there is no bay. Step 4.2 expires a proposal after an hour, but only when someone tries to decide it, which nobody does. The waiting needs a clock, and a rule for when the clock runs out: tell someone higher up, and in the end tell the coordinator that its proposal is dead.
 
-The coordinator this course builds towards has this rule: if nobody at the depot decides within 15 minutes, the regional transport manager is alerted and takes over the decision (step 7.3 of the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md), coming soon as part of the capstone).
+The coordinator this course builds towards has this rule: if nobody at the depot decides within 15 minutes, the regional transport manager is alerted and takes over the decision (step 7.3 of the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md), part of the capstone, which is coming).
 
 ## Theory
 
