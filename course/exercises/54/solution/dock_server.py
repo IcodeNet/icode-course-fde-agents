@@ -84,11 +84,7 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
        Refused("You proposed <id>; another person decides it.").
     6. A proposal that is not "waiting": ToolError("<id> is already <status>.").
     7. require_scope(caller, proposal.needs): after an escalation (step 4.4) only the regional transport manager.
-    8. A proposal at or past its decide_by, the moment the deadline check counts it as due:
-       ToolError("<id> passed its deadline; the deadline check passes it on.").
-    9. An approval of a proposal whose booking has changed since (its version is not the proposal's
-       booking_version, as in step 4.2): ToolError("<booking> has changed since <id> was proposed. Propose again.").
-       Nothing is written, so a stale proposal never moves the booking.
+    8. A proposal past its decide_by: ToolError("<id> passed its deadline; the deadline check passes it on.").
     Then "reject" sets the status to "rejected"; "approve" calls carry_out. Either way decided_by is the caller's
     name, decider the caller's subject and decided_at `at`.
     """
@@ -104,11 +100,8 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
     if proposal.status != "waiting":
         raise ToolError(f"{proposal_id} is already {proposal.status}.")
     require_scope(caller, proposal.needs)
-    if proposal.decide_by is not None and at >= proposal.decide_by:
+    if proposal.decide_by is not None and at > proposal.decide_by:
         raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
-    booking = yard.bookings[proposal.booking_id]
-    if decision == "approve" and booking.version != proposal.booking_version:
-        raise ToolError(f"{booking.booking_id} has changed since {proposal_id} was proposed. Propose again.")
     proposal.decided_by = caller.name
     proposal.decider = caller.subject
     proposal.decided_at = at

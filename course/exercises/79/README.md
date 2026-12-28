@@ -28,7 +28,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** A handful of tests could not say whether the coordinator met the customer's criteria, and nothing checked the audit trail against what each run did.
 - **Our approach.** Thirty cases and recorded outputs in course 5's shape, read through the coordinator's own adapter; seven of them replayed live to show the code gives the recorded lines; the audit trail checked against every run; each criterion counted over its slice, with schema failures counted apart; and a handover that says what it does, what it does not, who owns what and how to test it.
-- **In production?** Yes. Record new cases from real mornings (with the drivers' names removed) as the set grows, run the gate on every change ([course 5](https://github.com/IcodeNet/icode-course-fde-evals) builds it, from its Module 3, regression gates in CI), and give the handover to the people who will own each part, in a meeting, not only as a file.
+- **In production?** Yes. Record new cases from real mornings (with the drivers' names removed) as the set grows, run the gate on every change ([course 5](https://github.com/IcodeNet/icode-course-fde-evals) builds it, from [its step 3.1](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/30/README.md), in its Module 3, regression gates in CI), and give the handover to the people who will own each part, in a meeting, not only as a file.
 
 ## Check questions
 
@@ -85,7 +85,7 @@ explanation: >-
 ## Further reading
 
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project that starts from this capstone's solution
-- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) has its capstone read this capstone's cases and recorded outputs through the coordinator's adapter, in [step 8.8, the other capstones](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/87/README.md)
+- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): [its plan](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/docs/course-plan.md) sets out a gate for this capstone's cases and recorded outputs. Its [step 8.8, the other capstones](https://github.com/IcodeNet/icode-course-fde-evals/blob/main/course/exercises/87/README.md) gates a depot coordinator's runs of the same shape, through an adapter of its own, on a small suite of six cases (DC-01 to DC-06), not this capstone's 30
 - [MCP specification: resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources), how a client reads a resource and how a server reports an error reading one
 - [The Claude Agent SDK for Python](https://github.com/anthropics/claude-agent-sdk-python), pinned here at 0.2.205
 - [AI Agents and Evals](https://github.com/IcodeNet/icode-course-agents-evals), for golden sets and measuring an agent over many questions

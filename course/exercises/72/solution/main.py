@@ -19,7 +19,7 @@ from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ConfigDict, Field
 
-from access import DEPOT_OF, Caller, require_depot, require_scope
+from access import DEPOT_OF, Caller, Refused, require_depot, require_scope
 from audit import AuditLog, guard
 from dock import READ, DepotId, sample_yard
 from dock_server import make_dock_server, signed_in
@@ -78,8 +78,8 @@ def make_telematics_server(
     depot, then require_depot.
 
     - lorry_eta(vehicle: VehicleId) -> LorryView, annotations READ: "Where a lorry is now and when it is expected at
-      its depot." A vehicle not on the feed raises ToolError("No lorry <vehicle> on the feed. Check the vehicle id
-      on the booking."); a lorry heading for another depot than the caller's is refused by require_depot.
+      its depot." A vehicle not on the feed raises ToolError("No lorry <vehicle> on the feed for your depot. Check
+      the vehicle id on the booking."), and a lorry heading for another depot is refused with the same words.
     - late_lorries(depot: DepotId) -> list[LorryView], annotations READ: "The lorries heading for your depot that
       will miss their slot." Those with minutes_late above LATE_AFTER, by expected time, then vehicle id.
     - the resource template LORRY (name "lorry", mime_type "application/json"): the lorry_eta view as JSON, with the
@@ -95,8 +95,13 @@ def make_telematics_server(
     def find(caller: Caller, vehicle: str) -> LorryView:
         require_scope(caller, FLEET_SCOPE)
         position = feed.get(vehicle)
+        # The same words for a lorry not on the feed and one heading for another depot, so a caller cannot learn
+        # that another depot's lorry exists.
+        missing = f"No lorry {vehicle} on the feed for your depot. Check the vehicle id on the booking."
         if position is None:
-            raise ToolError(f"No lorry {vehicle} on the feed. Check the vehicle id on the booking.")
+            raise ToolError(missing)
+        if caller.depot is not None and caller.depot != position.depot:
+            raise Refused(missing)
         require_depot(caller, position.depot)
         return lorry_view(position)
 

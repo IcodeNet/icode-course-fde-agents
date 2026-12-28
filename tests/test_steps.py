@@ -284,10 +284,21 @@ def test_module_7_gives_the_same_files_to_each_step(name):
 
 
 def test_module_7_keeps_module_6s_recorded_claude_code_dock_and_planning_code():
-    for name in ("replay.py", "dock.py", "dock_server.py", "planning.py"):
+    # Not dock_server.py: Module 7's copy adds what the capstone's review asked for (a stale approval and a decision
+    # at decide_by refused, and another depot's proposal answered as one that is not there). The step tests of 7.3
+    # and 7.4 check those, and the next test checks that nothing else changed.
+    for name in ("replay.py", "dock.py", "planning.py"):
         assert (EXERCISES / "74" / "solution" / name).read_bytes() == (
             EXERCISES / "64" / "solution" / name
         ).read_bytes()
+
+
+def test_module_7s_dock_server_differs_from_module_6s_only_in_decide_and_carry_out():
+    module_6 = functions(EXERCISES / "64" / "solution" / "dock_server.py")
+    module_7 = functions(EXERCISES / "74" / "solution" / "dock_server.py")
+    changed = {name for name in module_6 if ast.dump(module_6[name]) != ast.dump(module_7.get(name, module_6[name]))}
+    assert changed == {"carry_out", "decide"}
+    assert set(module_7) - set(module_6) == {"stale", "not_found"}
 
 
 @pytest.mark.parametrize(

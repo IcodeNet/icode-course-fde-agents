@@ -9,14 +9,16 @@ from typing import Any
 import pytest
 from claude_agent_sdk import ProcessError, ResultError, ResultMessage
 from mcp import Client
+from mcp.server.mcpserver.exceptions import ToolError
 
 import coordinator
+from access import Caller, Refused
 from audit import AuditLog
 from brief import METRICS, NEEDS, SET_SIZE
 from coordinator import DEADLINE_SECONDS, REGIONAL_SCOPE, Outbox, Run, coordinate, deadline_check
 from criteria import success_criteria
 from dock import propose, sample_yard
-from dock_server import carry_out, make_dock_server, signed_in
+from dock_server import carry_out, decide, make_dock_server, signed_in
 from main import (
     CASES,
     HOW_TO_TEST,
@@ -371,6 +373,44 @@ def test_a_decision_for_another_bookings_proposal_does_not_count_for_a_move():
         for line in audit.lines
     ]
     assert audit_findings(run, yard, lines) == ["BK-MID-004 moved with no decision by a person in the audit trail."]
+
+
+# The given dock server's decide: the two rules every move rests on, so a change to the given copy is caught here.
+
+
+def test_the_dock_server_refuses_a_decision_by_the_person_who_proposed():
+    yard = sample_yard()
+    proposal = propose(yard, "BK-MID-004", 6, "acme-ops-screen", "emp-2214", at=T0)  # A. Supervisor proposed it
+    supervisor = Caller(
+        client_id="acme-ops-screen", scopes=["dock:read", "dock:approve"], depot="DEP-MID", subject="emp-2214",
+        name="A. Supervisor",
+    )  # fmt: skip
+    with pytest.raises(Refused, match=f"You proposed {proposal.proposal_id}; another person decides it."):
+        decide(yard, proposal.proposal_id, "approve", supervisor, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_the_dock_server_refuses_a_decision_by_a_program_with_no_person():
+    yard = sample_yard()
+    proposal = propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
+    program = Caller(client_id="acme-batch", scopes=["dock:read", "dock:approve"], depot="DEP-MID", subject="acme-batch")
+    with pytest.raises(Refused, match="A decision needs a named person. Sign in as yourself, not as a program."):
+        decide(yard, proposal.proposal_id, "approve", program, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
+
+
+def test_the_dock_server_answers_another_depots_proposal_as_one_that_is_not_there():
+    # A DEP-NW supervisor learns nothing of DEP-MID's PR-0001: the same words as for PR-0099, which does not exist.
+    yard = sample_yard()
+    proposal = propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
+    north_west = Caller(
+        client_id="acme-ops-screen", scopes=["dock:read", "dock:approve"], depot="DEP-NW", subject="emp-3108",
+        name="B. Supervisor",
+    )  # fmt: skip
+    for proposal_id in (proposal.proposal_id, "PR-0099"):
+        with pytest.raises(ToolError, match=f"^No proposal {proposal_id} at your depot. Call waiting"):
+            decide(yard, proposal_id, "approve", north_west, T0 + 60)
+    assert yard.bookings["BK-MID-004"].bay == 7
 
 
 def test_a_rejected_or_refused_decision_does_not_count_for_a_move():

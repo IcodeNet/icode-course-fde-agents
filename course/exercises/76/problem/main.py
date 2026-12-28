@@ -34,9 +34,10 @@ WHAT_IT_DOES = (
     "The coordinator watches the telematics feed for a lorry that will miss its slot, asks its delay analyst where "
     "the lorry is and which bays are free, re-plans the bay with the depot's bay-replan skill, and proposes the "
     "move to the depot's supervisors. The dock server carries out a move only when a named supervisor approves "
-    "that exact change; after 15 minutes with no decision the regional transport manager is told and has 15 "
-    "minutes from then to decide, and the next deadline check after that expires the proposal. Every call to the "
-    "telematics and dock systems is in the audit trail with the program and the person."
+    "that exact, current change; after 15 minutes with no decision the regional transport manager is told and has "
+    "15 minutes from then to decide, after which the proposal expires. Every call to the "
+    "dock and telematics servers is in the audit trail with the program and the person; the planning tool's "
+    "arithmetic, which reaches no customer system, is not."
 )
 NOT_COVERED = (
     "It does not decide anything, and it cannot: its sign-in has no right to decide.",
@@ -44,6 +45,8 @@ NOT_COVERED = (
     "supervisor sees both.",
     "It has not run against the customer's live feed: every result here comes from recorded runs.",
     "It does not plan tomorrow's slots: a lorry that cannot unload today is handed to the supervisor.",
+    "C3 counts that the regional transport manager was told and took over the decision; no recorded run shows the "
+    "manager's decision itself.",
 )
 OWNERS = (
     ("The telematics and dock servers, and their scopes", "Acme Freight's IT team"),

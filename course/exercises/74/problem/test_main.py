@@ -13,7 +13,7 @@ import main
 from access import Caller, Refused
 from audit import AuditLog
 from dock import propose, sample_yard
-from dock_server import decide, make_dock_server
+from dock_server import carry_out, decide, make_dock_server
 from main import (
     ANALYST,
     BUILT_IN_RULES,
@@ -292,11 +292,14 @@ def test_a_stale_proposal_is_refused_and_never_moves_the_booking():
     outbox = Outbox()
     open_proposals(yard, outbox, ["PR-0001", "PR-0002"], T0)
     decide(yard, "PR-0002", "approve", SUPERVISOR, T0 + 60)
-    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0001 was proposed. Propose again."):
+    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0001 was made. Propose the move again."):
         decide(yard, "PR-0001", "approve", SUPERVISOR, T0 + 120)
     booking, stale = yard.bookings["BK-MID-004"], yard.proposals["PR-0001"]
     assert (booking.bay, booking.version) == (8, 2)
     assert (stale.status, stale.decided_by) == ("waiting", None)  # nothing written: its deadline still runs
+    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0001 was made."):
+        carry_out(yard, stale)  # no other path moves the booking on old facts either
+    assert (booking.bay, booking.version) == (8, 2)
 
 
 def test_after_thirty_minutes_with_no_decision_the_proposal_expires_and_nothing_moves():

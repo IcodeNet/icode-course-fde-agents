@@ -1622,9 +1622,15 @@ PLANTED = [
     ),
     (
         "72",
+        "the other depot's lorry is refused in words that say it exists",
+        "        if caller.depot is not None and caller.depot != position.depot:\n            raise Refused(missing)\n",
+        "",
+    ),
+    (
+        "72",
         "the feed is looked at before the scope is checked",
-        '        require_scope(caller, FLEET_SCOPE)\n        position = feed.get(vehicle)\n        if position is None:\n            raise ToolError(f"No lorry {vehicle} on the feed. Check the vehicle id on the booking.")\n',
-        '        position = feed.get(vehicle)\n        if position is None:\n            raise ToolError(f"No lorry {vehicle} on the feed. Check the vehicle id on the booking.")\n        require_scope(caller, FLEET_SCOPE)\n',
+        '        require_scope(caller, FLEET_SCOPE)\n        position = feed.get(vehicle)\n        # The same words for a lorry not on the feed and one heading for another depot, so a caller cannot learn\n        # that another depot\'s lorry exists.\n        missing = f"No lorry {vehicle} on the feed for your depot. Check the vehicle id on the booking."\n        if position is None:\n            raise ToolError(missing)\n        if caller.depot is not None and caller.depot != position.depot:\n            raise Refused(missing)\n',
+        '        position = feed.get(vehicle)\n        # The same words for a lorry not on the feed and one heading for another depot, so a caller cannot learn\n        # that another depot\'s lorry exists.\n        missing = f"No lorry {vehicle} on the feed for your depot. Check the vehicle id on the booking."\n        if position is None:\n            raise ToolError(missing)\n        if caller.depot is not None and caller.depot != position.depot:\n            raise Refused(missing)\n        require_scope(caller, FLEET_SCOPE)\n',
     ),
     ("72", "a lorry exactly at the grace is late", "p.minutes_late > LATE_AFTER]", "p.minutes_late >= LATE_AFTER]"),
     (
