@@ -6,10 +6,11 @@ import logging
 import secrets
 import time
 
+import httpx2
 import pytest
 from pydantic import SecretStr
 
-from idp import CLIENT_CREDENTIALS, TOKEN_SECONDS, FakeIdP
+from idp import CLIENT_CREDENTIALS, TOKEN_SECONDS, TOKEN_URL, FakeIdP
 from main import (
     CLIENT_ID,
     MARGIN_SECONDS,
@@ -85,7 +86,13 @@ def test_a_token_comes_by_the_client_credentials_grant_for_one_system():
 
     token = run(go())
     assert idp.requests == [
-        {"grant_type": CLIENT_CREDENTIALS, "resource": TRACKER, "scope": "tracker:read", "client_auth": "basic"}
+        {
+            "grant_type": CLIENT_CREDENTIALS,
+            "resource": TRACKER,
+            "scope": "tracker:read",
+            "client_auth": "basic",
+            "secret_in_form": "no",
+        }
     ]
     assert (token.expires_at, token.scope) == (T0 + TOKEN_SECONDS, "tracker:read")
     assert idp.issued[0]["aud"] == TRACKER and idp.issued[0]["sub"] == CLIENT_ID
@@ -100,6 +107,44 @@ def test_the_secret_travels_in_the_authorization_header_not_the_form():
 
     run(go())
     assert idp.requests[0]["client_auth"] == "basic" and "client_id" not in idp.requests[0]
+    assert idp.requests[0]["secret_in_form"] == "no"  # one way only: RFC 6749 section 2.3 allows no second
+
+
+def test_the_identity_provider_refuses_a_secret_sent_two_ways():
+    secret, _, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            return await http.post(
+                TOKEN_URL,
+                data={"grant_type": CLIENT_CREDENTIALS, "resource": TRACKER, "scope": "tracker:read",
+                      "client_id": CLIENT_ID, "client_secret": secret.get_secret_value()},
+                auth=httpx2.BasicAuth(CLIENT_ID, secret.get_secret_value()),
+            )  # fmt: skip
+
+    answer = run(go())
+    assert (answer.status_code, answer.json()) == (400, {"error": "invalid_request"}) and idp.issued == []
+    assert idp.requests[0]["client_auth"] == "both"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx2.Response(502, text="<html>Bad gateway</html>"),
+        httpx2.Response(400, json=["invalid_client"]),
+        httpx2.Response(401, json={}),
+    ],
+)
+def test_an_error_reply_that_names_no_error_is_refused_with_no_reason(reply):
+    secret = SecretStr(secrets.token_urlsafe(24))
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: reply)) as http:
+            await fetch_token(http, secret, TRACKER, ["tracker:read"], T0)
+
+    with pytest.raises(TokenRefused) as raised:
+        run(go())
+    assert str(raised.value) == "The identity provider refused acme-coordinator: no reason."
 
 
 def test_a_wrong_secret_is_refused_without_repeating_it():
@@ -222,13 +267,25 @@ def test_nothing_logged_holds_the_secret_or_a_token(caplog):
         async with in_process(idp, tracker) as http:
             source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
             await call(http, source, LATE_URL)
+            first = await source.token()
             tracker.revoked.add(idp.issued[-1]["jti"])
             await call(http, source, LATE_URL)
-            return source
+            return source, [first, await source.token()]
 
     with caplog.at_level(logging.DEBUG):
-        source = run(go())
+        source, tokens = run(go())
     text = caplog.text + repr(source)
     assert f"Got a token for {TRACKER}, valid for {TOKEN_SECONDS} s" in caplog.text
     assert secret.get_secret_value() not in text
-    assert source.current is not None and source.current.value.get_secret_value() not in text
+    assert len(set(tokens)) == 2 and not any(token in text for token in tokens)  # the withdrawn one and its successor
+
+
+def test_calls_made_at_the_same_time_share_one_token_request():
+    secret, clock, idp, tracker = world()
+
+    async def go():
+        async with in_process(idp, tracker) as http:
+            source = TokenSource(http, secret, TRACKER, ["tracker:read"], clock)
+            return await asyncio.gather(*(call(http, source, LATE_URL) for _ in range(3)))
+
+    assert [answer.status_code for answer in run(go())] == [200, 200, 200] and len(idp.requests) == 1

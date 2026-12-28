@@ -78,4 +78,4 @@ explanation: >-
 - [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), course 1, for settings and secrets from the environment
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project this course builds
 
-**Next:** Module 4, coming soon, makes every change wait for a named person, enforced by the server. The [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md) describes it.
+**Next:** Module 4 makes every change wait for a named person, enforced by the server, starting with [step 4.1, Proposals, not actions](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/course/exercises/40/README.md).

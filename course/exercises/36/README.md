@@ -4,7 +4,7 @@
 
 Steps 3.2 and 3.3 get tokens with plain HTTP requests. The coordinator's tools, though, are MCP servers: the dock server of Module 2 and the tracker's MCP server. Step 2.2's server answers a request with no token with 401 and points to its **protected resource metadata**, the document that says where to sign in. Nothing reads it yet. And a client that signs in once and sends the same token everywhere would send the dock server's token to the tracker, or a server's metadata could lead the client to give its secret to someone else.
 
-This step makes the coordinator an MCP client that reads each server's metadata before it trusts the server, and signs in with the MCP SDK's own OAuth support: one token per server, from Acme Freight's identity provider only.
+This step makes the coordinator an MCP client that reads each server's metadata and checks it before it trusts the server, and signs in with the MCP SDK's own OAuth support: one token per server, from Acme Freight's identity provider only.
 
 ## Theory
 
@@ -15,17 +15,17 @@ This step makes the coordinator an MCP client that reads each server's metadata 
 
 `discover` makes those two requests and returns what the document says. It sends no token and asks the identity provider nothing.
 
-**A preflight check, before the first sign-in.** A forward deployed engineer runs this at the customer before the agent goes live, and the coordinator runs it at start-up. `preflight` lists what is not as planned: metadata for another address, an identity provider that is not Acme Freight's, or a scope the job needs that the server does not offer. A server that sends clients to `https://login.other.example` is a configuration mistake at best and an attack at worst: a client that followed it would send its client secret there.
+**A preflight check, before the first sign-in.** A forward deployed engineer runs this at the customer before the agent goes live, and `ask_all` runs it for every server it is about to call, before the first sign-in: any problem raises `SignInProblem` and nothing is sent to any server or identity provider. `preflight` lists what is not as expected: metadata for another address, an identity provider that is not Acme Freight's, or a scope the job needs that the server does not offer. A server that sends clients to `https://login.other.example` is a configuration mistake at best and an attack at worst: a client that followed it would send its client secret there.
 
 **The SDK's sign-in.** The MCP Python SDK's `mcp.client.oauth` package does the OAuth work for a client. For a program that signs in as itself, `ClientCredentialsAuth` does step 3.2's job inside every HTTP request: it reads the server's metadata, finds the token endpoint from the identity provider's metadata, asks for a token with the client credentials grant, keeps it, and adds it to each request. `make_auth` sets it up for one server:
 
-- `issuer=ISSUER`: the identity provider the coordinator is registered with. The SDK sends the secret to that one only, **whatever a server's metadata says**; a test plays a server that names another identity provider and checks that nothing is sent there.
+- `issuer=ISSUER`: the identity provider the coordinator is registered with. The SDK sends the secret to that one only, **whatever a server's metadata says**, a second guard behind the preflight check. `tests/test_sdk.py` checks it with a server that names another identity provider; this step's test checks that the preflight stops such a server first.
 - `scopes=SCOPES[server_url]`: the least the jobs need from that server (step 3.1).
 - the server's own address, which the SDK sends as `resource`, so the token's audience is that server alone.
 
 `ClientCredentialsAuth` is an `httpx2` authentication object, so the client passes it to the HTTP client that the MCP connection uses (`connect`).
 
-**A token per server.** `ask_all` makes one `make_auth` and one connection per server, the first time that server is called, and keeps it for later calls. Each server therefore gets its own token, for its own audience, asked for once. The tests check that each server received only its own tokens, and that the identity provider issued exactly one per server. The SDK also pins each sign-in to one server: an auth made for the dock server refuses to send its token to any other address.
+**A token per server.** `ask_all` makes one `make_auth` and one connection per server, the first time that server is called, and keeps it for later calls. Each server therefore gets its own token, for its own audience, asked for once. The tests check that each server received only its own tokens, and that the identity provider issued exactly one per server. The SDK also pins each sign-in to one server: an auth made for the dock server refuses to send its token to any other address, which `tests/test_sdk.py` checks.
 
 **What this course leaves out.** A person who signs in to an MCP client does it in a browser, with the **authorization code** grant: `BrowserAuth` and `UserAuth` in the same package. The coordinator acts for people by token exchange (step 3.3) instead, after they sign in to the supervisors' chat, so this course needs no browser.
 
@@ -54,7 +54,8 @@ options:
 answer: Only to Acme Freight's identity provider, the issuer it was set up with, so nothing goes to the other one
 explanation: >-
   ClientCredentialsAuth is given the issuer the client is registered with. A server can say where it accepts
-  tokens from; it cannot choose where the client sends its secret. The preflight check reports the mismatch.
+  tokens from; it cannot choose where the client sends its secret. In ask_all, the preflight check finds the
+  mismatch first and stops before any sign-in.
 ```
 
 ```question
@@ -87,11 +88,11 @@ explanation: >-
 `idp.py` and `servers.py` (the dock and tracker MCP servers, secured as in step 2.2) are given. `main.py` gives the names, `Discovered`, `SignInProblem`, `connect`, `network` and `running`. Write four functions, and read `test_main.py` first:
 
 - `discover(http, server_url)`: the two hops of discovery.
-- `preflight(found, server_url, needed)`: what is not as planned.
+- `preflight(found, server_url, needed)`: what is not as expected.
 - `make_auth(server_url, secret, factory)`: the SDK's client credentials sign-in for one server.
-- `ask_all(secret, factory, calls)`: each tool call through its own server's sign-in.
+- `ask_all(secret, factory, calls)`: a preflight of every server, then each tool call through its own server's sign-in.
 
-Mistakes the tests catch: discovery that sends a token, a preflight that trusts any identity provider, one sign-in for every server, and asking a server for scopes it does not need.
+Mistakes the tests catch: discovery that sends a token, a preflight that trusts any identity provider, a preflight that `ask_all` skips, one sign-in for every server, and asking a server for scopes it does not need.
 
 Press **Run tests**. Red at the start is normal.
 

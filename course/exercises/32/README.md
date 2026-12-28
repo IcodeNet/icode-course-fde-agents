@@ -11,22 +11,24 @@ Step 3.1 decides that the coordinator's scheduled jobs use its own identity, the
 | Part of the request | What it holds |
 |---|---|
 | `POST https://login.acme-freight.example/token` | The token endpoint, from the identity provider's metadata |
-| `Authorization: Basic ...` | The client id and secret, as HTTP Basic sends them ("client_secret_basic") |
+| `Authorization: Basic ...` | The client id and secret, as HTTP Basic sends them ("client_secret_basic"), and nowhere else: [RFC 6749, section 2.3](https://www.rfc-editor.org/rfc/rfc6749#section-2.3) allows one way per request, so this identity provider refuses a secret sent in the header and the form with `invalid_request` |
 | `grant_type=client_credentials` | Which grant this is |
 | `resource=https://tracker.acme-freight.example` | The system the token is for: it becomes the token's audience ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) |
 | `scope=tracker:read` | The rights it asks for, no more than the job needs (step 3.1) |
 
-The answer holds `access_token`, `expires_in` (seconds) and the `scope` granted. A refusal holds an error code such as `invalid_client` (wrong id or secret) or `invalid_scope` (a right this program may not have). `fetch_token` puts that code in its error, and never the secret or the answer's text.
+The answer holds `access_token`, `expires_in` (seconds) and the `scope` granted. A refusal holds an error code such as `invalid_client` (wrong id or secret) or `invalid_scope` (a right this program may not have). `fetch_token` puts that code in its error, and never the secret or the answer's text. A refusal that is not a JSON object naming a code, such as a proxy's HTML page for a 502 (bad gateway), gives "no reason": the given `error_of` reads the code safely.
+
+**Encoding the id and secret.** RFC 6749 asks for the client id and secret to be form-encoded before they go into the Basic header. `httpx2.BasicAuth` does not do that. That is safe here because the id and a secret from `secrets.token_urlsafe` hold only letters, digits, `-` and `_`, which form-encoding leaves as they are; a secret with other characters needs `urllib.parse.quote(value, safe="")` first.
 
 **The secret lives in the environment.** `client_secret` reads it from `ACME_COORDINATOR_CLIENT_SECRET`, an environment variable that the customer's secret store fills when the program starts, as course 1 does with settings. It is never in a file in the repository and never in a log. It comes back as Pydantic's `SecretStr`, which prints as `**********`, so a stray `print` or log line shows nothing. In the tests, each secret is made with `secrets.token_urlsafe` when the test runs, so no secret is written anywhere.
 
-**Keep the token, with a margin.** A token is good for five minutes here. Asking for a new one before every request doubles the requests and puts load on the identity provider; keeping one past its expiry gets every request refused. `still_good` keeps the token until 60 seconds before it expires (`MARGIN_SECONDS`), so no request leaves with a token that dies on the way, and a clock that is a little off does not matter. The given `TokenSource` uses `still_good` and `fetch_token` to hand out the current token.
+**Keep the token, with a margin.** A token is good for five minutes here. Asking for a new one before every request doubles the requests and puts load on the identity provider; keeping one past its expiry gets every request refused. `still_good` keeps the token until 60 seconds before it expires (`MARGIN_SECONDS`), so no request leaves with a token that dies on the way, and a clock that is a little off does not matter. A token that lives less than the margin is never still good, so every call would fetch a new one; a team whose identity provider issues such short tokens sets a smaller margin. The given `TokenSource` uses `still_good` and `fetch_token` to hand out the current token, and holds a lock, so calls made at the same time wait for one fetch instead of each asking the identity provider.
 
 **One retry on 401.** A token can stop working before it expires: the identity provider can withdraw it, or the system can have rotated its keys. The system then answers **401** (unauthorized). `call` forgets the token, gets a new one, and tries once more. A second 401 is returned as it is: it means the problem is not the token, and a loop that asks for token after token would hammer both systems.
 
-**Never logged.** The only log line is "Got a token for <system>, valid for <seconds> s". A test runs the whole flow, a withdrawn token and a retry included, with every logger at its most detailed level, and checks that neither the secret nor any token appears.
+**Never logged.** The only log line is "Got a token for <system>, valid for <seconds> s". A test runs the whole flow, a withdrawn token and a retry included, with every logger at its most detailed level, and checks that neither the secret nor any token appears: not the withdrawn token, and not the one that replaced it.
 
-**Tokens in this course.** `idp.py` is a pretend identity provider, served in-process: an RSA key made in memory when it is imported, and two endpoints, its metadata and its token endpoint. `tracker_api.py` is a pretend lorry tracker that checks each token's signature, issuer, audience and scope, as step 2.2's server does. No secret, key or token here is real, and none leaves the test.
+**Tokens in this course.** `idp.py` is a pretend identity provider, served in-process: an RSA key made in memory when it is imported, and two endpoints, its metadata and its token endpoint. `tracker_api.py` is a pretend lorry tracker that checks each token's type, signature, issuer, audience, expiry and scope, as step 2.2's server does. Every token's header says `"typ": "at+jwt"`, the type [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) gives an access token, and the given servers refuse a token without it, so another kind of token, such as the ID token that says who signed in to an app, cannot be used as an access token. They also refuse a token with no expiry: PyJWT checks `exp` only when it is there, so the servers require it, as step 2.2's verifier does. No secret, key or token here is real, and none leaves the test.
 
 ## Check questions
 
@@ -83,14 +85,14 @@ explanation: >-
 
 ## Hands-on
 
-`idp.py` and `tracker_api.py` are given. `main.py` gives the names, `CachedToken`, the errors, `TokenSource` and `in_process`. Write four functions, and read `test_main.py` first:
+`idp.py` and `tracker_api.py` are given. `main.py` gives the names, `CachedToken`, the errors, `error_of`, `TokenSource` and `in_process`. Write four functions, and read `test_main.py` first:
 
 - `client_secret(environ)`: the secret, from the environment, as a `SecretStr`.
 - `fetch_token(http, secret, resource, scopes, now)`: a token by the client credentials grant.
 - `still_good(token, now)`: whether to keep a token.
 - `call(http, source, url)`: a request with the token, and one retry on 401.
 
-Mistakes the tests catch: the secret in the form or in an error, no margin before the expiry, no retry on 401, a retry that never stops, and a token in a log line.
+Mistakes the tests catch: the secret in the form, in the form as well as the header, or in an error; a crash on an error reply that is not JSON; no margin before the expiry, no retry on 401, a retry that never stops, and a token in a log line.
 
 Press **Run tests**. Red at the start is normal.
 

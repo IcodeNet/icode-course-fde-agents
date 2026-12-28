@@ -65,7 +65,7 @@ async def discover(http: httpx2.AsyncClient, server_url: str) -> Discovered:
 
 
 def preflight(found: Discovered, server_url: str, needed: list[str]) -> list[str]:
-    """What stops the coordinator from signing in to this server as planned, in this order:
+    """What stops the coordinator from signing in to this server as expected, in this order:
 
     - the metadata's resource is not server_url: "The metadata is for <resource>, not <server_url>."
     - ISSUER is not among its authorization_servers: "<server_url> sends clients to <the servers, joined by ", ">,
@@ -115,8 +115,19 @@ async def ask_all(
     calls: list[tuple[str, str]],
 ) -> list[dict[str, Any]]:
     """Call each (server_url, tool) in `calls`, in order, with no arguments, and return each result's structured
-    content. Each server gets one make_auth and one connect, made the first time it is called and kept open for its
+    content.
+
+    First, before any sign-in, check every server in `calls`, in the order they first appear: discover it with a
+    client from factory() (no auth), then preflight it with SCOPES[server_url]. Any problem raises
+    SignInProblem(<the problems, joined by spaces>), so no secret and no token is sent to any server.
+    Then each server gets one make_auth and one connect, made the first time it is called and kept open for its
     later calls, so each server's token is fetched once and goes only to that server."""
+    for server_url in dict.fromkeys(server_url for server_url, _ in calls):
+        async with factory() as http:
+            found = await discover(http, server_url)
+        problems = preflight(found, server_url, SCOPES[server_url])
+        if problems:
+            raise SignInProblem(" ".join(problems))
     results = []
     async with AsyncExitStack() as stack:
         clients: dict[str, Client] = {}

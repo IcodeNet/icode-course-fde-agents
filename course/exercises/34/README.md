@@ -22,15 +22,15 @@ The coordinator needs a third token: one that names the supervisor, says the coo
 
 - `sub`: the supervisor's subject, `emp-2214`, so the manifest system applies her rules and shows her depot's loads.
 - `act`: `{"sub": "acme-coordinator"}`, the **actor claim**: who is acting for her. The manifest system logs both, so its audit trail reads "emp-2214, through acme-coordinator".
-- `aud`: the manifest system only. The token is useless at the dock server.
+- `aud`: the manifest system, and nothing else. A token may name several audiences in a list, and PyJWT accepts a list that holds the one it checks for, so `exchange` also asks for exactly one, the manifest system: a token that names the dock server too would open the dock server as well.
 - `scope`: `manifests:read` only, though she also holds `dock:read`.
-- `exp`: never later than her own token's expiry, so the agent's access for her ends when her session does.
+- `exp`: never later than her own token's expiry. That limits how long the agent can act for her; it does not end the moment she signs out. An exchanged token keeps working until its own `exp`, up to five minutes here (`TOKEN_SECONDS`), even after she signs out, and her own token keeps working until its expiry too. To end access sooner, a system keeps tokens short-lived, or asks the identity provider on each call whether a token is still live (**token introspection**, [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)). The identity provider sets this cap, and `exchange` checks it too, so a misconfigured provider cannot stretch it.
 
 **Never more than the person.** `scopes_to_ask` refuses, before any request, a job that needs a scope she does not hold: "The person does not hold manifests:read, so the agent cannot get it for them." The identity provider refuses the same with `invalid_scope`, and a test checks that too. Two checks is the point: the agent's own code should never even ask for more, and the identity provider must not grant it if a bug does.
 
-**Check what comes back.** `exchange` checks the new token before it uses it: the signature, the issuer and the audience (as step 2.2 does), then that `sub` is the person's, that `act` names the coordinator, and that no scope was added. An identity provider that is misconfigured, or a test that plays one, can issue a token with an extra scope or for another person. Using it would turn the agent into exactly what this step prevents, so the coordinator refuses it: "The token is not for emp-2214 through acme-coordinator with manifests:read; not using it."
+**Check what comes back.** `exchange` checks the new token before it uses it: the signature, the issuer, the audience and the claims every token must carry (as step 2.2 does), then that the audience is exactly the manifest system, that `sub` is the person's, that `act` is an object that names the coordinator, that no scope was added, and that it does not outlive her own token. An identity provider that is misconfigured, or a test that plays one, can issue a token with an extra scope, for another person, signed with another key, for another system or for longer; the tests play each one. Using it would turn the agent into exactly what this step prevents, so the coordinator refuses it: "The token is not for emp-2214 through acme-coordinator with manifests:read; not using it."
 
-**The coordinator still signs in as itself.** The exchange request carries the coordinator's client id and secret (step 3.2). The identity provider knows both who is asking (the coordinator) and for whom (the supervisor), and only a registered program can exchange tokens.
+**The coordinator still signs in as itself.** The exchange request carries the coordinator's client id and secret (step 3.2). The identity provider knows both who is asking (the coordinator) and for whom (the supervisor). Being registered is not the same as being allowed to act for this person: a program registered for something else must not be able to swap a supervisor's token for one of its own. That mistake is the **confused deputy**, a program tricked into using its own standing for someone who should not have it. RFC 8693 leaves the rule to the identity provider, so this one keeps a list of which program may exchange which tokens, for which systems: only the coordinator, only tokens issued for the coordinator, and only for the manifest system. Any other program, or another system, gets `unauthorized_client`, and a test checks both.
 
 **When the identity provider does not offer it.** Token exchange is a standard grant, but an identity provider has to support it and the customer has to switch it on for the coordinator. Ask early. Without it, the fallback is a narrow service account per system, with the person checked by the agent's own code, and the security team must agree to that in writing.
 
@@ -77,23 +77,28 @@ explanation: >-
 
 ```question
 id: expiry
-prompt: In your own words, why must the exchanged token never outlive the supervisor's own token?
+prompt: >-
+  In your own words, why must the exchanged token never outlive the supervisor's own token, and what does that cap
+  not do?
 answer: >-
-  The agent acts for her only while she is signed in. If her session ends, or her account is closed, the agent's
-  access for her must end too; a longer-lived token would let the agent keep using her rights after she has gone.
+  The agent acts for her only as long as her own sign-in lasts, so its token must expire no later than hers; a
+  longer-lived token would let the agent keep using her rights after hers have run out. The cap does not end access
+  when she signs out: the token works until its own exp, so ending it sooner needs short token lives or token
+  introspection.
 explanation: >-
-  Acting for a user ties the agent's access to the person's. The expiry is where that tie is written down.
+  Acting for a user ties the agent's access to the person's. The expiry is where that tie is written down, and the
+  coordinator checks it as well as the identity provider. An expiry limits access; it is not revocation.
 ```
 
 ## Hands-on
 
-`idp.py` and `manifests_api.py` are given. `main.py` gives the names, `Exchanged`, the errors, `person_of` and `in_process`. Write three functions, and read `test_main.py` first:
+`idp.py` and `manifests_api.py` are given. `main.py` gives the names, `Exchanged`, the errors, `person_of`, `error_of` and `in_process`. Write three functions, and read `test_main.py` first:
 
 - `scopes_to_ask(person_scopes, job_scopes)`: the job's scopes, refused if the person lacks any.
 - `exchange_form(person_token, resource, scopes)`: the RFC 8693 request.
 - `exchange(http, secret, person_token, resource, scopes)`: the exchange, and the checks on what comes back.
 
-Mistakes the tests catch: asking for a scope she does not hold, a form with the wrong token type, and using a token with an extra scope, another person's subject or no actor.
+Mistakes the tests catch: asking for a scope she does not hold, a form with the wrong token type, a crash on an error reply that is not JSON, and using a token with an extra scope, another person's subject or none, no actor, a bad signature, another or a second audience, or a later expiry than hers.
 
 Press **Run tests**. Red at the start is normal.
 
@@ -109,4 +114,4 @@ It shows her own token refused at the manifest system, the exchanged token for h
 
 ## Recap and next
 
-The coordinator acts for a person with a token that names her and itself, for one system, with one scope, for no longer than her own sign-in. **Next:** step 3.4 puts the sign-in into an MCP client, so that the coordinator reaches each MCP server with that server's own token.
+The coordinator acts for a person with a token that names her and itself, for one system, with one scope, for no longer than her own token, which only the coordinator may get for her. **Next:** step 3.4 puts the sign-in into an MCP client, so that the coordinator reaches each MCP server with that server's own token.

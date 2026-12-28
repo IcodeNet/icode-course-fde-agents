@@ -1,7 +1,9 @@
 """A pretend copy of Acme Freight's manifest system, served as a web app in-process. Given.
 
-GET /loads lists the loads at the caller's depot: the "depot" claim of a token for this system (its audience) with
-manifests:read. Anything else gets 401. Each answered request is written to `log` with the person (sub) and the
+GET /loads lists the loads at the caller's depot: the "depot" claim of an access token for this system (its
+audience), sent as "Bearer <token>", with manifests:read. Anything else gets 401, or 403 for a missing scope. Every
+caller from a depot sees its full manifests, hazardous goods included: the rules about who may read hazardous
+details are left out of this course. Each answered request is written to `log` with the person (sub) and the
 program acting for them (act), as the system's own audit trail would.
 """
 
@@ -13,7 +15,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from idp import ISSUER, PUBLIC_KEY
+from idp import access_token_claims
 
 MANIFESTS = "https://manifests.acme-freight.example"
 LOADS = [
@@ -26,7 +28,7 @@ LOADS = [
     {
         "booking_id": "BK-MID-001",
         "depot": "DEP-MID",
-        "goods": "paint, UN1263",
+        "goods": "paint, UN1263",  # UN1263: the United Nations number for paint, a flammable liquid
         "hazardous": True,
     },
     {
@@ -45,14 +47,10 @@ class ManifestsApi:
 
     async def loads(self, request: Request) -> JSONResponse:
         header = request.headers.get("authorization", "")
+        if not header.startswith("Bearer "):  # a token sent without the word Bearer is refused, not guessed at
+            return JSONResponse({"error": "invalid_token"}, status_code=401)
         try:
-            claims = jwt.decode(
-                header.removeprefix("Bearer "),
-                PUBLIC_KEY,
-                algorithms=["RS256"],
-                audience=MANIFESTS,
-                issuer=ISSUER,
-            )
+            claims = access_token_claims(header.removeprefix("Bearer "), MANIFESTS)
         except jwt.PyJWTError:
             return JSONResponse({"error": "invalid_token"}, status_code=401)
         if "manifests:read" not in str(claims.get("scope", "")).split():

@@ -44,13 +44,18 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `24` | 2.3 | Scopes per tool, one depot per caller |
 | `26` | 2.4 | An audit trail and limits per caller |
 | `29` | 2.5 | Recap: what we learned (Module 2) |
+| `30` | 3.1 | Whose rights |
+| `32` | 3.2 | Tokens from the identity provider |
+| `34` | 3.3 | Acting for a user |
+| `36` | 3.4 | An MCP client that signs in |
+| `39` | 3.5 | Recap: what we learned (Module 3) |
 | `40` | 4.1 | Proposals, not actions |
 | `42` | 4.2 | An approval bound to one exact change |
 | `44` | 4.3 | Asking through the protocol |
 | `46` | 4.4 | Nobody answers |
 | `49` | 4.5 | Recap: what we learned (Module 4) |
 
-The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `28`, `41`, `43`, `45`, `47` and `48` leave room for a step added to Modules 0, 1, 2 and 4 later. [The course plan](course-plan.md) gives the IDs of Modules 3 and 5 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `28`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47` and `48` leave room for a step added to Modules 0 to 4 later. [The course plan](course-plan.md) gives the IDs of Modules 5 to 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
 
 ## Plan the course
 

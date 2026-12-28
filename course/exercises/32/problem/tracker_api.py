@@ -1,7 +1,7 @@
 """A pretend copy of Acme Freight's lorry tracker API, served as a web app in-process. Given.
 
 GET /lorries/late lists the lorries running late. Every request needs a token from the identity provider, for this
-API (its audience) and with tracker:read; anything else gets 401. `revoked` holds the ids (jti) of tokens the
+API (its audience), of the access token type, with an expiry, and with tracker:read; anything else gets 401. `revoked` holds the ids (jti) of tokens the
 identity provider has withdrawn before they expire, and `seen` counts the requests, so a test can check retries.
 """
 
@@ -11,7 +11,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from idp import ISSUER, PUBLIC_KEY
+from idp import access_token_claims
 
 TRACKER = "https://tracker.acme-freight.example"
 LATE = [{"vehicle": "ACME-104", "booking_id": "BK-MID-004", "minutes_late": 25}]
@@ -28,7 +28,7 @@ class TrackerApi:
         if not header.startswith("Bearer "):
             return None
         try:
-            claims = jwt.decode(header[7:], PUBLIC_KEY, algorithms=["RS256"], audience=TRACKER, issuer=ISSUER)
+            claims = access_token_claims(header[7:], TRACKER)
         except jwt.PyJWTError:
             return None
         if claims.get("jti") in self.revoked or "tracker:read" not in str(claims.get("scope", "")).split():

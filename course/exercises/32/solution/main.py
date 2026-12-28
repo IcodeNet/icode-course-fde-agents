@@ -52,14 +52,28 @@ def client_secret(environ: Mapping[str, str]) -> SecretStr:
     return SecretStr(value)
 
 
+def error_of(answer: httpx2.Response) -> str:
+    """The "error" code of an OAuth error answer, or "no reason" when the answer is not a JSON object that names one,
+    such as a proxy's HTML page for a 502. Given."""
+    try:
+        body = answer.json()
+    except ValueError:  # not JSON at all
+        return "no reason"
+    return str(body.get("error") or "no reason") if isinstance(body, dict) else "no reason"
+
+
 async def fetch_token(
     http: httpx2.AsyncClient, secret: SecretStr, resource: str, scopes: list[str], now: float
 ) -> CachedToken:
     """A new token from the identity provider, by the client credentials grant:
 
     POST TOKEN_URL with the form grant_type CLIENT_CREDENTIALS, resource and scope (the scopes joined by spaces),
-    and the client id and secret in the Authorization header (HTTP Basic, as httpx2.BasicAuth sends it).
-    - Any status but 200: TokenRefused("The identity provider refused acme-coordinator: <the answer's "error">.").
+    and the client id and secret in the Authorization header (HTTP Basic, as httpx2.BasicAuth sends it), never also
+    in the form. RFC 6749 section 2.3.1 asks for the id and secret to be form-encoded before they go into the header;
+    httpx2.BasicAuth does not do that, which is safe here because the id and a secret from secrets.token_urlsafe hold
+    only letters, digits, "-" and "_", which form-encoding leaves as they are. A secret with other characters would
+    need urllib.parse.quote(value, safe="") first.
+    - Any status but 200: TokenRefused("The identity provider refused acme-coordinator: <error_of(answer)>.").
     - 200: CachedToken with the access_token, expires_at now + expires_in, and the answer's scope; then log at INFO
       "Got a token for <resource>, valid for <expires_in> s" (never the token or the secret).
     """
@@ -69,19 +83,22 @@ async def fetch_token(
         auth=httpx2.BasicAuth(CLIENT_ID, secret.get_secret_value()),
     )
     if answer.status_code != 200:
-        raise TokenRefused(f"The identity provider refused {CLIENT_ID}: {answer.json().get('error', 'no reason')}.")
+        raise TokenRefused(f"The identity provider refused {CLIENT_ID}: {error_of(answer)}.")
     body = answer.json()
     log.info("Got a token for %s, valid for %d s", resource, body["expires_in"])
     return CachedToken(value=SecretStr(body["access_token"]), expires_at=now + body["expires_in"], scope=body["scope"])
 
 
 def still_good(token: CachedToken | None, now: float) -> bool:
-    """True when there is a token and `now` is more than MARGIN_SECONDS before it expires."""
+    """True when there is a token and `now` is more than MARGIN_SECONDS before it expires. A token that lives less than
+    MARGIN_SECONDS is never still good, so every call fetches a new one; this identity provider's tokens live
+    five minutes, and a team whose tokens are that short sets a smaller margin."""
     return token is not None and now < token.expires_at - MARGIN_SECONDS
 
 
 class TokenSource:
-    """The coordinator's token for one system, fetched when needed and kept until still_good says no. Given."""
+    """The coordinator's token for one system, fetched when needed and kept until still_good says no. A lock makes
+    calls made at the same time wait for one fetch, instead of each asking the identity provider. Given."""
 
     def __init__(
         self,
@@ -93,12 +110,15 @@ class TokenSource:
     ) -> None:
         self.http, self.secret, self.resource, self.scopes, self.clock = http, secret, resource, scopes, clock
         self.current: CachedToken | None = None
+        self._lock = asyncio.Lock()
 
     async def token(self) -> str:
-        current = self.current
-        if current is None or not still_good(current, self.clock()):
-            current = self.current = await fetch_token(self.http, self.secret, self.resource, self.scopes, self.clock())
-        return current.value.get_secret_value()
+        async with self._lock:
+            current = self.current
+            if current is None or not still_good(current, self.clock()):
+                now = self.clock()
+                current = self.current = await fetch_token(self.http, self.secret, self.resource, self.scopes, now)
+            return current.value.get_secret_value()
 
     def forget(self) -> None:
         """Drop the token, so the next token() asks the identity provider again."""

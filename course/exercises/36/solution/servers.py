@@ -3,7 +3,7 @@
 - The dock server at https://dock.acme-freight.example/mcp, which needs dock:read.
 - The tracker server at https://tracker.acme-freight.example/mcp, which needs tracker:read.
 
-Each is a resource server: it checks every token's signature, issuer and audience (itself), answers 401 with its
+Each is a resource server: it checks every token's type, signature, issuer, audience (itself) and expiry, answers 401 with its
 protected resource metadata (RFC 9728) when a request has no good token, and has the tool whoami. `received` keeps
 the audience of every token each server accepted, so a test can see which token went where.
 """
@@ -20,7 +20,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 from starlette.applications import Starlette
 
-from idp import ISSUER, PUBLIC_KEY
+from idp import ISSUER, access_token_claims
 
 DOCK = "https://dock.acme-freight.example/mcp"
 TRACKER = "https://tracker.acme-freight.example/mcp"
@@ -46,13 +46,7 @@ class Verifier:
 
     async def verify_token(self, token: str) -> AccessToken | None:
         try:
-            claims: dict[str, Any] = jwt.decode(
-                token,
-                PUBLIC_KEY,
-                algorithms=["RS256"],
-                audience=self.audience,
-                issuer=ISSUER,
-            )
+            claims = access_token_claims(token, self.audience)
         except jwt.PyJWTError:
             return None
         self.received.append(str(claims["aud"]))

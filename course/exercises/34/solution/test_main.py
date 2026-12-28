@@ -5,11 +5,12 @@ import asyncio
 import secrets
 import time
 
+import httpx2
 import jwt
 import pytest
 from pydantic import SecretStr
 
-from idp import ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE, FakeIdP
+from idp import ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE, TOKEN_URL, FakeIdP
 from main import (
     CLIENT_ID,
     ExchangeRefused,
@@ -138,13 +139,77 @@ def test_a_wrong_secret_is_refused():
         swap(idp, manifests, SecretStr(secrets.token_urlsafe(24)), person_token)
 
 
-@pytest.mark.parametrize("fault", ["wider", "other-subject", "no-actor"])
+# Each fault plays a misconfigured identity provider: a scope too many, another person or none, no actor or an actor
+# that is not an object, a token signed with another key, for another system, for two systems, or one that outlives
+# the person's own token.
+FAULTS = [
+    "wider",
+    "other-subject",
+    "no-subject",
+    "no-actor",
+    "actor-as-text",
+    "other-key",
+    "other-audience",
+    "two-audiences",
+    "longer",
+]
+
+
+@pytest.mark.parametrize("fault", FAULTS)
 def test_a_token_that_is_not_what_was_asked_for_is_not_used(fault):
     secret, idp, manifests = world()
     person_token = idp.person_token(*SUPERVISOR)
-    idp.faults.add(fault)  # a misconfigured provider: a scope too many, another person, or no actor
+    idp.faults.add(fault)
     with pytest.raises(ExchangeRefused) as raised:
         swap(idp, manifests, secret, person_token)
     assert (
         str(raised.value) == "The token is not for emp-2214 through acme-coordinator with manifests:read; not using it."
     )
+
+
+def test_a_registered_program_that_may_not_act_for_people_is_refused():
+    # Registered is not the same as allowed to act for this person: the confused deputy.
+    secret, idp, manifests = world()
+    other_secret = secrets.token_urlsafe(24)
+    idp.clients["some-other-app"] = (other_secret, {"manifests:read"})
+    person_token = idp.person_token(*SUPERVISOR)
+
+    async def go():
+        async with in_process(idp, manifests) as http:
+            return await http.post(
+                TOKEN_URL,
+                data=exchange_form(person_token, MANIFESTS, ["manifests:read"]),
+                auth=httpx2.BasicAuth("some-other-app", other_secret),
+            )
+
+    answer = asyncio.run(go())
+    assert (answer.status_code, answer.json()) == (400, {"error": "unauthorized_client"}) and idp.issued == []
+
+
+def test_the_coordinator_may_exchange_only_for_the_manifest_system():
+    secret, idp, manifests = world()
+    person_token = idp.person_token("emp-2214", "A. Supervisor", "tracker:read", "DEP-MID")
+    with pytest.raises(ExchangeRefused) as raised:
+        swap(idp, manifests, secret, person_token, scopes=("tracker:read",), resource="https://tracker.acme-freight.example")
+    assert str(raised.value) == "The identity provider refused the exchange: unauthorized_client."
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx2.Response(502, text="<html>Bad gateway</html>"),
+        httpx2.Response(400, json=["invalid_grant"]),
+        httpx2.Response(400, json={}),
+    ],
+)
+def test_an_error_reply_that_names_no_error_is_refused_with_no_reason(reply):
+    secret, idp, _ = world()
+    person_token = idp.person_token(*SUPERVISOR)
+
+    async def go():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: reply)) as http:
+            await exchange(http, secret, person_token, MANIFESTS, ["manifests:read"])
+
+    with pytest.raises(ExchangeRefused) as raised:
+        asyncio.run(go())
+    assert str(raised.value) == "The identity provider refused the exchange: no reason."

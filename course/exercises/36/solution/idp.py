@@ -8,9 +8,16 @@ memory, for this process, and no token leaves the test. It answers two requests,
   swapped for a person's token (token exchange, RFC 8693).
 
 A program proves who it is with its client id and client secret, in the Authorization header ("client_secret_basic")
-or in the form ("client_secret_post"). The test makes each secret with secrets.token_urlsafe, so no secret is ever
-written in a file. `requests` records each token request without its secret or token, and where the secret came
-("basic" or "post"), so a test can count them; `issued` keeps the claims of every token it signs.
+or in the form ("client_secret_post"), never both: a request that uses both is refused with invalid_request, as RFC
+6749 section 2.3 asks. The test makes each secret with secrets.token_urlsafe, so no secret is ever written in a file.
+`requests` records each token request without its secret or token, where the secret came ("basic", "post" or
+"both") and whether the form held one ("secret_in_form", "yes" or "no"), so a test can count and check them;
+`issued` keeps the claims of every token it signs. Every token's header says "typ": "at+jwt", the type RFC 9068
+gives an access token, so a server can tell it from other kinds of token.
+
+Being registered is not enough to exchange a person's token: `exchanges` says which program may exchange a token
+issued for the coordinator, and for which systems (RFC 8693 leaves that choice to the identity provider). Any other
+program, or another system, gets unauthorized_client.
 """
 
 import base64
@@ -34,16 +41,45 @@ CLIENT_CREDENTIALS = "client_credentials"
 TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange"
 ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"
 TOKEN_SECONDS = 300  # every token lives five minutes
+MANIFESTS_API = "https://manifests.acme-freight.example"
+DOCK_MCP = "https://dock.acme-freight.example/mcp"
+# Which program may exchange a person's token for the coordinator, and for which systems: only the coordinator, and
+# only for the manifest system.
+EXCHANGES = {"acme-coordinator": {MANIFESTS_API}}
 SIGNING_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PUBLIC_KEY = SIGNING_KEY.public_key()  # what a server needs to check a signature; it can sign nothing
 
 # The systems a token can be for (its audience), and the scopes each one understands.
 RESOURCES = {
-    "https://dock.acme-freight.example/mcp": {"dock:read", "dock:propose"},
+    DOCK_MCP: {"dock:read", "dock:propose"},
     "https://tracker.acme-freight.example": {"tracker:read"},
     "https://tracker.acme-freight.example/mcp": {"tracker:read"},
-    "https://manifests.acme-freight.example": {"manifests:read"},
+    MANIFESTS_API: {"manifests:read"},
 }
+
+
+# The claims a resource server requires in every access token. PyJWT checks exp only when it is there, so a token
+# with no expiry would otherwise live for ever. Step 2.2's verifier requires these and more.
+REQUIRED_CLAIMS = ["exp", "iss", "aud", "sub"]
+ACCESS_TOKEN_JWT = "at+jwt"  # the "typ" header RFC 9068 gives a JWT access token
+
+
+def access_token_claims(token: str, audience: str) -> dict[str, Any]:
+    """The claims of an access token for `audience`, checked as this course's resource servers check one: the "typ"
+    header ACCESS_TOKEN_JWT (so another kind of token, such as an ID token, is refused), the signature with
+    PUBLIC_KEY and RS256 only, the issuer, the audience, the expiry and every claim in REQUIRED_CLAIMS. Raises a
+    jwt.PyJWTError for any failure."""
+    if jwt.get_unverified_header(token).get("typ") != ACCESS_TOKEN_JWT:
+        raise jwt.InvalidTokenError("Not an access token.")
+    claims: dict[str, Any] = jwt.decode(
+        token,
+        PUBLIC_KEY,
+        algorithms=["RS256"],
+        audience=audience,
+        issuer=ISSUER,
+        options={"require": REQUIRED_CLAIMS},
+    )
+    return claims
 
 
 def oauth_error(code: str, status: int = 400) -> JSONResponse:
@@ -53,13 +89,25 @@ def oauth_error(code: str, status: int = 400) -> JSONResponse:
 
 class FakeIdP:
     """The identity provider. `clients` maps each registered program's client id to its secret and the scopes it may
-    have; `clock` gives the time in seconds, so a test can move it. `faults` lets a test make it misbehave:
-    "wider" adds manifests:write to an exchanged token, "other-subject" gives it another person's sub, and
-    "no-actor" leaves out who acts for the person."""
+    have; `clock` gives the time in seconds, so a test can move it; `exchanges` is EXCHANGES unless a test gives
+    another. `faults` lets a test make it misbehave, in an exchanged token:
 
-    def __init__(self, clients: dict[str, tuple[str, set[str]]], clock: Callable[[], float] = time.time) -> None:
+    - "wider" adds manifests:write; "other-subject" gives another person's sub; "no-subject" gives no sub;
+    - "no-actor" leaves out who acts for the person; "actor-as-text" gives act as a plain string, not an object;
+    - "other-key" signs it with another key; "other-audience" makes it for the dock server; "two-audiences" makes it
+      for the system asked for and the dock server;
+    - "longer" makes it outlive the person's own token by an hour.
+    """
+
+    def __init__(
+        self,
+        clients: dict[str, tuple[str, set[str]]],
+        clock: Callable[[], float] = time.time,
+        exchanges: dict[str, set[str]] | None = None,
+    ) -> None:
         self.clients = clients
         self.clock = clock
+        self.exchanges = EXCHANGES if exchanges is None else exchanges
         self.faults: set[str] = set()
         self.requests: list[dict[str, str]] = []
         self.issued: list[dict[str, Any]] = []
@@ -83,8 +131,8 @@ class FakeIdP:
             }
         )
 
-    def sign(self, claims: dict[str, Any]) -> str:
-        return jwt.encode(claims, SIGNING_KEY, algorithm="RS256")
+    def sign(self, claims: dict[str, Any], key: rsa.RSAPrivateKey = SIGNING_KEY) -> str:
+        return jwt.encode(claims, key, algorithm="RS256", headers={"typ": ACCESS_TOKEN_JWT})
 
     def person_token(self, sub: str, name: str, scopes: str, depot: str, minutes: int = 60) -> str:
         """A person's token for the coordinator, as the supervisors' chat gets it when they sign in."""
@@ -116,10 +164,15 @@ class FakeIdP:
 
     async def token(self, request: Request) -> JSONResponse:
         form = await request.form()
-        client_id = self._client(request, form)
+        basic = request.headers.get("authorization", "").startswith("Basic ")
+        in_form = "client_secret" in form
         recorded = {key: str(value) for key, value in form.items() if key not in ("client_secret", "subject_token")}
-        recorded["client_auth"] = "basic" if request.headers.get("authorization", "").startswith("Basic ") else "post"
+        recorded["client_auth"] = "both" if basic and in_form else "basic" if basic else "post"
+        recorded["secret_in_form"] = "yes" if in_form else "no"
         self.requests.append(recorded)
+        if basic and in_form:
+            return oauth_error("invalid_request")  # one way to send the secret, never two (RFC 6749 section 2.3)
+        client_id = self._client(request, form)
         if client_id is None:
             return oauth_error("invalid_client", 401)
         resource = str(form.get("resource", ""))
@@ -136,6 +189,8 @@ class FakeIdP:
         elif form.get("grant_type") == TOKEN_EXCHANGE:
             if form.get("subject_token_type") != ACCESS_TOKEN_TYPE:
                 return oauth_error("invalid_request")
+            if resource not in self.exchanges.get(client_id, set()):
+                return oauth_error("unauthorized_client")  # registered, but not allowed to act for people here
             try:
                 person = jwt.decode(
                     str(form.get("subject_token", "")),
@@ -155,22 +210,42 @@ class FakeIdP:
             given = [*scopes, "manifests:write"] if "wider" in self.faults else scopes
             claims |= {
                 "sub": "emp-9999" if "other-subject" in self.faults else person["sub"],
-                "act": None if "no-actor" in self.faults else {"sub": client_id},  # who acts: RFC 8693's actor
+                "act": {"sub": client_id},  # who acts for the person: RFC 8693's actor claim
                 "name": person.get("name"),
                 "scope": " ".join(given),
                 "depot": person.get("depot"),
                 "exp": min(int(person["exp"]), now + TOKEN_SECONDS),  # never outlives the person's own token
             }
+            claims |= self._exchange_faults(claims, resource, int(person["exp"]))
         else:
             return oauth_error("unsupported_grant_type")
+        claims = {key: value for key, value in claims.items() if value is not None}
         claims["jti"] = f"tok-{next(self._ids)}"
         self.issued.append(claims)
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048) if "other-key" in self.faults else None
         return JSONResponse(
             {
-                "access_token": self.sign(claims),
+                "access_token": self.sign(claims) if key is None else self.sign(claims, key),
                 "token_type": "Bearer",
                 "expires_in": int(claims["exp"]) - now,
                 "scope": claims["scope"],
                 "issued_token_type": ACCESS_TOKEN_TYPE,
             }
         )
+
+    def _exchange_faults(self, claims: dict[str, Any], resource: str, person_exp: int) -> dict[str, Any]:
+        """The changes a test's faults make to an exchanged token; None removes a claim."""
+        changes: dict[str, Any] = {}
+        if "no-subject" in self.faults:
+            changes["sub"] = None
+        if "no-actor" in self.faults:
+            changes["act"] = None
+        if "actor-as-text" in self.faults:
+            changes["act"] = claims["client_id"]
+        if "other-audience" in self.faults:
+            changes["aud"] = DOCK_MCP
+        if "two-audiences" in self.faults:
+            changes["aud"] = [resource, DOCK_MCP]
+        if "longer" in self.faults:
+            changes["exp"] = person_exp + 3600
+        return changes

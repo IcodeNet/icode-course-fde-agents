@@ -37,9 +37,13 @@ def world(dock_issuer: str = ISSUER):
     return secret, idp, received, apps
 
 
-def found_at(apps, idp, url):
+def found_at(apps, idp, url, sent=None):
+    async def record(request):
+        if sent is not None:
+            sent.append(request.headers.get("authorization"))  # what each discovery request carried
+
     async def go():
-        async with running(apps), network(idp, apps)() as http:
+        async with running(apps), network(idp, apps)(event_hooks={"request": [record]}) as http:
             return await discover(http, url)
 
     return asyncio.run(go())
@@ -58,6 +62,19 @@ def asked(secret, idp, apps, calls, expect_ok=True):
         pytest.fail(f"the calls failed: {error!r}")
 
 
+def sign_in_problem(go) -> str:
+    """The SignInProblem that `go` raises, as text. It may leave the servers' block inside an ExceptionGroup."""
+    try:
+        asyncio.run(go())
+    except BaseException as error:
+        while isinstance(error, BaseExceptionGroup) and len(error.exceptions) == 1:
+            error = error.exceptions[0]
+        if isinstance(error, SignInProblem):
+            return str(error)
+        pytest.fail(f"another error: {error!r}")
+    pytest.fail("the coordinator signed in")
+
+
 # discover
 
 
@@ -72,7 +89,9 @@ def test_the_metadata_names_the_server_its_identity_provider_and_its_scopes():
 
 def test_discovery_sends_no_token_and_asks_the_identity_provider_nothing():
     _, idp, received, apps = world()
-    found_at(apps, idp, DOCK)
+    sent: list[str | None] = []
+    found_at(apps, idp, DOCK, sent)
+    assert sent == [None, None]  # the call to the server and the read of its metadata, neither with a token
     assert idp.requests == [] and received == {DOCK: [], TRACKER: []}
 
 
@@ -162,8 +181,10 @@ def test_each_server_is_asked_for_its_least_scopes():
     assert [request["scope"] for request in idp.requests] == [" ".join(SCOPES[DOCK]), " ".join(SCOPES[TRACKER])]
 
 
-def test_the_secret_goes_to_acme_freights_identity_provider_only_whatever_the_server_says():
-    secret, idp, _, apps = world(dock_issuer=OTHER_ISSUER)
+def test_a_server_that_sends_clients_elsewhere_stops_every_sign_in_before_any_secret_is_sent():
+    # The tracker is fine and comes first; the dock server names another identity provider. The preflight of every
+    # server runs before the first sign-in, so neither server gets a token and the secret goes nowhere.
+    secret, idp, received, apps = world(dock_issuer=OTHER_ISSUER)
     seen_elsewhere: list[str] = []
 
     def record(request: httpx2.Request) -> httpx2.Response:
@@ -174,11 +195,23 @@ def test_the_secret_goes_to_acme_freights_identity_provider_only_whatever_the_se
 
     async def go():
         async with running(apps):
-            return await ask_all(secret, recording, [(DOCK, "whoami")])
+            return await ask_all(secret, recording, [(TRACKER, "whoami"), (DOCK, "whoami")])
 
-    [result] = asyncio.run(go())
-    assert result["client_id"] == CLIENT_ID and seen_elsewhere == []
-    assert [request["resource"] for request in idp.requests] == [DOCK]
+    problem = sign_in_problem(go)
+    assert problem == f"{DOCK} sends clients to {OTHER_ISSUER}, not to Acme Freight's identity provider."
+    assert seen_elsewhere == [] and idp.requests == [] and received == {DOCK: [], TRACKER: []}
+
+
+def test_a_server_that_does_not_offer_a_needed_scope_is_not_signed_in_to():
+    secret, idp, received, apps = world()
+    apps[DOCK] = make_app(DOCK, "dock:propose", received[DOCK])  # offers dock:propose, not the dock:read the job needs
+
+    async def go():
+        async with running(apps):
+            return await ask_all(secret, network(idp, apps), [(DOCK, "whoami")])
+
+    assert sign_in_problem(go) == f"{DOCK} does not offer dock:read."
+    assert idp.requests == []
 
 
 def test_a_wrong_secret_reaches_no_tool():

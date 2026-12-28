@@ -18,6 +18,7 @@ from idp import (
     COORDINATOR_API,
     ISSUER,
     PUBLIC_KEY,
+    REQUIRED_CLAIMS,
     TOKEN_EXCHANGE,
     TOKEN_URL,
     FakeIdP,
@@ -46,15 +47,27 @@ class Exchanged(BaseModel):
 
 
 def person_of(person_token: str) -> dict[str, Any]:
-    """The claims of a person's token for the coordinator, checked as step 2.2 checks a token. Given."""
+    """The claims of a person's token for the coordinator, checked as step 2.2 checks a token, with every claim in
+    REQUIRED_CLAIMS. Given."""
     claims: dict[str, Any] = jwt.decode(
         person_token,
         PUBLIC_KEY,
         algorithms=["RS256"],
         audience=COORDINATOR_API,
         issuer=ISSUER,
+        options={"require": REQUIRED_CLAIMS},
     )
     return claims
+
+
+def error_of(answer: httpx2.Response) -> str:
+    """The "error" code of an OAuth error answer, or "no reason" when the answer is not a JSON object that names one,
+    such as a proxy's HTML page for a 502. Given."""
+    try:
+        body = answer.json()
+    except ValueError:  # not JSON at all
+        return "no reason"
+    return str(body.get("error") or "no reason") if isinstance(body, dict) else "no reason"
 
 
 def scopes_to_ask(person_scopes: list[str], job_scopes: list[str]) -> list[str]:
@@ -81,10 +94,13 @@ async def exchange(
     """Swap the person's token for one for `resource` with `scopes`, and check what comes back before using it.
 
     POST TOKEN_URL with exchange_form(...) and the coordinator's client id and secret (httpx2.BasicAuth).
-    - Any status but 200: ExchangeRefused("The identity provider refused the exchange: <the answer's "error">.").
-    - The new token's claims, checked with PUBLIC_KEY, RS256, issuer ISSUER and audience `resource`, must have the
-      person's sub (person_of), act.sub CLIENT_ID, and no scope beyond `scopes`. Otherwise ExchangeRefused("The
-      token is not for <person's sub> through acme-coordinator with <scopes joined by spaces>; not using it.").
+    - Any status but 200: ExchangeRefused("The identity provider refused the exchange: <error_of(answer)>.").
+    - The new token, decoded with PUBLIC_KEY, RS256, issuer ISSUER, audience `resource` and every claim in
+      REQUIRED_CLAIMS, must have: an aud that is exactly `resource` (one string: PyJWT also accepts a list that holds
+      it), the person's sub (person_of), an act that is an object whose sub is CLIENT_ID, no scope beyond `scopes`,
+      and an exp no later than the person's own. A token that fails any check, or cannot be decoded, raises
+      ExchangeRefused("The token is not for <person's sub> through acme-coordinator with <scopes joined by spaces>;
+      not using it.").
     Returns the Exchanged token, with its scopes sorted.
     """
     raise NotImplementedError("Not implemented: exchange")

@@ -8,6 +8,8 @@ There are two answers, and both are common. The agent can sign in as itself, wit
 
 This step makes the decision for each of the coordinator's jobs, says why in words a security team reads, and checks the grant that IT proposes for the coordinator.
 
+**Where this fits.** The coordinator is the portfolio project [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), which this course builds. Edition 6 of the Forward Deployed newsletter, *Giving an agent the keys*, asks the same first question of an agent: what exactly can it touch, and who said yes?
+
 ## Theory
 
 **A service account.** The agent's own identity at the identity provider is a **service account**: an account for a program, not a person. For the coordinator it is the client id `acme-coordinator`. It has its own scopes, granted once by the security team, and its own log lines: everything it does says `acme-coordinator`. Step 3.2 signs in with it.
@@ -18,7 +20,7 @@ This step makes the decision for each of the coordinator's jobs, says why in wor
 
 1. **A job that approves:** nobody. Approving is a person's decision (Module 4 builds this), so the agent never does it, with any identity. The right answer is not "the agent, for the supervisor": a token that lets the agent approve on someone's behalf lets a model approve.
 2. **A job on a schedule:** the agent's own identity. Nobody is signed in at 03:00, so nobody's rights are there to borrow. Watching late lorries and re-planning the bays run this way.
-3. **A job a person asks for, on a system that shows each person only what they may see:** the user's rights. The manifest system shows each supervisor their own depot's loads, and some loads are hazardous goods with details not everyone may read. Acting for the supervisor keeps the agent to what she may see.
+3. **A job a person asks for, on a system that shows each person only what they may see:** the user's rights. The manifest system shows each supervisor their own depot's loads, and some loads are hazardous goods with details not everyone may read. Acting for the supervisor keeps the agent to what she may see. This course's pretend manifest system leaves the hazardous-goods rules out: every caller from a depot sees its full manifests.
 4. **Any other job a person asks for:** the agent's own identity. The dock schedule shows the same bays to everyone who may use it, so borrowing the person's rights adds nothing but another token to look after.
 
 **The reasons a security team asks for.** Each decision comes with a sentence, because the team signs off on reasons, not on code. Behind the four rules are the questions they ask:
@@ -27,7 +29,7 @@ This step makes the decision for each of the coordinator's jobs, says why in wor
 |---|---|---|
 | Who is accountable in the log? | The agent, `acme-coordinator` | The person, with the agent named as acting for them |
 | What can it see? | What its service account was granted | No more than that person may see |
-| What happens when the person leaves the company? | Nothing changes | Their sign-in stops, and so does the agent's access for them |
+| What happens when the person leaves the company? | Nothing changes | Their sign-in stops. The agent's tokens for them run out at their expiry, a few minutes later at most (step 3.3) |
 | Can it run with nobody there? | Yes | No: it needs a person's token |
 
 **Least privilege for the service account.** `service_account_scopes` lists what the service account needs: the scopes of the jobs that use it, and nothing for jobs that act for a person or that nobody automates. `grant_findings` then checks the grant IT proposes, one finding per scope. The proposal that the demo prints asks for five scopes. Two of them are findings: `dock:approve`, which no agent identity holds, and `manifests:read`, which the agent gets only by token exchange, for one person at a time. This is step 0.1's check of a grant, now with the question of whose rights added.
