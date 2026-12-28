@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The agent loop as a library",
+  "description": "Run Claude Code's agent loop from Python with the Claude Agent SDK: options with no built-in tools, no settings from the computer, a turn limit and a budget; the messages a run yields and what it cost; one log line per run with none of the conversation in it. Tested offline by playing a recorded session through the SDK's own transport.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement coordinator_options, run_agent and summary_line in main.py, then run the tests."
+}

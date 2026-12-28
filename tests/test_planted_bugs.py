@@ -901,11 +901,178 @@ PLANTED = [
         '            audit.write(\n                audit_line(by, "approved", {"proposal_id": proposal.proposal_id}, "expired", run["at"]), event=event\n            )\n',
         "",
     ),
+    (
+        "50",
+        "Claude Code's own tools are left on",
+        "        tools=[],\n        allowed_tools=[],\n",
+        "        allowed_tools=[],\n",
+    ),
+    (
+        "50",
+        "every tool runs without a check",
+        '        permission_mode="dontAsk",',
+        '        permission_mode="bypassPermissions",',
+    ),
+    ("50", "settings files on the computer are read", "        setting_sources=[],\n", ""),
+    (
+        "50",
+        "a run that hits a limit is lost",
+        "    except ResultError:\n        if not run.outcome:\n            raise\n",
+        "    except ResultError:\n        raise\n",
+    ),
+    (
+        "50",
+        "a crash is reported as a run",
+        "    except ResultError:\n        if not run.outcome:\n            raise\n",
+        "    except Exception:\n        pass\n",
+    ),
+    (
+        "50",
+        "the model's words are logged",
+        '        "tools_called": list(run.tools_called),\n',
+        '        "tools_called": list(run.tools_called),\n        "texts": run.texts,\n',
+    ),
+    ("50", "an error result is reported as a success", "                run.is_error = message.is_error\n", ""),
+    (
+        "50",
+        "the cost is not rounded",
+        '        "cost_usd": round(run.cost_usd, 4),',
+        '        "cost_usd": run.cost_usd,',
+    ),
+    (
+        "52",
+        "the server's own name is its key",
+        'mcp_servers={"telematics": make_telematics_server(feed), "dock": in_process(dock)},',
+        'mcp_servers={"telematics": make_telematics_server(feed), "acme-dock": in_process(dock)},',
+    ),
+    (
+        "52",
+        "the driver is in the result",
+        '            "minutes_late": position.minutes_late,\n',
+        '            "minutes_late": position.minutes_late,\n            "driver": position.driver,\n',
+    ),
+    ("52", "an unknown lorry is not an error", ', "is_error": True}', "}"),
+    (
+        "52",
+        "decide is left in the model's view",
+        'disallowed_tools=[full_name("dock", "waiting"), full_name("dock", "decide")]',
+        'disallowed_tools=[full_name("dock", "waiting")]',
+    ),
+    (
+        "52",
+        "the token file is written in place",
+        '    descriptor, temporary = tempfile.mkstemp(dir=folder, prefix=".mcp-", suffix=".json")\n    try:\n        with os.fdopen(descriptor, "w", encoding="utf-8") as file:\n            json.dump(config, file)\n        os.replace(temporary, path)\n    except BaseException:\n        Path(temporary).unlink(missing_ok=True)\n        raise\n',
+        '    path.write_text(json.dumps(config), encoding="utf-8")\n',
+    ),
+    (
+        "52",
+        "the set-up in a log shows the servers' configs",
+        '{name: config.get("type", "stdio") for name, config in options.mcp_servers.items()}',
+        '{name: {k: v for k, v in config.items() if k != "instance"} for name, config in options.mcp_servers.items()}',
+    ),
+    (
+        "52",
+        "servers given as a string of JSON are logged",
+        'or not options.mcp_servers.lstrip().startswith("{")',
+        "or True",
+    ),
+    (
+        "52",
+        "the token file is left behind when the write fails",
+        "        Path(temporary).unlink(missing_ok=True)\n",
+        "        pass\n",
+    ),
+    (
+        "54",
+        "the act tier is refused only in the callback",
+        "        if tool not in ACT_TOOLS:\n            return {}\n",
+        "        return {}\n",
+    ),
+    ("54", "the refusing hook fails open", ', on_failure="block")]', ")]"),
+    (
+        "54",
+        "the callback refuses with no line",
+        '        log.write(agent_line(tool, context.tool_use_id or "", tool_input, "refused", now()))\n',
+        "",
+    ),
+    (
+        "54",
+        "a failure is logged as done",
+        '"failed" if hook_input["hook_event_name"] == "PostToolUseFailure" else "done"',
+        '"done"',
+    ),
+    (
+        "54",
+        "an error result delivered as PostToolUse is logged as done",
+        '        if isinstance(response, dict) and (response.get("isError") or response.get("is_error")):\n            outcome = "failed"  # an MCP error result, delivered as PostToolUse\n',
+        "",
+    ),
+    (
+        "54",
+        "a repeated event is logged twice",
+        '        if line["tool_use_id"] in self.seen:\n            return\n',
+        "",
+    ),
+    (
+        "54",
+        "every argument is logged",
+        "            for key, valid in LOGGED_ARGUMENTS.items()\n            if key in tool_input and valid(tool_input[key])\n",
+        "            for key in tool_input\n",
+    ),
+    (
+        "54",
+        "a value that is not of its type is logged",
+        "            if key in tool_input and valid(tool_input[key])\n",
+        "            if key in tool_input\n",
+    ),
+    (
+        "54",
+        "proposals run without asking",
+        "        allowed_tools=list(READ_TOOLS),",
+        "        allowed_tools=[*READ_TOOLS, *DRAFT_TOOLS],",
+    ),
+    (
+        "56",
+        "the graph calls a refused tool",
+        '            if reason is not None:\n                results.append({**found, "is_error": True, "text": reason})\n                continue\n',
+        "",
+    ),
+    (
+        "56",
+        "the turn limit is off by one",
+        '        if state.get("turns", 0) >= max_turns:',
+        '        if state.get("turns", 0) > max_turns:',
+    ),
+    (
+        "56",
+        "a recording that ends on a tool call is an error",
+        'return {"outcome": "success"}  # the recording ends on a tool call',
+        'return {"outcome": "error_max_turns"}  # the recording ends on a tool call',
+    ),
+    ("56", "a call with no result counts as done", "errors.get(use.id, True)", "errors.get(use.id, False)"),
+    (
+        "56",
+        "the graph's arguments keep their own order",
+        'Call(found["tool"], as_json(found["input"]), bool(found["is_error"]))',
+        'Call(found["tool"], json.dumps(found["input"]), bool(found["is_error"]))',
+    ),
+    (
+        "56",
+        "the price is per thousand tokens",
+        "for kind, price in PRICE_PER_MILLION.items()) / 1_000_000",
+        "for kind, price in PRICE_PER_MILLION.items()) / 1_000",
+    ),
 ]
+
+
+# Bugs that only a POSIX file mode shows: Windows keeps no such mode, so their tests are skipped there, and so are they.
+POSIX_ONLY = {("52", "the token file is written in place")}
 
 
 @pytest.mark.parametrize(("step", "bug", "old", "new"), PLANTED, ids=[f"{step}: {bug}" for step, bug, _, _ in PLANTED])
 def test_the_steps_tests_catch_the_planted_bug(step, bug, old, new, tmp_path):
+    if (step, bug) in POSIX_ONLY and sys.platform == "win32":
+        pytest.skip("the tests that catch this bug check a POSIX file mode")
     copy = tmp_path / step
     shutil.copytree(EXERCISES / step / "solution", copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
     source = (copy / "main.py").read_text(encoding="utf-8")

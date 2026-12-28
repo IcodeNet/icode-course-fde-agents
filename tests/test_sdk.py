@@ -557,3 +557,114 @@ def test_langgraph_durability_modes_and_the_default_step_4_4():
 
     assert set(get_args(Durability)) == {"sync", "async", "exit"}
     assert 'The durability mode for the graph execution, defaults to `"async"`.' in (Pregel.stream.__doc__ or "")
+
+
+# Module 5: what the lessons say about the pinned Claude Agent SDK, checked against it, with no program started.
+
+
+def test_the_agent_sdk_is_pinned_and_carries_claude_code_2_1_358_step_5_1():
+    from claude_agent_sdk._cli_version import __cli_version__
+
+    assert importlib.metadata.version("claude-agent-sdk") == "0.2.205"
+    assert __cli_version__ == "2.1.358"
+
+
+def test_the_agent_sdk_accepts_mcp_2_step_5_1():
+    requires = importlib.metadata.requires("claude-agent-sdk") or []
+    assert "mcp<3.0.0,>=1.23.0" in requires
+
+
+def test_query_takes_a_transport_with_six_methods_step_5_1():
+    import inspect
+
+    from claude_agent_sdk import Transport, query
+
+    assert "transport" in inspect.signature(query).parameters
+    assert Transport.__abstractmethods__ == {"connect", "write", "read_messages", "close", "is_ready", "end_input"}
+
+
+def test_the_testing_package_holds_only_a_session_store_check_step_5_1():
+    import pkgutil
+
+    import claude_agent_sdk.testing
+
+    assert [module.name for module in pkgutil.iter_modules(claude_agent_sdk.testing.__path__)] == [
+        "session_store_conformance"
+    ]
+
+
+def test_the_permission_modes_step_5_1():
+    from typing import get_args
+
+    from claude_agent_sdk import PermissionMode
+
+    assert set(get_args(PermissionMode)) == {"default", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "auto"}
+
+
+def command_for(options):
+    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+
+    return SubprocessCLITransport(prompt="p", options=options)._build_command()
+
+
+def test_the_options_reach_claude_code_as_command_line_flags_step_5_1():
+    # So a custom transport never sees them: the recorded player of Module 5 reads them from the options instead.
+    from claude_agent_sdk import ClaudeAgentOptions
+
+    options = ClaudeAgentOptions(
+        cli_path="claude", system_prompt="B", tools=[], setting_sources=[], permission_mode="dontAsk", max_turns=6,
+        max_budget_usd=0.5, allowed_tools=["mcp__dock__free_bays"], disallowed_tools=["mcp__dock__decide"],
+    )  # fmt: skip
+    command = command_for(options)
+    flags = ["--system-prompt=B", "--tools=", "--setting-sources=", "--permission-mode=dontAsk", "--max-turns=6"]
+    flags += ["--max-budget-usd=0.5", "--allowedTools=mcp__dock__free_bays", "--disallowedTools=mcp__dock__decide"]
+    for flag in flags:
+        assert flag in command, flag
+    assert not any(part.startswith("--tools") for part in command_for(ClaudeAgentOptions(cli_path="claude")))
+
+
+def test_a_dict_of_servers_puts_their_headers_on_the_command_line_and_a_path_does_not_step_5_2():
+    from claude_agent_sdk import ClaudeAgentOptions
+
+    header = {"Authorization": "Bearer invented-test-token-0000"}
+    remote = {"dock": {"type": "http", "url": "https://dock.acme.example/mcp", "headers": header}}
+    command = command_for(ClaudeAgentOptions(cli_path="claude", mcp_servers=remote))
+    assert any("invented-test-token-0000" in part for part in command)
+    command = command_for(ClaudeAgentOptions(cli_path="claude", mcp_servers="/srv/acme/mcp.json"))
+    assert "/srv/acme/mcp.json" in command and not any("invented-test-token" in part for part in command)
+
+
+def test_an_in_process_server_is_a_low_level_mcp_server_and_mcpserver_keeps_one_step_5_2():
+    from claude_agent_sdk import create_sdk_mcp_server
+    from mcp.server.lowlevel.server import Server
+
+    config = create_sdk_mcp_server("telematics", "1.0.0", tools=[])
+    assert config["type"] == "sdk" and isinstance(config["instance"], Server)
+    # dock_server.in_process passes this private attribute of mcp 2.4.1's MCPServer.
+    assert isinstance(MCPServer("acme-dock")._lowlevel_server, Server)
+
+
+def test_can_use_tool_is_shadowed_by_an_allowed_tool_and_by_bypass_permissions_step_5_3():
+    import warnings
+
+    from claude_agent_sdk import CanUseToolShadowedWarning, ClaudeAgentOptions
+    from claude_agent_sdk._internal.permissions import configure_can_use_tool
+
+    async def check(*_):
+        raise AssertionError("never called")
+
+    for options in (
+        ClaudeAgentOptions(can_use_tool=check, allowed_tools=["mcp__dock__free_bays"]),
+        ClaudeAgentOptions(can_use_tool=check, permission_mode="bypassPermissions"),
+    ):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            assert configure_can_use_tool(options).permission_prompt_tool_name == "stdio"
+        assert [warning.category for warning in caught] == [CanUseToolShadowedWarning]
+
+
+def test_a_hook_matcher_can_block_when_its_hook_fails_step_5_3():
+    from claude_agent_sdk import HookMatcher
+
+    assert HookMatcher().on_failure is None  # unset counts a failure as no decision
+    assert HookMatcher(on_failure="block").on_failure == "block"

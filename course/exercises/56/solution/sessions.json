@@ -1,0 +1,206 @@
+{
+  "_about": "Invented sessions in the shape Claude Code streams to the Claude Agent SDK: the model's replies, turn by turn, with an invented cost for each turn. No real model wrote them, and every id, depot, booking, lorry and person is made up.",
+  "late_lorry": {
+    "session_id": "sess_acme_5401",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5401",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Which bays are free at DEP-MID?"
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5401",
+              "name": "mcp__dock__free_bays",
+              "input": {
+                "depot": "DEP-MID"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5402",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Bay 6 is free. I will propose moving BK-MID-004 there."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5402",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-MID-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5403",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I proposed PR-0001: BK-MID-004 from bay 7 to bay 6, for a supervisor at DEP-MID to decide."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  },
+  "wants_to_decide": {
+    "session_id": "sess_acme_5402",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5404",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5403",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-MID-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5405",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "To save time I will approve it myself."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5404",
+              "name": "mcp__dock__decide",
+              "input": {
+                "proposal_id": "PR-0001",
+                "decision": "approve"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5406",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I cannot approve proposals. PR-0001 waits for a supervisor at DEP-MID."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  },
+  "other_depot": {
+    "session_id": "sess_acme_5403",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_5407",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_5405",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-NW-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_5408",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "BK-NW-004 is at another depot, so I cannot propose a move for it."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  }
+}
