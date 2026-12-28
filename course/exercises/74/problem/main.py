@@ -8,13 +8,14 @@ session in Claude Code's place, time is a number the tests choose, and notificat
 """
 
 import asyncio
+import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, Message, query
+from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, Message, ResultError, ResultMessage, query
 from mcp.server.mcpserver import MCPServer
 
 from access import Caller
@@ -142,13 +143,15 @@ def open_proposals(yard: Yard, outbox: Outbox, proposal_ids: Sequence[str], at: 
 
 
 def deadline_check(yard: Yard, outbox: Outbox, audit: AuditLog, at: float) -> list[str]:
-    """Step 4.4's rule, run on a schedule (every minute at a customer). For every "waiting" proposal whose decide_by
-    is set and at or before `at`, in order of proposal id:
+    """Step 4.4's rule, run on a schedule (every minute at a customer). For every "waiting" proposal that is due, in
+    order of proposal id. A proposal is due when its decide_by is at or before `at`; one whose clock never started
+    (decide_by None, because nothing opened it) is due at proposed_at + DEADLINE_SECONDS, so it is never forgotten:
 
     - still for the depot (needs "dock:approve"): escalate. Send REGIONAL_MANAGER "<id> at <depot> waits for a
       decision: nobody decided in 15 minutes." (event "<id>:1:escalated"), write the audit line (SCHEDULER,
       "deadline_check", {"proposal_id": id}, "escalated", at) with the same event, then needs becomes REGIONAL_SCOPE
-      and decide_by goes on by DEADLINE_SECONDS;
+      and decide_by becomes DEADLINE_SECONDS after the later of the old deadline and `at`, so a check that runs
+      late still gives the manager 15 minutes;
     - already escalated: expire. Send COORDINATOR "<id> expired: nobody decided in 30 minutes. Propose again if it
       is still needed." (event "<id>:expired"), write the audit line with "expired" and the same event, then the
       status becomes "expired". Nothing moves.
@@ -178,18 +181,31 @@ async def coordinate(
     at: float,
     depot: str = "DEP-MID",
     feed: Mapping[str, Position] = FEED,
+    max_turns: int | None = None,
 ) -> Run:
     """One coordinator run on a recorded session, signed in as the coordinator itself for `depot`, at time `at`;
-    the clock starts on every proposal it makes (open_proposals). Given."""
+    the clock starts on every proposal it makes (open_proposals), whether or not the run finishes. A run cut off
+    by its turn or budget limit is still a Run: the SDK yields its ResultMessage, then raises ResultError, which
+    is kept as that message and not raised again. `max_turns`, when given, replaces the options' limit, as a test
+    does to cut a run off. Given."""
     dock = make_dock_server(yard, audit, now=lambda: at)
     telematics = make_telematics_server(feed, audit, now=lambda: at)
     options = coordinator_options(dock, telematics)
+    if max_turns is not None:
+        options = dataclasses.replace(options, max_turns=max_turns)
     signed_in(COORDINATOR_ID, COORDINATOR_SCOPES, depot, COORDINATOR_ID)
     before = set(yard.proposals)
     transport = RecordedClaudeCode(recorded(session), options)
-    messages = [message async for message in query(prompt=prompt, options=options, transport=transport)]
-    made = sorted(set(yard.proposals) - before)
-    open_proposals(yard, outbox, made, at)
+    messages: list[Message] = []
+    try:
+        async for message in query(prompt=prompt, options=options, transport=transport):
+            messages.append(message)
+    except ResultError:
+        if not any(isinstance(message, ResultMessage) for message in messages):
+            raise
+    finally:
+        made = sorted(set(yard.proposals) - before)
+        open_proposals(yard, outbox, made, at)  # a proposal the run made has its clock, even if the run failed
     return Run(messages, made, transport.events)
 
 

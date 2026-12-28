@@ -8,6 +8,7 @@ puts it. Run it with `python main.py`.
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -19,7 +20,7 @@ from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ConfigDict, Field
 
-from access import Caller, require_depot, require_scope
+from access import DEPOT_OF, Caller, require_depot, require_scope
 from audit import AuditLog, guard
 from dock import READ, DepotId, sample_yard
 from dock_server import make_dock_server, signed_in
@@ -30,7 +31,8 @@ FLEET_SCOPE = "fleet:read"
 # The coordinator's grant on the two servers, and nothing more: read the fleet and the yard, and propose.
 COORDINATOR_SCOPES = "fleet:read dock:read dock:propose"
 LORRY = "telematics://lorries/{vehicle}"  # the resource of one lorry, by its vehicle id
-VehicleId = Annotated[str, Field(pattern=r"^ACME-\d{3}$", description="A lorry's vehicle id, such as ACME-104.")]
+VEHICLE_PATTERN = r"^ACME-\d{3}$"
+VehicleId = Annotated[str, Field(pattern=VEHICLE_PATTERN, description="A lorry's vehicle id, such as ACME-104.")]
 # A text parameter is free-form unless its schema narrows it with one of these.
 NARROWED_BY = ("pattern", "enum", "const", "format")
 
@@ -76,16 +78,21 @@ def make_telematics_server(
     - late_lorries(depot: DepotId) -> list[LorryView], annotations READ: "The lorries heading for your depot that
       will miss their slot." Those with minutes_late above LATE_AFTER, by expected time, then vehicle id.
     - the resource template LORRY (name "lorry", mime_type "application/json"): the lorry_eta view as JSON, with the
-      same checks, audited as the tool "lorry". A resource reports a refusal or an error as a ResourceError with the
-      same words, because the SDK hides any other exception from the client.
+      same checks, audited as the tool "lorry". A resource's parameter is plain text, so a vehicle id that does not
+      match VEHICLE_PATTERN is refused first, with ResourceError("A vehicle id is ACME- and three digits, such as
+      ACME-104."), before the audit guard, as the tool's schema refuses it before the tool runs. A resource reports
+      a refusal or an error as a ResourceError with the same words, because the SDK hides any other exception from
+      the client.
     """
     raise NotImplementedError("Not implemented: make_telematics_server")
 
 
 async def replan_facts(telematics: MCPServer, dock: MCPServer, booking_id: str, vehicle: str) -> ReplanFacts:
     """Read what a re-plan needs through both servers, as the signed-in caller: lorry_eta for the vehicle from the
-    telematics server, then free_bays at the lorry's depot from the dock server, each through its own Client. A call
-    that ends in an error raises ToolError with the result's text, after the clients are closed."""
+    telematics server, then free_bays at the lorry's depot from the dock server, each through its own Client. A
+    booking at another depot than the lorry's (DEPOT_OF the middle of its id) is a mistake in the request: it raises
+    ToolError("<booking> is not at <depot>, where <vehicle> is heading."), and the dock server is not asked. A call
+    that ends in an error raises ToolError with the result's text. Each error is raised after the clients close."""
     raise NotImplementedError("Not implemented: replan_facts")
 
 

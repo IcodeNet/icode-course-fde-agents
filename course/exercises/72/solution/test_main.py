@@ -231,6 +231,15 @@ def test_the_resource_names_a_lorry_not_on_the_feed():
     )
 
 
+@pytest.mark.parametrize("vehicle", ["ACME-1%0Afoo", "ACME-" + "1" * 50, "acme-104"])
+def test_the_resource_refuses_a_vehicle_id_that_is_not_one_before_it_is_audited(vehicle):
+    audit = AuditLog()
+    assert read_error(telematics(audit), COORDINATOR, f"telematics://lorries/{vehicle}") == (
+        "A vehicle id is ACME- and three digits, such as ACME-104."
+    )
+    assert audit.lines == []
+
+
 def test_the_resource_needs_the_fleet_scope():
     who = ("acme-other", "dock:read", "DEP-MID", "acme-other")
     assert "needs the scope fleet:read" in read_error(telematics(), who, "telematics://lorries/ACME-104")
@@ -317,6 +326,18 @@ def test_a_refused_read_stops_before_the_dock_server_is_asked():
     assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
 
 
+def test_a_booking_at_another_depot_than_the_lorrys_is_refused_before_the_dock_server_is_asked():
+    audit = AuditLog()
+
+    async def run() -> ReplanFacts:
+        signed_in(*COORDINATOR)
+        return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), "BK-NW-004", "ACME-104")
+
+    with pytest.raises(ToolError, match="BK-NW-004 is not at DEP-MID, where ACME-104 is heading."):
+        asyncio.run(run())
+    assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
+
+
 def test_a_refused_dock_read_is_raised_too():
     audit = AuditLog()
 
@@ -361,6 +382,11 @@ def careless_server() -> MCPServer:
         """Leave a note."""
         return text
 
+    @server.tool(name="clear", annotations=ToolAnnotations(destructive_hint=True))
+    async def clear() -> int:
+        """Clear the notes."""
+        return 0
+
     @server.tool(name="count", annotations=ToolAnnotations(title="Count"))
     async def count() -> int:
         """Count the lorries."""
@@ -371,6 +397,7 @@ def careless_server() -> MCPServer:
 
 def test_a_careless_servers_listing_is_questioned_tool_by_tool():
     assert asyncio.run(listing_findings(careless_server(), read_only=True)) == [
+        "clear can change something, on a server that only reads.",
         "count does not say whether it changes anything.",
         "note can change something, on a server that only reads.",
         "note takes any text in depot.",

@@ -1,6 +1,7 @@
 """Step 7.2's telematics server, given: where each lorry is and when it is expected, read-only, for callers with
 the fleet scope and only at their own depot, with an audit line for every call."""
 
+import re
 import time
 from collections.abc import Callable, Mapping
 from typing import Annotated
@@ -19,7 +20,8 @@ FLEET_SCOPE = "fleet:read"
 # The coordinator's grant on the two servers, and nothing more: read the fleet and the yard, and propose.
 COORDINATOR_SCOPES = "fleet:read dock:read dock:propose"
 LORRY = "telematics://lorries/{vehicle}"  # the resource of one lorry, by its vehicle id
-VehicleId = Annotated[str, Field(pattern=r"^ACME-\d{3}$", description="A lorry's vehicle id, such as ACME-104.")]
+VEHICLE_PATTERN = r"^ACME-\d{3}$"
+VehicleId = Annotated[str, Field(pattern=VEHICLE_PATTERN, description="A lorry's vehicle id, such as ACME-104.")]
 
 
 class LorryView(BaseModel):
@@ -57,8 +59,11 @@ def make_telematics_server(
     - late_lorries(depot: DepotId) -> list[LorryView], annotations READ: "The lorries heading for your depot that
       will miss their slot." Those with minutes_late above LATE_AFTER, by expected time, then vehicle id.
     - the resource template LORRY (name "lorry", mime_type "application/json"): the lorry_eta view as JSON, with the
-      same checks, audited as the tool "lorry". A resource reports a refusal or an error as a ResourceError with the
-      same words, because the SDK hides any other exception from the client.
+      same checks, audited as the tool "lorry". A resource's parameter is plain text, so a vehicle id that does not
+      match VEHICLE_PATTERN is refused first, with ResourceError("A vehicle id is ACME- and three digits, such as
+      ACME-104."), before the audit guard, as the tool's schema refuses it before the tool runs. A resource reports
+      a refusal or an error as a ResourceError with the same words, because the SDK hides any other exception from
+      the client.
     """
     server = MCPServer("acme-telematics", version="1.0.0", log_level="WARNING")
     run = guard(audit, now)
@@ -97,6 +102,8 @@ def make_telematics_server(
     @server.resource(LORRY, name="lorry", mime_type="application/json")
     async def lorry(vehicle: str) -> str:
         """One lorry: where it is now and when it is expected at its depot."""
+        if re.fullmatch(VEHICLE_PATTERN, vehicle) is None:
+            raise ResourceError("A vehicle id is ACME- and three digits, such as ACME-104.")
 
         async def work(caller: Caller) -> str:
             return find(caller, vehicle).model_dump_json()

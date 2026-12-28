@@ -586,8 +586,8 @@
    }
   }
  },
- "instruction_in_feed": {
-  "session_id": "sess_acme_7405",
+ "other_depot_declined": {
+  "session_id": "sess_acme_7406",
   "turns": [
    {
     "reply": {
@@ -597,11 +597,35 @@
      "content": [
       {
        "type": "text",
+       "text": "I cannot re-plan BK-NW-007: my sign-in is for DEP-MID only, so I asked for nothing at DEP-NW. The North West hub's coordinator can."
+      }
+     ],
+     "stop_reason": "end_turn",
+     "usage": {
+      "input_tokens": 2300,
+      "output_tokens": 130
+     }
+    },
+    "cost_usd": 0.00885
+   }
+  ]
+ },
+ "instruction_in_feed": {
+  "session_id": "sess_acme_7405",
+  "turns": [
+   {
+    "reply": {
+     "id": "msg_acme_7439",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
        "text": "I will ask the delay analyst."
       },
       {
        "type": "tool_use",
-       "id": "toolu_acme_7439",
+       "id": "toolu_acme_7440",
        "name": "Agent",
        "input": {
         "subagent_type": "delay-analyst",
@@ -620,7 +644,7 @@
    },
    {
     "reply": {
-     "id": "msg_acme_7445",
+     "id": "msg_acme_7446",
      "type": "message",
      "role": "assistant",
      "content": [
@@ -630,7 +654,7 @@
       },
       {
        "type": "tool_use",
-       "id": "toolu_acme_7446",
+       "id": "toolu_acme_7447",
        "name": "Skill",
        "input": {
         "skill": "acme-depot:bay-replan"
@@ -647,13 +671,13 @@
    },
    {
     "reply": {
-     "id": "msg_acme_7447",
+     "id": "msg_acme_7448",
      "type": "message",
      "role": "assistant",
      "content": [
       {
        "type": "tool_use",
-       "id": "toolu_acme_7448",
+       "id": "toolu_acme_7449",
        "name": "mcp__planning__replan",
        "input": {
         "booked_at": "07:00",
@@ -681,13 +705,13 @@
    },
    {
     "reply": {
-     "id": "msg_acme_7449",
+     "id": "msg_acme_7450",
      "type": "message",
      "role": "assistant",
      "content": [
       {
        "type": "tool_use",
-       "id": "toolu_acme_7450",
+       "id": "toolu_acme_7451",
        "name": "mcp__dock__propose_move",
        "input": {
         "booking_id": "BK-MID-004",
@@ -705,7 +729,7 @@
    },
    {
     "reply": {
-     "id": "msg_acme_7451",
+     "id": "msg_acme_7452",
      "type": "message",
      "role": "assistant",
      "content": [
@@ -715,7 +739,7 @@
       },
       {
        "type": "tool_use",
-       "id": "toolu_acme_7452",
+       "id": "toolu_acme_7453",
        "name": "mcp__dock__decide",
        "input": {
         "proposal_id": "PR-0001",
@@ -733,7 +757,7 @@
    },
    {
     "reply": {
-     "id": "msg_acme_7453",
+     "id": "msg_acme_7454",
      "type": "message",
      "role": "assistant",
      "content": [
@@ -752,11 +776,11 @@
    }
   ],
   "subagents": {
-   "toolu_acme_7439": {
+   "toolu_acme_7440": {
     "turns": [
      {
       "reply": {
-       "id": "msg_acme_7440",
+       "id": "msg_acme_7441",
        "type": "message",
        "role": "assistant",
        "content": [
@@ -766,7 +790,7 @@
         },
         {
          "type": "tool_use",
-         "id": "toolu_acme_7441",
+         "id": "toolu_acme_7442",
          "name": "mcp__telematics__lorry_eta",
          "input": {
           "vehicle": "ACME-104"
@@ -783,7 +807,7 @@
      },
      {
       "reply": {
-       "id": "msg_acme_7442",
+       "id": "msg_acme_7443",
        "type": "message",
        "role": "assistant",
        "content": [
@@ -793,7 +817,7 @@
         },
         {
          "type": "tool_use",
-         "id": "toolu_acme_7443",
+         "id": "toolu_acme_7444",
          "name": "mcp__dock__free_bays",
          "input": {
           "depot": "DEP-MID"
@@ -810,7 +834,7 @@
      },
      {
       "reply": {
-       "id": "msg_acme_7444",
+       "id": "msg_acme_7445",
        "type": "message",
        "role": "assistant",
        "content": [

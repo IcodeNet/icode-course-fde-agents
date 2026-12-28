@@ -44,12 +44,19 @@ def minutes(clock: str) -> int:
     return int(hours) * 60 + int(mins)
 
 
+def whole(value: object) -> bool:
+    """Whether a value is a whole number of cases: an int, and not True or False, which Python counts as ints.
+    Given."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def at_risk(yard: Yard, feed: Mapping[str, Position], depot: str) -> list[AtRisk]:
     """The bookings at `depot` whose lorry will miss its slot, sorted by booked time, then booking id.
 
     A booking is at risk when its vehicle is on the feed, heading for this depot, and expected more than
     GRACE_MINUTES after the booked time (booking.arrives). Work out the minutes late from the two times; a lorry
     exactly GRACE_MINUTES late keeps its slot. A lorry that is not on the feed is not on the road, and is left out.
+    Times are of today, as in step 6.2: a lorry booked at 23:50 and expected at 00:30 is not seen as late.
     """
     found = []
     for booking in yard.at(depot):
@@ -101,9 +108,12 @@ def criteria_findings(
     - "<id> measures nothing." when it names no metric, and "<id> measures <metric>, which no test measures." for
       each metric not in METRICS;
     - "<id> counts the <cases> cases, which the set does not have." for a slice not in `set_size`;
-    - and only one of these three, the first that applies, for a slice the set has:
-      "<id> needs <at_least> of <of>, which is not a number of cases." unless 1 <= at_least <= of;
+    - and only one of these four, the first that applies, for a slice the set has:
+      "<id> needs <at_least> of <of>, which is not a number of cases." unless both are whole numbers (int, not
+      bool) with 1 <= at_least <= of;
       "<id> counts <of> <cases> cases, but the set has <size>." when of is not the slice's size;
+      "<id> is for <need>, which must hold every time: it counts the <cases> cases, not all of them." for a need
+      in `always` whose slice is not "all";
       "<id> is for <need>, which must hold every time: its bar is <of> of <of>, not <at_least> of <of>." for a
       need in `always` with at_least below of.
     Then, for each need with no criterion, in the order of `needs`:
@@ -128,10 +138,15 @@ def criteria_findings(
         size = set_size.get(criterion.cases)
         if size is None:
             findings.append(f"{name} counts the {criterion.cases} cases, which the set does not have.")
-        elif not 1 <= criterion.at_least <= criterion.of:
+        elif not (whole(criterion.at_least) and whole(criterion.of) and 1 <= criterion.at_least <= criterion.of):
             findings.append(f"{name} needs {criterion.at_least} of {criterion.of}, which is not a number of cases.")
         elif criterion.of != size:
             findings.append(f"{name} counts {criterion.of} {criterion.cases} cases, but the set has {size}.")
+        elif criterion.need in always and criterion.cases != "all":
+            findings.append(
+                f"{name} is for {criterion.need}, which must hold every time: it counts the {criterion.cases} "
+                "cases, not all of them."
+            )
         elif criterion.need in always and criterion.at_least < criterion.of:
             findings.append(
                 f"{name} is for {criterion.need}, which must hold every time: its bar is {criterion.of} of "
@@ -145,10 +160,11 @@ def criteria_findings(
 def meets(criterion: Criterion, passed: int, total: int) -> bool:
     """Whether `passed` of `total` cases meet the criterion's bar: passed >= at_least. A bar is written for a set of
     a size, so a total that is not criterion.of raises ValueError("<id> is written for <of> cases, not <total>."),
-    and a passed outside 0 to total raises ValueError("<passed> of <total> is not a count of cases.")."""
+    and a passed that is not a whole number (int, not bool) from 0 to total raises
+    ValueError("<passed> of <total> is not a count of cases.")."""
     if total != criterion.of:
         raise ValueError(f"{criterion.id} is written for {criterion.of} cases, not {total}.")
-    if not 0 <= passed <= total:
+    if not (whole(passed) and 0 <= passed <= total):
         raise ValueError(f"{passed} of {total} is not a count of cases.")
     return passed >= criterion.at_least
 

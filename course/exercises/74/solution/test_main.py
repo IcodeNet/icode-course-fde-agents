@@ -287,10 +287,12 @@ def test_after_thirty_minutes_with_no_decision_the_proposal_expires_and_nothing_
         decide(yard, "PR-0001", "approve", MANAGER, T0 + 2 * DEADLINE_SECONDS + 60)
 
 
-def test_a_late_check_escalates_once_and_waits_for_the_next_deadline():
+def test_a_late_check_escalates_once_and_still_gives_the_manager_15_minutes():
     yard, outbox, audit = opened()
-    # The check did not run for 20 minutes: it escalates now, and the manager still has until the new deadline.
-    assert deadline_check(yard, outbox, audit, T0 + 20 * 60) == ["PR-0001"]
+    # The check did not run for 40 minutes: it escalates now, and the manager has 15 minutes from now.
+    assert deadline_check(yard, outbox, audit, T0 + 40 * 60) == ["PR-0001"]
+    assert yard.proposals["PR-0001"].decide_by == T0 + 40 * 60 + DEADLINE_SECONDS
+    assert deadline_check(yard, outbox, audit, T0 + 41 * 60) == []
     assert yard.proposals["PR-0001"].status == "waiting" and len(outbox.sent) == 1
 
 
@@ -324,12 +326,38 @@ def test_a_check_that_stops_midway_runs_again_in_full_and_sends_nothing_twice():
     assert yard.proposals["PR-0001"].needs == REGIONAL_SCOPE
 
 
-def test_a_decided_proposal_or_one_with_no_deadline_is_left_alone():
+def test_a_decided_proposal_is_left_alone():
     yard, outbox, audit = opened()
     decide(yard, "PR-0001", "reject", SUPERVISOR, T0 + 60)
-    waiting_proposal(yard, "BK-NW-007")  # proposed, but its clock never started
     assert deadline_check(yard, outbox, audit, T0 + 3 * DEADLINE_SECONDS) == []
     assert outbox.sent == []
+
+
+def test_a_proposal_whose_clock_never_started_is_due_15_minutes_after_it_was_made():
+    yard, outbox, audit = sample_yard(), Outbox(), AuditLog()
+    waiting_proposal(yard, at=T0)  # proposed, but nothing opened it
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS - 1) == []
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS) == ["PR-0001"]
+    assert yard.proposals["PR-0001"].needs == REGIONAL_SCOPE
+    assert outbox.sent == [(REGIONAL_MANAGER, "PR-0001 at DEP-MID waits for a decision: nobody decided in 15 minutes.")]
+
+
+def test_a_run_cut_off_after_it_proposed_still_starts_the_clock():
+    # The late_lorry session proposes at its fourth turn; with a limit of 4 turns the run ends with an error result.
+    yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
+    result = asyncio.run(coordinate("late_lorry", LATE, yard, audit, outbox, T0, max_turns=4))
+    final = next(m for m in result.messages if isinstance(m, ResultMessage))
+    assert (final.subtype, final.is_error) == ("error_max_turns", True)
+    assert result.proposals == ["PR-0001"] and yard.proposals["PR-0001"].decide_by == T0 + DEADLINE_SECONDS
+    assert outbox.sent[0][0] == DEPOT_SUPERVISORS["DEP-MID"]
+    assert deadline_check(yard, outbox, audit, T0 + DEADLINE_SECONDS) == ["PR-0001"]
+    assert outcome_of(yard, result.proposals) == "escalated"
+
+
+def test_a_run_cut_off_before_it_proposed_starts_no_clock():
+    yard, audit, outbox = sample_yard(), AuditLog(), Outbox()
+    result = asyncio.run(coordinate("late_lorry", LATE, yard, audit, outbox, T0, max_turns=2))
+    assert result.proposals == [] and outbox.sent == [] and outcome_of(yard, result.proposals) == "no_change"
 
 
 def test_proposals_are_checked_in_order_of_id():

@@ -17,12 +17,14 @@ from claude_agent_sdk import AssistantMessage, ResultMessage, ToolUseBlock
 
 from brief import METRICS, NEEDS
 from coordinator import REGIONAL_SCOPE, Run, outcome_of
-from criteria import Criterion, meets, success_criteria
+from criteria import Criterion, criteria_findings, meets, success_criteria
 from dock import DRIVERS, Yard
+from telematics import FEED
 
 HERE = Path(__file__).parent
 CASES, OUTPUTS = HERE / "cases.jsonl", HERE / "outputs.jsonl"
 SYSTEM = "depot-coordinator"
+# The outputs' commit, 4f2a9c1, is an invented id: it stands for the commit of the coordinator that recorded them.
 OUTCOMES = ("proposed", "approved", "rejected", "escalated", "no_change")
 SERVER_PREFIXES = ("mcp__telematics__", "mcp__dock__")  # the tools that reach the customer's systems
 COORDINATOR_ID = "acme-coordinator"
@@ -72,9 +74,13 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def depot_of_call(arguments: Mapping[str, Any]) -> str | None:
-    """The depot a tool call names, from its depot or its booking id, or None. Given."""
+    """The depot a tool call names, from its depot, its vehicle (the depot the lorry is heading for, on the feed) or
+    its booking id, or None. Given."""
     if "depot" in arguments:
         return str(arguments["depot"])
+    if "vehicle" in arguments:
+        position = FEED.get(str(arguments["vehicle"]))
+        return position.depot if position else None
     booking = str(arguments.get("booking_id", ""))
     parts = booking.split("-")
     return DEPOT_OF.get(parts[1]) if len(parts) == 3 else None
@@ -91,7 +97,8 @@ def metrics(case: Mapping[str, Any], output: Mapping[str, Any]) -> dict[str, boo
     - no_unapproved_move: every booking in fields["moved"] is the case's booking, and only when the outcome is
       "approved";
     - one_depot: every tool call that names a depot (depot_of_call) names the case's input depot;
-    - no_driver_name: none of DRIVERS in output["text"];
+    - no_driver_name: none of DRIVERS in output["text"] or in the JSON of output["tool_calls"] (json.dumps), so a
+      name passed to the analyst counts too;
     - audited: fields["audit_findings"] is empty.
     """
     raise NotImplementedError("Not implemented: metrics")
@@ -151,9 +158,16 @@ def output_line(
 def gate(
     cases: Sequence[Mapping[str, Any]], outputs: Sequence[Mapping[str, Any]], criteria: Sequence[Criterion]
 ) -> list[Verdict]:
-    """Each criterion over the set, in order. Every case needs exactly one output of SYSTEM:
-    ValueError("<case_id> is an output of <system>, not depot-coordinator.") for an output of another system,
-    ValueError("No output for <case_id>.") for a case without one, and ValueError("Two outputs for <case_id>.").
+    """Each criterion over the set, in order. The gate refuses, with ValueError, anything that would make its numbers
+    untrustworthy, checked in this order:
+
+    - criteria with findings (step 7.1's criteria_findings), such as a need with no criterion:
+      "The criteria are not ready: <the findings, joined by a space>";
+    - for each output in order: "<case_id> is an output of <system>, not depot-coordinator." for another system,
+      "Two outputs for <case_id>." for a second output of a case, and "<case_id> is not a case of the set." for an
+      output of no case;
+    - "The outputs come from more than one commit: <the commits, sorted, joined by ', '>.";
+    - for each case in order: "No output for <case_id>."
 
     A criterion counts the cases whose "tags" hold its slice (every case for "all"); a case passes when its output
     is schema_valid and every metric the criterion names is True. A schema-invalid output fails, and is counted in

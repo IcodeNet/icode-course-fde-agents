@@ -47,7 +47,7 @@ explanation: >-
 
 ```question
 id: recap-bar
-prompt: The recorded set has C1 at 23 of 24. A change makes three late cases fail. What does the gate say, and what should the team do?
+prompt: The recorded set has C1 at 23 of 24. A change makes three of the 24 late cases fail, so 21 pass. What does the gate say, and what should the team do?
 options:
   - C1 is still met, because 21 is close to 22
   - C1 is not met, so the handover says "Not ready"; the team looks at the three cases before shipping the change, and does not lower the bar on its own

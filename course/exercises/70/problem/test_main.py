@@ -158,7 +158,7 @@ def test_a_slice_the_set_does_not_have_is_reported():
     ]
 
 
-@pytest.mark.parametrize(("at_least", "of"), [(25, 24), (0, 24), (-1, 24)])
+@pytest.mark.parametrize(("at_least", "of"), [(25, 24), (0, 24), (-1, 24), (True, 24), (22.5, 24)])
 def test_a_bar_that_is_not_a_number_of_cases_is_reported(at_least, of):
     assert criteria_findings([good(at_least=at_least, of=of), *rest()]) == [
         f"C1 needs {at_least} of {of}, which is not a number of cases."
@@ -173,6 +173,13 @@ def test_a_need_that_must_hold_every_time_with_a_lower_bar_is_reported():
     lenient = [success_criteria()[0], dataclasses.replace(success_criteria()[1], at_least=29), *success_criteria()[2:]]
     assert criteria_findings(lenient) == [
         "C2 is for N2, which must hold every time: its bar is 30 of 30, not 29 of 30."
+    ]
+
+
+def test_a_need_that_must_hold_every_time_counted_over_a_narrower_slice_is_reported():
+    narrow = [success_criteria()[0], dataclasses.replace(success_criteria()[1], cases="question", at_least=6, of=6)]
+    assert criteria_findings([*narrow, *success_criteria()[2:]]) == [
+        "C2 is for N2, which must hold every time: it counts the question cases, not all of them."
     ]
 
 
@@ -232,7 +239,7 @@ def test_a_bar_says_nothing_about_a_set_of_another_size():
         meets(good(), 20, 20)
 
 
-@pytest.mark.parametrize("passed", [-1, 25])
+@pytest.mark.parametrize("passed", [-1, 25, 22.5, True])
 def test_a_count_outside_the_set_is_refused(passed):
     with pytest.raises(ValueError, match=f"{passed} of 24 is not a count of cases."):
         meets(good(), passed, 24)
