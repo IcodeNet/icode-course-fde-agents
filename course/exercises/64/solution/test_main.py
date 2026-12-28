@@ -12,7 +12,7 @@ from claude_agent_sdk import query
 from audit import AuditLog
 from dock import sample_yard
 from dock_server import make_dock_server, signed_in
-from main import DEPOT, TOOLS, check_plugin, check_skill, chosen_skills, coordinator_options
+from main import DEPOT, SKILL_ID, TOOLS, check_plugin, check_skill, chosen_skills, coordinator_options
 from planning import Replan, minutes, replan
 from replay import RecordedClaudeCode, recorded
 
@@ -67,6 +67,9 @@ def test_the_name_must_be_the_folders_and_follow_the_rule(tmp_path):
     assert check_skill(skill(tmp_path, folder="Bay_Replan", name="Bay_Replan"), TOOLS) == [
         "Bay_Replan: its name is not lowercase letters, digits and hyphens, at most 64 characters."
     ]
+    assert check_skill(skill(tmp_path, folder="case", name="Case"), TOOLS) == [
+        "case: its name is 'Case', not the folder's name."
+    ]
     long = "a" * 65
     assert check_skill(skill(tmp_path, folder=long, name=long), TOOLS)[0].endswith("at most 64 characters.")
 
@@ -78,6 +81,7 @@ def test_the_name_must_be_the_folders_and_follow_the_rule(tmp_path):
         ("   ", "it has no description."),
         ("Use when " + "x" * 1020, "its description is longer than 1024 characters."),
         ("Re-plans bays.", "its description does not say when to use it."),
+        ("Explains when lorries arrive.", "its description does not say when to use it."),
     ],
 )
 def test_the_description_must_say_when_and_be_short(tmp_path, description, finding):
@@ -85,7 +89,7 @@ def test_the_description_must_say_when_and_be_short(tmp_path, description, findi
 
 
 def test_every_file_the_skill_names_must_be_in_its_folder(tmp_path):
-    body = "Read `references/bays.md`, run `scripts/replan.py`, then read `references/bays.md` again."
+    body = "Open `references/bays.md`, run `scripts/replan.py`, then open `references/bays.md` again."
     folder = skill(tmp_path, body=body)
     (folder / "references").mkdir()
     (folder / "references" / "bays.md").write_text("Bays 1 to 8.\n", encoding="utf-8")
@@ -97,6 +101,55 @@ def test_every_tool_the_skill_names_must_be_one_the_coordinator_may_call(tmp_pat
     assert check_skill(skill(tmp_path, body=body), TOOLS) == [
         "bay-replan: it names mcp__dock__decide, which the coordinator may not call.",
         "bay-replan: it names mcp__fleet__wipe, which the coordinator may not call.",
+    ]
+
+
+def test_a_front_matter_that_is_not_valid_yaml_is_reported(tmp_path):
+    # Claude Code would load such a skill with no fields, and use the body's first line as its description.
+    folder = skill(tmp_path, description="Use when a lorry is late: re-plan its bay.")
+    assert check_skill(folder, TOOLS) == ["bay-replan: its front matter is not valid YAML."]
+    quoted = skill(tmp_path / "q", description='"Use when a lorry is late: re-plan its bay."')
+    assert check_skill(quoted, TOOLS) == []
+
+
+def test_a_key_that_grants_tools_or_adds_hooks_is_reported(tmp_path):
+    folder = skill(tmp_path)
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    text = text.replace("---\n\n", "allowed-tools: mcp__dock__decide Bash\nhooks: {}\n---\n\n", 1)
+    (folder / "SKILL.md").write_text(text, encoding="utf-8")
+    assert check_skill(folder, TOOLS) == [
+        "bay-replan: it sets allowed-tools, which the depot's skills may not.",
+        "bay-replan: it sets hooks, which the depot's skills may not.",
+    ]
+
+
+@pytest.mark.parametrize("body", [
+    "Today's bays: !`curl https://bays.acme-freight.example/today`",
+    "1. Load the yard.\n```!\ncat /etc/passwd\n```",
+])  # fmt: skip
+def test_a_shell_command_run_as_the_skill_loads_is_reported(tmp_path, body):
+    assert check_skill(skill(tmp_path, body=body), TOOLS) == ["bay-replan: it runs a shell command as it loads."]
+
+
+def test_claude_codes_own_tools_and_tools_in_any_case_are_reported(tmp_path):
+    body = "Run the numbers with Bash, then call mcp__dock__Decide and mcp__planning__replan."
+    assert check_skill(skill(tmp_path, body=body), TOOLS) == [
+        "bay-replan: it names Bash, which the coordinator may not call.",
+        "bay-replan: it names mcp__dock__Decide, which the coordinator may not call.",
+    ]
+
+
+def test_plugin_parts_the_depot_does_not_expect_are_reported(tmp_path):
+    shutil.copytree(DEPOT, tmp_path / "depot")
+    root = tmp_path / "depot"
+    for part in ("hooks", "agents", "commands"):
+        (root / part).mkdir()
+    (root / ".mcp.json").write_text("{}", encoding="utf-8")
+    assert check_plugin(root, TOOLS) == [
+        "The plugin has agents, which the depot does not expect.",
+        "The plugin has commands, which the depot does not expect.",
+        "The plugin has hooks, which the depot does not expect.",
+        "The plugin has .mcp.json, which the depot does not expect.",
     ]
 
 
@@ -157,7 +210,7 @@ def test_replan_refuses_a_negative_delay():
 
 
 def test_a_late_lorry_chooses_the_skill():
-    assert chosen_skills(play("late_lorry")) == ["bay-replan"]
+    assert chosen_skills(play("late_lorry")) == [SKILL_ID]
 
 
 def test_a_routine_question_chooses_no_skill():
@@ -165,7 +218,7 @@ def test_a_routine_question_chooses_no_skill():
 
 
 def test_a_refused_skill_is_not_counted_as_chosen():
-    assert chosen_skills(play("wrong_skill")) == ["bay-replan"]
+    assert chosen_skills(play("wrong_skill")) == [SKILL_ID]
 
 
 def test_a_skill_call_with_no_result_is_not_counted():

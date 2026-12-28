@@ -18,21 +18,36 @@ not Claude Code:
 5. Otherwise "dontAsk" refuses, and any other mode asks the SDK's `can_use_tool`, when one is set, or refuses. A
    `can_use_tool` that fails refuses the call.
 
-Module 6 adds two of Claude Code's own tools to the model, as this player models them:
+Module 6 adds two of Claude Code's own tools to the model, as this player models them from the Agent SDK's pages
+(https://code.claude.com/docs/en/agent-sdk/subagents.md, skills.md and plugins.md) and its source:
 
-- **Agent** runs a sub-agent. It is listed only when `tools` names "Agent". Its input names one of the sub-agents
-  the SDK sent at start-up (`agents`, as `subagent_type`) and a `prompt`. The sub-agent plays its own recorded turns
-  (the session's `subagents`, by the Agent call's id) in its own context: it may use only the tools its definition
-  lists, its calls pass the same hooks and rules, and it stops at its own `maxTurns`. Its messages reach the SDK with
-  `parent_tool_use_id` set to the Agent call's id, tool calls and results only, as the SDK's docstring for
-  `forward_subagent_text` says. The main agent gets back only the text of its last reply, as the Agent call's result.
-- **Skill** loads a skill. The skills are the folders `skills/<name>/SKILL.md` in each plugin of `plugins`, and only
-  those named in `skills` (sent at start-up) are listed and may be loaded. Its input is `{"skill": <name>}`, and
-  its result is the body of that SKILL.md, below its front matter. The SDK turns `skills` into an allow rule for each
-  skill on the command line, which a transport never receives, so this player allows a listed skill itself.
+- **Agent** runs a sub-agent, and is listed only when `tools` names "Agent". Its input names a sub-agent
+  (`subagent_type`) and a `prompt`. Beside the ones the SDK sent at start-up (`agents`), Claude Code has two of its
+  own: "general-purpose", which a call with no `subagent_type` gets, and "fork". Both inherit the caller's tools.
+  `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` in `env` removes the default, so a call with no `subagent_type` fails.
+  Permission rules can name one type: `Agent(<name>)` in `allowed_tools` allows only that one, and in
+  `disallowed_tools` refuses it; a bare "Agent" in `allowed_tools` allows every type.
+  The sub-agent plays its own recorded turns (the session's `subagents`, by the Agent call's id) in its own context:
+  it may use only the tools its definition lists (all of the caller's but "Agent" when it lists none), its calls pass
+  the same hooks and rules, its turns count towards `max_budget_usd`, and its messages reach the SDK with
+  `parent_tool_use_id` set to the Agent call's id, tool calls and results only. Unless its definition says
+  `background=False`, it runs in the background: the Agent call's result is a launch notice ("status:
+  async_launched"), and this player plays no later report. In the foreground the result is the text of its last
+  reply, then a line "agentId: <id>". At its own `maxTurns` it stops, and the result is what it has so far, with
+  the line "status: partial".
+- **Skill** loads a skill, and is listed only when `tools` names "Skill". The skills are the folders
+  `skills/<folder>/SKILL.md` of each plugin in `plugins`, named `<plugin>:<name>`: the plugin's name is the "name"
+  in its `.claude-plugin/plugin.json`, or its folder's name with no manifest, and the skill's is the "name" in its
+  front matter, or its folder's. The front matter is YAML; when it does not parse, the skill loads with no fields,
+  and with no description Claude Code uses the first line of the body. The start-up message lists every skill found;
+  a call for one not in `skills` (sent at start-up) is refused with "Skill <name> is not in this session's skills
+  allowlist", and the SDK's command-line allow rule for each listed skill, which a transport never receives, is
+  applied here. The result is the body of that SKILL.md, below its front matter.
 
-What Claude Code really does here is not checked against Claude Code: the tool names "Agent" and "Skill", their
-inputs and results, and which messages a sub-agent sends are this course's model.
+Claude Code's start-up message lists the Agent tool as "Task", while tool calls name it "Agent"; this player does
+the same. What Claude Code does between the replies is still not checked against Claude Code itself: the inputs and
+results of these tools, the texts of their refusals and launch notices, and which messages a sub-agent sends are this
+course's model of what the pages say.
 
 An allowed tool on an in-process ("sdk") server is called through the SDK, over MCP. Then `PostToolUse` hooks are
 told the result, or `PostToolUseFailure` hooks the error. `max_turns` and `max_budget_usd` end the run with an error
@@ -48,6 +63,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import yaml  # type: ignore[import-untyped]
 from claude_agent_sdk import ClaudeAgentOptions, ProcessError, Transport
 
 MODEL = "claude-recorded"  # no real model: the name this player gives the recorded replies
@@ -62,18 +78,23 @@ def recorded(name: str) -> dict[str, Any]:
     return session
 
 
-def front_matter(text: str) -> tuple[dict[str, str], str]:
-    """A SKILL.md's front matter, the lines of "key: value" between two "---" lines at its top, and the body below."""
+BUILT_IN_AGENTS = ("general-purpose", "fork")  # Claude Code's own sub-agents, which inherit the caller's tools
+
+
+def front_matter(text: str) -> tuple[dict[str, Any] | None, str]:
+    """A SKILL.md's front matter and its body. The front matter is the YAML between a "---" first line and the next
+    "---" line, read with yaml.safe_load: ({}, text) when there is none, and (None, body) when it is not a YAML
+    mapping, which Claude Code treats as no fields at all."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---" or "---" not in [line.strip() for line in lines[1:]]:
         return {}, text
     end = 1 + [line.strip() for line in lines[1:]].index("---")
-    front = {}
-    for line in lines[1:end]:
-        key, _, value = line.partition(":")
-        if key.strip():
-            front[key.strip()] = value.strip()
-    return front, "\n".join(lines[end + 1 :]).strip()
+    body = "\n".join(lines[end + 1 :]).strip()
+    try:
+        front = yaml.safe_load("\n".join(lines[1:end]))
+    except yaml.YAMLError:
+        return None, body
+    return (front, body) if isinstance(front, dict) else (None, body)
 
 
 def matches(matcher: str | None, tool: str) -> bool:
@@ -243,7 +264,17 @@ class RecordedClaudeCode(Transport):
             return "Plan mode runs no tools."
         if tool == "Skill":  # the SDK's allow rule for each listed skill, modelled here
             name = str(tool_input.get("skill", ""))
-            return None if name in self._skills else f"Unknown skill: {name}"
+            if name not in self._skills:
+                return f"Unknown skill: {name}"
+            wanted = self.initialize.get("skills")
+            enabled = wanted is None or wanted == "all" or (isinstance(wanted, list) and name in wanted)
+            return None if enabled else f"Skill {name} is not in this session's skills allowlist"
+        if tool == "Agent":
+            kind = str(tool_input.get("subagent_type") or "general-purpose")
+            if f"Agent({kind})" in self.options.disallowed_tools:
+                return f"Permission to use Agent({kind}) was denied."
+            if f"Agent({kind})" in self.options.allowed_tools:
+                return None
         if allowed_by_hook or mode == "bypassPermissions" or tool in self.options.allowed_tools:
             return None
         if mode == "dontAsk" or (
@@ -279,7 +310,8 @@ class RecordedClaudeCode(Transport):
         if tool == "Skill":
             name = str(tool_input["skill"])
             self.events.append(f"skill {name}")
-            return {"type": "tool_result", "tool_use_id": tool_use_id, "content": self._skills[name], "is_error": False}
+            loaded = self._skills[name]
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "content": loaded, "is_error": False}
         server = next((s for s in self._sdk_servers() if tool.startswith(f"mcp__{s}__")), None)
         result: dict[str, Any] = {
             "content": [{"type": "text", "text": f"{tool} is not in this recording."}],
@@ -309,23 +341,31 @@ class RecordedClaudeCode(Transport):
         }
 
     async def _run_agent(self, tool_use_id: str, tool_input: dict[str, Any]) -> dict[str, Any]:
-        """One sub-agent, in its own context; the main agent gets only the text of its last reply."""
-        name = str(tool_input.get("subagent_type", ""))
+        """One sub-agent, in its own context; the main agent gets only its report, or a launch notice."""
+        builtins_off = (self.options.env or {}).get("CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS") == "1"
+        name = str(tool_input.get("subagent_type") or "")
+        if not name and builtins_off:
+            return self._agent_result(tool_use_id, "subagent_type is required", is_error=True)
+        name = name or "general-purpose"
         definition = (self.initialize.get("agents") or {}).get(name)
+        if definition is None and name in BUILT_IN_AGENTS and not (builtins_off and name == "general-purpose"):
+            definition = {"background": False}  # inherits every tool of the caller
         if definition is None:
             self.events.append(f"refused agent {name}")
-            text = f"Agent type '{name}' not found."
-            return {"type": "tool_result", "tool_use_id": tool_use_id, "content": text, "is_error": True}
+            return self._agent_result(tool_use_id, f"Agent type '{name}' not found.", is_error=True)
         self.events.append(f"agent {name}")
         tools = definition.get("tools")
         listing = [t for t in self._tools if t != "Agent" and (tools is None or t in tools)]
         limit = definition.get("maxTurns")
-        replies = [turn["reply"] for turn in self.session.get("subagents", {}).get(tool_use_id, {}).get("turns", [])]
+        turns = self.session.get("subagents", {}).get(tool_use_id, {}).get("turns", [])
         last: dict[str, Any] = {"content": []}
-        for number, reply in enumerate(replies):
+        partial = False
+        for number, turn in enumerate(turns):
             if limit is not None and number >= limit:
-                text = f"The {name} agent reached its limit of {limit} turns."
-                return {"type": "tool_result", "tool_use_id": tool_use_id, "content": text, "is_error": True}
+                partial = True
+                break
+            reply = turn["reply"]
+            self.cost_usd += float(turn.get("cost_usd", 0.0))  # a sub-agent's spend counts towards the budget
             last = reply
             uses = [block for block in reply["content"] if block["type"] == "tool_use"]
             if uses:
@@ -339,19 +379,29 @@ class RecordedClaudeCode(Transport):
                     {"type": "user", "session_id": self.session_id, "parent_tool_use_id": tool_use_id,
                      "message": {"role": "user", "content": results}}
                 )  # fmt: skip
+        agent_id = f"agent_{tool_use_id.removeprefix('toolu_')}"
+        if definition.get("background") is not False:
+            return self._agent_result(tool_use_id, f"status: async_launched\nagentId: {agent_id}")
         text = " ".join(block["text"] for block in last["content"] if block["type"] == "text")
-        return {"type": "tool_result", "tool_use_id": tool_use_id, "content": text, "is_error": False}
+        lines = [text, "status: partial"] if partial else [text]
+        return self._agent_result(tool_use_id, *lines, f"agentId: {agent_id}")
+
+    @staticmethod
+    def _agent_result(tool_use_id: str, *texts: str, is_error: bool = False) -> dict[str, Any]:
+        content = [{"type": "text", "text": text} for text in texts]
+        return {"type": "tool_result", "tool_use_id": tool_use_id, "content": content, "is_error": is_error}
 
     def _discover_skills(self) -> dict[str, str]:
-        """Each listed skill's SKILL.md body, by its name, from the plugins' skills folders."""
-        wanted = self.initialize.get("skills")
+        """Every skill in the plugins, by its name, <plugin>:<skill>, with the body of its SKILL.md."""
         found: dict[str, str] = {}
         for plugin in self.options.plugins:
-            for path in sorted(Path(plugin["path"]).glob("skills/*/SKILL.md")):
+            root = Path(plugin["path"])
+            manifest = root / ".claude-plugin" / "plugin.json"
+            plugin_name = json.loads(manifest.read_text(encoding="utf-8")).get("name") if manifest.is_file() else None
+            for path in sorted(root.glob("skills/*/SKILL.md")):
                 front, body = front_matter(path.read_text(encoding="utf-8"))
-                name = front.get("name") or path.parent.name
-                if wanted == "all" or (isinstance(wanted, list) and name in wanted):
-                    found[name] = body
+                name = (front or {}).get("name") or path.parent.name
+                found[f"{plugin_name or root.name}:{name}"] = body
         return found
 
     async def _play(self) -> None:
@@ -368,8 +418,8 @@ class RecordedClaudeCode(Transport):
                 self.listed[f"mcp__{server}__{tool['name']}"] = tool
             listed += [f"mcp__{server}__{tool['name']}" for tool in tools]
         self._skills = self._discover_skills()
-        builtins = [name for name in ("Agent",) if isinstance(self.options.tools, list) and name in self.options.tools]
-        builtins += ["Skill"] if self._skills else []
+        chosen = self.options.tools if isinstance(self.options.tools, list) else []
+        builtins = [name for name in ("Agent", "Skill") if name in chosen]
         listed = [tool for tool in listed if tool not in ("Agent", "Skill")] + builtins
         self._tools = [tool for tool in listed if tool not in self.options.disallowed_tools]
         await self._outbox.put(
@@ -378,7 +428,7 @@ class RecordedClaudeCode(Transport):
                 "subtype": "init",
                 "session_id": self.session_id,
                 "model": MODEL,
-                "tools": self._tools,
+                "tools": ["Task" if tool == "Agent" else tool for tool in self._tools],  # as Claude Code names it
                 "agents": sorted(self.initialize.get("agents") or {}),
                 "skills": sorted(self._skills),
                 "permissionMode": self.options.permission_mode or "default",

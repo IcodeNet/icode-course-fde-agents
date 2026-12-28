@@ -9,18 +9,18 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 6.1 · Sub-agents
 
 - **The problem.** Every tool result stayed in the coordinator's context for the rest of the run, and every tool it held was in reach for every job.
-- **Our approach.** A delay analyst defined with `AgentDefinition`: a description that says when to use it, its own brief, read-only tools, the coordinator's model and its own turn limit. The coordinator starts it with Claude Code's `Agent` tool, the only built-in tool it has, and gets back only its report; the analyst's own calls stay in its context, and our program reads them from the messages marked with the `Agent` call's id.
-- **In production?** Yes, for a question that needs several reads and a short answer. Measure the analyst's answers before giving it a cheaper model, and keep its tools the narrowest list that answers its question.
+- **Our approach.** A delay analyst defined with `AgentDefinition`: a description that says when to use it, its own brief, read-only tools, the coordinator's model and its own turn limit. The coordinator starts it with Claude Code's `Agent` tool, allowed only for this type by the rule `Agent(delay-analyst)`, with Claude Code's own `general-purpose` and `fork` agents refused by rule and the default one removed; it waits for the analyst in the foreground and gets back only its report, which is data, not instructions; the analyst's own calls stay in its context, and our program reads them from the messages marked with the `Agent` call's id.
+- **In production?** Yes, for a question that needs several reads and a short answer. Measure the analyst's answers before giving it a cheaper model, keep its tools the narrowest list that answers its question, and remember that its spend counts towards the run's budget and that at its turn limit it hands back a partial report.
 
 ### 6.2 · Agent skills
 
 - **The problem.** The depot's re-plan procedure was either in every turn of every run, or nowhere, with the model doing time arithmetic in its head.
-- **Our approach.** A `SKILL.md` whose description says when to use it, in a plugin folder our program writes, turned on by name with `skills=["bay-replan"]` while `setting_sources=[]` keeps every settings file out; the arithmetic in `replan`, served as an in-process tool, because a skill's scripts would need a shell.
-- **In production?** Yes. Keep the plugin in the repository with its tests, review a skill's text as you review code, and keep no secret in a skill folder: `skills` is a filter on what the model is shown, not a sandbox.
+- **Our approach.** A `SKILL.md` whose description says when to use it, written as valid YAML, in a plugin folder our program writes, turned on by its plugin-qualified name with `skills=["acme-depot:bay-replan"]` and the `Skill` tool in `tools`, while `setting_sources=[]` keeps every settings file out; the arithmetic in `replan`, served as an in-process tool, because a skill's scripts would need a shell.
+- **In production?** Yes. Keep the plugin in the repository with its tests, review a skill's text as you review code, because it can grant tools and run commands, and keep no secret in a skill folder: `skills` is a filter on what the model may load, not a sandbox, and a prompt that starts with `/` can still run a skill by name.
 
 ### 6.3 · Testing a skill
 
-- **The problem.** A skill breaks without code changing: a renamed folder, a vague description, a missing file, a step that asks for a forbidden tool.
+- **The problem.** A skill breaks without code changing: a renamed folder, a vague description, a front matter that is not valid YAML, a missing file, a step that asks for a forbidden tool, or an edit that grants tools or runs a shell command as the skill loads.
 - **Our approach.** `check_skill` and `check_plugin` find each of those in words a supervisor can act on, and run on the depot's own plugin in CI; the planning code is tested with known cases and a property; recorded sessions show the skill chosen for a late lorry and not for a routine question.
 - **In production?** Yes. Run the check on every change to a skill, and record new sessions whenever a description changes, as the tests that the skill is chosen where it should be, and only there.
 
@@ -54,14 +54,16 @@ explanation: >-
 
 ```question
 id: recap-safety
-prompt: A skill's text tells the model to call mcp__dock__decide. List what stops a lorry being moved.
+prompt: A supervisor's edit to a skill tells the model to call mcp__dock__decide. List what stops a lorry being moved, and what else such an edit could do.
 answer: >-
-  Step 6.3's check reports the skill before it ships. If it shipped, the coordinator's options keep decide out of
-  view and the dock server refuses any caller without dock:approve, a named person and the four-eyes rule. The
-  skill only changes what the model is told, not what it may do.
+  Step 6.3's check reports the skill before it ships, and a person who owns the plugin folder reviews the change.
+  If it shipped, the coordinator's options keep decide out of view and the dock server refuses any caller without
+  dock:approve, a named person and the four-eyes rule. But a skill is not only words: an allowed-tools key can let
+  the model use tools without asking, and a !`command` line runs a shell command as it loads, so the check and the
+  review are what keep a skill from widening what the coordinator does.
 explanation: >-
-  Instructions are not permissions. Module 6 adds no right to the coordinator; Modules 2, 4 and 5 still decide what
-  it may do.
+  The dock server's rules still stop the move. A skill's text can still grant tools and run commands, so it is
+  reviewed and checked as code, by an owner, before it reaches a customer.
 ```
 
 ## Further reading

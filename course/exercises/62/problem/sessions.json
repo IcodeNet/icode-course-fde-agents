@@ -18,7 +18,7 @@
               "id": "toolu_acme_6201",
               "name": "Skill",
               "input": {
-                "skill": "bay-replan"
+                "skill": "acme-depot:bay-replan"
               }
             }
           ],
@@ -135,7 +135,7 @@
               "id": "toolu_acme_6211",
               "name": "Skill",
               "input": {
-                "skill": "fleet-purge"
+                "skill": "acme-depot:fleet-purge"
               }
             }
           ],
@@ -186,7 +186,7 @@
               "id": "toolu_acme_6221",
               "name": "Skill",
               "input": {
-                "skill": "bay-replan"
+                "skill": "acme-depot:bay-replan"
               }
             }
           ],

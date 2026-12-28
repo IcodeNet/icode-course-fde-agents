@@ -8,19 +8,21 @@ This step writes the procedure down as an **agent skill**: a folder that the coo
 
 ## Theory
 
-**A skill.** A skill is a folder with a `SKILL.md` file: a short **front matter** at the top (lines of `key: value` between two `---` lines) with the skill's `name` and `description`, and below it the instructions, in Markdown. Only the name and description are listed to the model at the start of a run. When the model decides that a skill fits, it calls Claude Code's `Skill` tool, and only then does the body of `SKILL.md` enter its context. So the coordinator carries a one-line description for every skill, and the full procedure only for the run that needs it.
+**A skill.** A skill is a folder with a `SKILL.md` file: a short **front matter** at the top, written in YAML between two `---` lines, with the skill's `name` and `description`, and below it the instructions, in Markdown. Only the name and description are listed to the model at the start of a run. When the model decides that a skill fits, it calls Claude Code's `Skill` tool, and only then does the body of `SKILL.md` enter its context. So the coordinator carries a one-line description for every skill, and the full procedure only for the run that needs it ([Extend Claude with skills](https://code.claude.com/docs/en/skills.md)).
 
-**The description says when.** As with step 6.1's sub-agent, the model chooses by the description, so `SKILL_DESCRIPTION` starts with "Use when a lorry will miss its booked slot". `skill_md` refuses a name that is not lowercase letters, digits and hyphens, or longer than 64 characters, and a description that is blank, longer than 1024 characters or more than one line. Those are this course's limits, so a name always reads the same in the options, the folder and the logs.
+**The description says when, and is valid YAML.** As with step 6.1's sub-agent, the model chooses by the description, so `SKILL_DESCRIPTION` starts with "Use when a lorry will miss its booked slot". It also holds "re-planned: the depot's procedure", and in YAML a plain value cannot contain ": ". When the front matter does not parse, Claude Code still loads the skill, with no fields set, and uses the first line of the body as its description: here "# Re-planning a bay", and the "Use when" never reaches the model. So `skill_md` writes the description as a quoted string with `json.dumps`, which YAML reads too, and a test reads the front matter back with a YAML parser. `skill_md` refuses a name that is not lowercase letters, digits and hyphens, or longer than 64 characters, and a description that is blank, longer than 1024 characters, or holds any character that does not print: not only a new line but a carriage return, a tab or another line separator, any of which could start a line of its own and set a key such as `name` or `allowed-tools`. Those limits are this course's, so a name always reads the same in the options, the folder and the logs.
 
-**The arithmetic in code, not in the model.** The procedure tells the model to call `mcp__planning__replan` and never to work out times itself. `replan` is plain Python: the lorry arrives at its booked time plus its minutes late, unloading in a bay starts at the later of the arrival and the bay's free time, and the earliest start wins, the lowest bay number on a tie. A skill folder can also hold a script for the model to run, and Claude Code runs a skill's scripts with its `Bash` tool, a shell on the computer it runs on. The coordinator has no shell (step 5.1 gave it no built-in tools), and a customer's security team would rightly ask why an agent that re-plans bays needs one. So here the code is served as an in-process tool, as step 5.2's `lorry_eta` is, and the skill says when to call it. Step 6.3 tests it as code.
+**The arithmetic in code, not in the model.** The procedure tells the model to call `mcp__planning__replan` and never to work out times itself. `replan` is plain Python: the lorry arrives at its booked time plus its minutes late, unloading in a bay starts at the later of the arrival and the bay's free time, and the earliest start wins, the lowest bay number on a tie. A skill folder can also hold a script for the model to run, and Claude Code runs a skill's scripts with its `Bash` tool, a shell on the computer it runs on. The coordinator has no `Bash` tool (its only built-in tool is `Skill`), and a customer's security team would rightly ask why an agent that re-plans bays needs one. So here the code is served as an in-process tool, as step 5.2's `lorry_eta` is, and the skill says when to call it. Step 6.3 tests it as code.
 
-**Loading the skill by name, from a folder we choose.** Claude Code finds skills in settings folders (yours and the project's) and in **plugins**, folders passed with `plugins=[{"type": "local", "path": ...}]`. `write_skill` writes the depot's plugin: `.claude-plugin/plugin.json`, the plugin's name and version, and `skills/bay-replan/SKILL.md`. The options then name the one skill to turn on, `skills=["bay-replan"]`. The SDK's docstring for `skills` says three things that matter here:
+**Loading the skill by name, from a folder we choose.** Claude Code finds skills in settings folders (yours and the project's) and in **plugins**, folders passed with `plugins=[{"type": "local", "path": ...}]`. `write_skill` writes the depot's plugin: `.claude-plugin/plugin.json`, the plugin's name and version, and `skills/bay-replan/SKILL.md`. A plugin's skills are named with the plugin's name in front, so the depot's skill is `acme-depot:bay-replan`, and that is the name the options turn on: `skills=["acme-depot:bay-replan"]`; the bare `bay-replan` matches no skill ([Plugins in the SDK](https://code.claude.com/docs/en/agent-sdk/plugins.md)). Because the options list the built-in tools, `tools=["Skill"]`: with `tools=[]`, as in Module 5, there is no `Skill` tool and no skill can load. The SDK's pages and its docstring for `skills` say more that matters here ([Extend agents with skills](https://code.claude.com/docs/en/agent-sdk/skills.md)):
 
 - Unless `setting_sources` is set, naming skills makes the SDK read your and the project's settings, so they can be found. The coordinator keeps `setting_sources=[]` (step 5.1) and takes its skill from the plugin, so no settings file is read.
-- `skills` is "a context filter, not a sandbox": a skill that is not named is not listed and cannot be loaded with the `Skill` tool, but its files are still on disk. Keep no secret in a skill folder.
-- `skills=[]` lists no skill at all; leaving `skills` unset is not the same as turning them off.
+- `skills` is "a context filter, not a sandbox": a skill that is not named is refused by the `Skill` tool ("Skill <name> is not in this session's skills allowlist"), but its files are still on disk. Keep no secret in a skill folder. Nor does the list cover everything: a prompt that starts with `/<name>` runs a skill the list leaves out, and the list does not restrict sub-agents. So a prompt built from a supervisor's or a customer's text must never start with `/`.
+- `skills=[]` lets the model load no skill; leaving `skills` unset lets it load every one found. The start-up message lists the skills found either way.
 
-**What the recorded player models.** `replay.py` reads the skills from each plugin's `skills/*/SKILL.md`, lists only those named in `skills`, and answers a `Skill` call with the body of the chosen `SKILL.md`. The tool's name, its input and its result follow the SDK's docstrings and are not checked against Claude Code itself.
+**A skill is more than words.** A `SKILL.md` can do more than describe: an `allowed-tools` key lets the model use the tools it names without asking, once the skill is loaded; a `hooks` key adds hooks; and a line `` !`<command>` `` in the body runs a shell command as the skill loads, before the model reads it, without a prompt and without the `PreToolUse` hooks of Module 5 (Claude Code checks it against the permission rules, and the setting `disableSkillShellExecution` turns it off). A plugin can also carry `hooks/`, `agents/`, `commands/` and `.mcp.json`. The depot's skill uses none of these. Step 6.3 checks for each, because a skill is reviewed as code.
+
+**What the recorded player models.** `replay.py` reads the skills from each plugin's `skills/*/SKILL.md` with a YAML parser, names them `<plugin>:<skill>`, lists `Skill` only when `tools` names it, refuses a skill that `skills` leaves out with the SDK's words, and answers a `Skill` call with the body of the chosen `SKILL.md`. The tool's input and result, and the texts of its other refusals, are this course's model, not checked against Claude Code itself.
 
 ## Check questions
 
@@ -52,15 +54,15 @@ explanation: >-
 
 ```question
 id: not-a-sandbox
-prompt: skills=["bay-replan"] is set. What does that do to a second skill folder in the same plugin?
+prompt: skills=["acme-depot:bay-replan"] is set. What does that do to a second skill folder in the same plugin?
 options:
   - It deletes the folder
-  - It is not listed and the Skill tool refuses it, but its files are still on disk, so it must hold no secret
-  - Nothing; every skill in the plugin is listed
-answer: It is not listed and the Skill tool refuses it, but its files are still on disk, so it must hold no secret
+  - The Skill tool refuses it, but its files are still on disk, and a prompt that starts with /acme-depot:<its name> still runs it
+  - Nothing; every skill in the plugin can be loaded
+answer: The Skill tool refuses it, but its files are still on disk, and a prompt that starts with /acme-depot:<its name> still runs it
 explanation: >-
-  The SDK's docstring calls skills a context filter, not a sandbox. It decides what the model is shown, not what a
-  program on the computer could read.
+  The SDK's docstring calls skills a context filter, not a sandbox. It decides what the model may load with the
+  Skill tool, not what a program on the computer could read or what a prompt can run by name.
 ```
 
 ```question
@@ -82,9 +84,9 @@ explanation: >-
 - `replan(booked_at, minutes_late, free_from)`: the new bay and slot.
 - `skill_md(name, description, body)`: the text of a `SKILL.md`, refusing a bad name or description.
 - `write_skill(root)`: the depot's plugin folder.
-- `coordinator_options(dock, plugin_root)`: the coordinator with the skill turned on by name.
+- `coordinator_options(dock, plugin_root)`: the coordinator with the `Skill` tool and the skill turned on by its plugin-qualified name.
 
-Mistakes the tests catch: the earliest bay free rather than the earliest start, a tie broken the wrong way, a negative delay accepted, a front matter in the wrong shape, a bad name or a description on two lines accepted, a skill read from the settings folders, and every skill turned on.
+Mistakes the tests catch: the earliest bay free rather than the earliest start, a tie broken the wrong way, a negative delay accepted, a front matter in the wrong shape, a description that breaks the YAML, a bad name or a description with a new line, carriage return or other line separator accepted, a skill read from the settings folders, no `Skill` tool, the skill turned on by its bare name, and every skill turned on.
 
 Press **Run tests**. Red at the start is normal.
 

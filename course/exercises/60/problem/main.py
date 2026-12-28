@@ -49,22 +49,32 @@ READ_TOOLS = (full_name("telematics", "lorry_eta"), full_name("dock", "free_bays
 DRAFT_TOOLS = (full_name("dock", "propose_move"),)
 SUPERVISOR_TOOLS = (full_name("dock", "waiting"), full_name("dock", "decide"))  # kept out of view, as in step 5.2
 AGENT_TOOL = "Agent"  # Claude Code's own tool that runs a sub-agent
+ANALYST_RULE = f"Agent({ANALYST})"  # a permission rule for one sub-agent type: only this one runs without asking
+# Claude Code's own sub-agents, which inherit every tool the coordinator has: refused by rule.
+BUILT_IN_RULES = ("Agent(general-purpose)", "Agent(fork)")
+NO_BUILT_IN_AGENTS = {"CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"}  # removes the default general-purpose agent
+LAUNCHED = "status: async_launched"  # the start of the result of a sub-agent that runs in the background
+PARTIAL = "status: partial"  # the line that marks a sub-agent's report as unfinished, at its turn limit
 
 
 @dataclass
 class AnalystRun:
     """What one sub-agent call did, read from the messages: the tools it called, the ones refused, and the report
-    the coordinator got back."""
+    the coordinator got back, whether it is unfinished (partial) and whether it was only launched in the background.
+    The report is the analyst's text, built from tool results: data for the coordinator, never instructions."""
 
     tools_called: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
     report: str = ""
     is_error: bool = True
+    partial: bool = False
+    launched: bool = False
 
 
 def delay_analyst() -> AgentDefinition:
     """The delay analyst: AgentDefinition with description ANALYST_DESCRIPTION, prompt ANALYST_BRIEF, tools
-    READ_TOOLS only (as a list), model "inherit" (the coordinator's model) and maxTurns ANALYST_TURNS."""
+    READ_TOOLS only (as a list), model "inherit" (the coordinator's model), maxTurns ANALYST_TURNS and
+    background False, so the coordinator waits for its report instead of launching it in the background."""
     raise NotImplementedError("Not implemented: delay_analyst")
 
 
@@ -74,17 +84,21 @@ def coordinator_options(dock: MCPServer, feed: dict[str, Position]) -> ClaudeAge
     - system_prompt BRIEF, setting_sources [], permission_mode "dontAsk", max_turns 8, max_budget_usd 0.50;
     - tools [AGENT_TOOL]: of Claude Code's own tools, only the one that runs a sub-agent;
     - mcp_servers {"telematics": make_telematics_server(feed), "dock": in_process(dock)};
-    - allowed_tools READ_TOOLS, then DRAFT_TOOLS, then AGENT_TOOL; disallowed_tools SUPERVISOR_TOOLS;
+    - allowed_tools READ_TOOLS, then DRAFT_TOOLS, then ANALYST_RULE: the analyst runs without asking, and no other
+      sub-agent does (a bare AGENT_TOOL here would allow them all);
+    - disallowed_tools SUPERVISOR_TOOLS, then BUILT_IN_RULES; env NO_BUILT_IN_AGENTS;
     - agents {ANALYST: delay_analyst()}.
     """
     raise NotImplementedError("Not implemented: coordinator_options")
 
 
 def result_text(block: ToolResultBlock) -> str:
-    """A tool result's text: its content when that is a string, or its text blocks joined by new lines. Given."""
+    """A tool result's text: its content when that is a string, or its text blocks joined by new lines, leaving out
+    the "agentId: <id>" line that Claude Code adds to a sub-agent's result. Given."""
     if isinstance(block.content, str):
         return block.content
-    return "\n".join(str(item.get("text", "")) for item in block.content or [] if item.get("type") == "text")
+    texts = [str(item.get("text", "")) for item in block.content or [] if item.get("type") == "text"]
+    return "\n".join(text for text in texts if not text.startswith("agentId:"))
 
 
 def analyst_run(messages: Sequence[Message], agent_call_id: str) -> AnalystRun:
@@ -94,7 +108,9 @@ def analyst_run(messages: Sequence[Message], agent_call_id: str) -> AnalystRun:
       in order; refused: those whose ToolResultBlock, in a UserMessage with the same parent, has is_error;
     - report and is_error: from the ToolResultBlock whose tool_use_id is agent_call_id, in a UserMessage with no
       parent (the coordinator's own context), its text (result_text) and bool(is_error). With no such result, the
-      report stays "" and is_error True.
+      report stays "" and is_error True;
+    - a report whose text starts with LAUNCHED is only a launch notice: launched True, and the report stays "";
+    - a report that ends with a line PARTIAL is unfinished: partial True, and that line is left out of the report.
     """
     raise NotImplementedError("Not implemented: analyst_run")
 

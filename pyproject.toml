@@ -17,6 +17,7 @@ dependencies = [
   "pydantic==2.14.4",
   "pyjwt==2.15.1",
   "pytest==9.2.0",
+  "pyyaml==6.0.5",
   "ruff==0.17.8",
   "starlette==1.11.2",
   "uv==0.14.0",

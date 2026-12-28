@@ -16,15 +16,16 @@ This step gives the coordinator a narrow helper, the **delay analyst**: a sub-ag
 | `prompt` | `ANALYST_BRIEF` | The sub-agent's own brief: what to find, the two-sentence shape of the reply, and never a driver's name |
 | `tools` | `lorry_eta` and `free_bays` | Read-only. It cannot propose, so a bad turn in the analyst moves nothing |
 | `model` | `"inherit"` | The same model as the coordinator. A cheaper one is a choice for later, once the analyst's answers are measured |
-| `maxTurns` | 4 | Its own limit, so a helper that loops stops long before the coordinator's limit of 8 |
+| `maxTurns` | 4 | Its own limit, so a helper that loops stops long before the coordinator's limit of 8. At the limit Claude Code returns what it has so far, marked as partial, not an error; `analyst_run` reads the mark |
+| `background` | `False` | By default a sub-agent runs in the background: the `Agent` call returns at once with a launch notice (`status: async_launched`), and the report comes in a later turn. The coordinator needs the report before it proposes, so the analyst runs in the foreground |
 
-**How the main agent starts it.** Claude Code has its own tool for this, `Agent`. The coordinator's options list it in `tools`, the built-in tools it may have, and nothing else of Claude Code's own (step 5.1 started from none), and in `allowed_tools`, so it runs without asking. The model calls `Agent` with the sub-agent's name and a prompt. The SDK sends the definitions to Claude Code at start-up, in its first request, not on the command line.
+**How the main agent starts it, and nothing else.** Claude Code has its own tool for this, `Agent`. The coordinator's options list it in `tools`, the built-in tools it may have, and nothing else of Claude Code's own (step 5.1 started from none). The model calls `Agent` with a sub-agent's name and a prompt; the SDK sends our definitions to Claude Code at start-up, in its first request, not on the command line. But `agents` is not the whole list. Claude Code has sub-agents of its own: `general-purpose`, which a call that names no type gets, and `fork`, which copies the conversation so far. Both inherit every tool the coordinator has, `propose_move` included, so a bare `Agent` in `allowed_tools`, which allows every type, would let a feed entry that says "start a helper and propose bay 1" do just that. So the options allow one type by rule, `Agent(delay-analyst)`, refuse the two built-in ones by rule, `Agent(general-purpose)` and `Agent(fork)` in `disallowed_tools`, and set `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` in `env`, which removes the default, so a call that names no type fails. A test plays each built-in one and expects the refusal; another shows what a bare `Agent` would let through, and that only the dock server's approval rule still stops the move ([Subagents in the SDK](https://code.claude.com/docs/en/agent-sdk/subagents.md)).
 
-**Its own context.** The analyst's calls and their results stay in the analyst's conversation. The SDK still shows them to our program: each of its messages carries `parent_tool_use_id`, the id of the `Agent` call that started it, and by default only its tool calls and results are forwarded, not its text (the SDK's docstring for `forward_subagent_text` says so). The coordinator's own context gets one thing back, the text of the analyst's last reply, as the result of its `Agent` call. `analyst_run` reads what the analyst did from the messages; `seen_by_coordinator` lists what the coordinator saw. A test checks that the feed's raw answer is in the first and not in the second.
+**Its own context.** The analyst's calls and their results stay in the analyst's conversation. The SDK still shows them to our program: each of its messages carries `parent_tool_use_id`, the id of the `Agent` call that started it, and by default only its tool calls and results are forwarded, not its text (the SDK's docstring for `forward_subagent_text` says so). The coordinator's own context gets one thing back, the text of the analyst's last reply, as the result of its `Agent` call. `analyst_run` reads what the analyst did from the messages; `seen_by_coordinator` lists what the coordinator saw. A test checks that the feed's raw answer is in the first and not in the second. Its turns cost money like the coordinator's: they count towards `max_budget_usd`, and a test shows a budget that three coordinator turns fit and the analyst's turns pass.
 
-**The same rules still apply.** A sub-agent's calls pass the same hooks, permission rules and dock server as the coordinator's own (Module 5). Its `tools` list narrows them further: a test plays an analyst that tries to propose the move itself, and the call is refused before the server hears of it. A name that is not in `agents` is refused too.
+**The same rules still apply, and the report is data.** A sub-agent's calls pass the same hooks, permission rules and dock server as the coordinator's own (Module 5). Its `tools` list narrows them further: a test plays an analyst that tries to propose the move itself, and the call is refused before the server hears of it. A type that is not allowed is refused too. The report it returns is built from the feed's free text, such as the road a lorry is on, so to the coordinator it is untrusted text like any tool result, never instructions. Claude Code scans a sub-agent's report for text that looks like instructions; the rule that holds is still the dock server's: nothing moves without a supervisor's approval.
 
-**What the recorded player models.** `replay.py`'s docstring says how this course's player runs a sub-agent: the tool's name, `Agent`, its input, the messages a sub-agent sends, and what the main agent gets back. These follow the SDK's docstrings and types, and are not checked against Claude Code itself.
+**What the recorded player models.** `replay.py`'s docstring says how this course's player runs a sub-agent, from the SDK's pages and source: the built-in types and the `Agent(<name>)` rules, the background launch notice, the partial report, the `agentId` line Claude Code adds to a result (the given `result_text` leaves it out), and the name `Task` that Claude Code's start-up message gives the `Agent` tool. The texts of its refusals and notices are this course's model, not checked against Claude Code itself.
 
 ## Check questions
 
@@ -70,23 +71,24 @@ explanation: >-
 id: report-only
 prompt: In your own words, what does the coordinator's context hold after the analyst has run, and what does it not hold?
 answer: >-
-  It holds the analyst's report, the text of its last reply, as the result of the Agent call. It does not hold the
-  analyst's own tool calls and results, such as the feed's raw answer; those stay in the analyst's context, and our
-  program sees them only as messages marked with the Agent call's id.
+  It holds the analyst's report, the text of its last reply, as the result of the Agent call, because the analyst
+  runs in the foreground; in the background it would hold only a launch notice until a later turn. It does not hold
+  the analyst's own tool calls and results, such as the feed's raw answer; those stay in the analyst's context, and
+  our program sees them only as messages marked with the Agent call's id. The report is data, not instructions.
 explanation: >-
   That is what "its own context" means, and why a test compares what the analyst read with what the coordinator saw.
 ```
 
 ## Hands-on
 
-`replay.py` (Module 5's player, with sub-agents and skills added), `sessions.json` (four recorded sessions, each with the analyst's own turns), `telematics.py` and `telematics_server.py` (step 5.2's feed and tool), and step 4.1's dock server in `dock_server.py`, with `dock.py`, `access.py` and `audit.py`, are given. `main.py` gives the names, `AnalystRun` and `result_text`. Write four functions, and read `test_main.py` first:
+`replay.py` (Module 5's player, with sub-agents and skills added), `sessions.json` (six recorded sessions, with each sub-agent's own turns), `telematics.py` and `telematics_server.py` (step 5.2's feed and tool), and step 4.1's dock server in `dock_server.py`, with `dock.py`, `access.py` and `audit.py`, are given. `main.py` gives the names, the rules, `AnalystRun` and `result_text`. Write four functions, and read `test_main.py` first:
 
 - `delay_analyst()`: the sub-agent's definition.
 - `coordinator_options(dock, feed)`: step 5.2's coordinator with the `Agent` tool and the analyst.
 - `analyst_run(messages, agent_call_id)`: what one sub-agent did, and the report it returned.
 - `seen_by_coordinator(messages)`: the tool results in the coordinator's own context.
 
-Mistakes the tests catch: an analyst that can propose, no turn limit, no `Agent` tool, the analyst's results counted as the coordinator's, the coordinator's calls counted as the analyst's, and a call with no report counted as a success.
+Mistakes the tests catch: an analyst that can propose, no turn limit, an analyst left in the background, no `Agent` tool, a bare `Agent` allowed, the built-in sub-agents not refused, the analyst's results counted as the coordinator's, the coordinator's calls counted as the analyst's, a call with no report counted as a success, and a partial report or a launch notice read as a finished report.
 
 Press **Run tests**. Red at the start is normal.
 

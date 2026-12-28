@@ -35,6 +35,7 @@ BRIEF = (
     "hub) and DEP-NW (the North West hub). Follow the depot's skills where one fits. You never decide a proposal."
 )
 SKILL = "bay-replan"  # the skill's name: lowercase letters, digits and hyphens
+SKILL_TOOL = "Skill"  # Claude Code's own tool that loads a skill: the one built-in tool the coordinator has
 SKILL_DESCRIPTION = (
     "Use when a lorry will miss its booked slot and its bay must be re-planned: the depot's procedure for choosing "
     "a new bay and slot, and for proposing the move."
@@ -48,6 +49,7 @@ PROCEDURE = """# Re-planning a bay
 PLUGIN = {"name": "acme-depot", "version": "1.0.0", "description": "Acme Freight's depot procedures, as skills."}
 NAME_RULE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_NAME, MAX_DESCRIPTION = 64, 1024  # this course's limits for a skill's name and description, in characters
+SKILL_ID = f"{PLUGIN['name']}:{SKILL}"  # a plugin's skill is named <plugin>:<skill> in the options
 PLANNING_TOOL = "mcp__planning__replan"
 READ_TOOLS = ("mcp__dock__free_bays",)
 DRAFT_TOOLS = ("mcp__dock__propose_move",)
@@ -84,10 +86,12 @@ def replan(booked_at: str, minutes_late: int, free_from: dict[int, str]) -> Repl
 
 
 def skill_md(name: str, description: str, body: str) -> str:
-    """A SKILL.md: a front matter of two lines, "name: <name>" and "description: <description>", between two "---"
-    lines, then an empty line, the body and a final new line. The name must match NAME_RULE and be at most MAX_NAME
-    characters, otherwise ValueError("A skill's name is lowercase letters, digits and hyphens, at most 64
-    characters."). The description must be one line, not blank, and at most MAX_DESCRIPTION characters, otherwise
+    """A SKILL.md: a YAML front matter of two lines, "name: <name>" and "description: <the description as a JSON
+    string>" (json.dumps, which YAML reads as a quoted string, so a ": " in it cannot break the YAML), between two
+    "---" lines, then an empty line, the body and a final new line. The name must match NAME_RULE and be at most
+    MAX_NAME characters, otherwise ValueError("A skill's name is lowercase letters, digits and hyphens, at most 64
+    characters."). The description must be one line with no character that does not print (str.isprintable: no
+    carriage return, tab or other line separator), not blank, and at most MAX_DESCRIPTION characters, otherwise
     ValueError("A skill's description is one line, not blank, at most 1024 characters.")."""
     raise NotImplementedError("Not implemented: skill_md")
 
@@ -137,10 +141,11 @@ def make_planning_server() -> McpSdkServerConfig:
 def coordinator_options(dock: MCPServer, plugin_root: Path) -> ClaudeAgentOptions:
     """The coordinator with the depot's skill:
 
-    - system_prompt BRIEF, tools [], setting_sources [], permission_mode "dontAsk", max_turns 8, max_budget_usd 0.50;
+    - system_prompt BRIEF, tools [SKILL_TOOL] (with no Skill tool no skill can load), setting_sources [],
+      permission_mode "dontAsk", max_turns 8, max_budget_usd 0.50;
     - mcp_servers {"planning": make_planning_server(), "dock": in_process(dock)};
-    - plugins [{"type": "local", "path": str(plugin_root)}] and skills [SKILL]: the skill comes from this plugin
-      folder, turned on by name, while setting_sources stays [] so no settings file is read;
+    - plugins [{"type": "local", "path": str(plugin_root)}] and skills [SKILL_ID]: the skill comes from this plugin
+      folder, turned on by its plugin-qualified name, while setting_sources stays [] so no settings file is read;
     - allowed_tools PLANNING_TOOL, READ_TOOLS, then DRAFT_TOOLS; disallowed_tools SUPERVISOR_TOOLS.
     """
     raise NotImplementedError("Not implemented: coordinator_options")
