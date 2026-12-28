@@ -258,6 +258,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-06-sub-agents-and-skills",
+      "title": "Module 6 · Sub-agents and agent skills",
+      "exercises": [
+        {
+          "id": "sub-agents",
+          "title": "Sub-agents",
+          "steps": [
+            "60"
+          ]
+        },
+        {
+          "id": "agent-skills",
+          "title": "Agent skills",
+          "steps": [
+            "62"
+          ]
+        },
+        {
+          "id": "testing-a-skill",
+          "title": "Testing a skill",
+          "steps": [
+            "64"
+          ]
+        },
+        {
+          "id": "module-06-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "69"
+          ]
+        }
+      ]
     }
   ]
 }

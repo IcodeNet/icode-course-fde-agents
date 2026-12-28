@@ -54,8 +54,17 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `44` | 4.3 | Asking through the protocol |
 | `46` | 4.4 | Nobody answers |
 | `49` | 4.5 | Recap: what we learned (Module 4) |
+| `50` | 5.1 | The agent loop as a library |
+| `52` | 5.2 | Your tools and your server |
+| `54` | 5.3 | Permissions and hooks |
+| `56` | 5.4 | LangGraph or the Agent SDK |
+| `59` | 5.5 | Recap: what we learned (Module 5) |
+| `60` | 6.1 | Sub-agents |
+| `62` | 6.2 | Agent skills |
+| `64` | 6.3 | Testing a skill |
+| `69` | 6.4 | Recap: what we learned (Module 6) |
 
-The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `28`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `48`, `51`, `53`, `55`, `57` and `58` leave room for a step added to Modules 0 to 5 later. [The course plan](course-plan.md) gives the IDs of Modules 6 and 7, which are coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `28`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `48`, `51`, `53`, `55`, `57`, `58`, `61`, `63` and `65`–`68` leave room for a step added to Modules 0 to 6 later. [The course plan](course-plan.md) gives the IDs of Module 7, which is coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
 
 ## Plan the course
 

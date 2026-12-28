@@ -17,6 +17,7 @@ dependencies = [
   "pydantic==2.14.4",
   "pyjwt==2.15.1",
   "pytest==9.2.0",
+  "pyyaml==6.0.5",
   "ruff==0.17.8",
   "starlette==1.11.2",
   "uv==0.14.0",
@@ -38,7 +39,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
 # Each lesson's tests import the lesson's own main.py, and a step's given server file.
-known-first-party = ["main", "access", "audit", "coordinator", "demo_server", "dock", "dock_api", "dock_server", "dock_tools", "identity", "idp", "manifests_api", "replay", "servers", "signin", "telematics", "tracker_api", "yard"]
+known-first-party = ["main", "access", "audit", "coordinator", "demo_server", "dock", "dock_api", "dock_server", "dock_tools", "identity", "idp", "manifests_api", "planning", "replay", "servers", "signin", "telematics", "telematics_server", "tracker_api", "yard"]
 
 [tool.ruff.lint.per-file-ignores]
 # A starter imports what its solution needs, before the learner writes the code that uses it.

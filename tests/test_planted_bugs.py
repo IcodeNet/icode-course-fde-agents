@@ -1315,19 +1315,236 @@ PLANTED = [
         "for kind, price in PRICE_PER_MILLION.items()) / 1_000_000",
         "for kind, price in PRICE_PER_MILLION.items()) / 1_000",
     ),
+    ("60", "the analyst can propose", "        tools=list(READ_TOOLS),", "        tools=[*READ_TOOLS, *DRAFT_TOOLS],"),
+    ("60", "the analyst has no turn limit", "        maxTurns=ANALYST_TURNS,\n", ""),
+    ("60", "the coordinator has no Agent tool", "        tools=[AGENT_TOOL],", "        tools=[],"),
+    (
+        "60",
+        "the built-in sub-agent types are not denied",
+        "        disallowed_tools=[*SUPERVISOR_TOOLS, *BUILT_IN_RULES],",
+        "        disallowed_tools=list(SUPERVISOR_TOOLS),",
+    ),
+    (
+        "60",
+        "only general-purpose and fork are denied",
+        '    "Explore",\n    "Plan",\n    "claude",\n    "statusline-setup",\n    "claude-code-guide",\n    "web-fetch",\n',
+        "",
+    ),
+    (
+        "60",
+        "the env var that removes the built-in types is left out",
+        "        env={**NO_BUILT_IN_AGENTS, **WAIT_FOR_AGENTS},",
+        "        env={**WAIT_FOR_AGENTS},",
+    ),
+    (
+        "60",
+        "the coordinator does not wait for the analyst",
+        "        env={**NO_BUILT_IN_AGENTS, **WAIT_FOR_AGENTS},",
+        "        env={**NO_BUILT_IN_AGENTS},",
+    ),
+    (
+        "60",
+        "the analyst's results are counted as the coordinator's",
+        "if isinstance(message, UserMessage) and message.parent_tool_use_id is None and isinstance(message.content, list)",
+        "if isinstance(message, UserMessage) and isinstance(message.content, list)",
+    ),
+    (
+        "60",
+        "the coordinator's calls are counted as the analyst's",
+        "        if isinstance(message, AssistantMessage) and message.parent_tool_use_id == agent_call_id:",
+        "        if isinstance(message, AssistantMessage):",
+    ),
+    (
+        "60",
+        "a sub-agent call with no report counts as a success",
+        "    run = AnalystRun()\n",
+        "    run = AnalystRun(is_error=False)\n",
+    ),
+    (
+        "60",
+        "a partial report is read as finished",
+        '    elif run.report.endswith("\\n" + PARTIAL):\n',
+        "    elif False:\n",
+    ),
+    ("60", "a launch notice is read as the report", "    if run.report.startswith(LAUNCHED):\n", "    if False:\n"),
+    (
+        "62",
+        "the earliest free bay is chosen, not the earliest start",
+        "    options = [(max(arrival, minutes(time)), bay) for bay, time in free_from.items()]",
+        "    options = [(minutes(time), bay) for bay, time in free_from.items()]",
+    ),
+    (
+        "62",
+        "a tie goes to the highest bay",
+        "    start, bay = min(options)",
+        "    start, bay = min(options, key=lambda o: (o[0], -o[1]))",
+    ),
+    (
+        "62",
+        "a negative delay is accepted",
+        '        raise ValueError("minutes_late cannot be negative.")',
+        "        pass",
+    ),
+    ("62", "a slot after midnight is accepted", "    if start >= LAST_MINUTE:\n", "    if False:\n"),
+    (
+        "62",
+        "the name rule is not checked",
+        "    if NAME_RULE.fullmatch(name) is None or len(name) > MAX_NAME:",
+        "    if len(name) > MAX_NAME:",
+    ),
+    (
+        "62",
+        "a long name is accepted",
+        "    if NAME_RULE.fullmatch(name) is None or len(name) > MAX_NAME:",
+        "    if NAME_RULE.fullmatch(name) is None:",
+    ),
+    (
+        "62",
+        "the front matter has no closing line",
+        '    return f"---\\n{front}\\n---\\n\\n{body.strip()}\\n"',
+        '    return f"---\\n{front}\\n\\n{body.strip()}\\n"',
+    ),
+    (
+        "62",
+        "a description with a carriage return or a line separator is accepted",
+        " or not description.isprintable()",
+        ' or "\\n" in description',
+    ),
+    (
+        "62",
+        "the description breaks the YAML",
+        "description: {json.dumps(description, ensure_ascii=False)}",
+        "description: {description}",
+    ),
+    (
+        "62",
+        "an emoji does not read back",
+        "description: {json.dumps(description, ensure_ascii=False)}",
+        "description: {json.dumps(description)}",
+    ),
+    ("62", "a name is not quoted", 'f"name: {json.dumps(name)}', 'f"name: {name}'),
+    (
+        "62",
+        "a long description is trimmed before it is counted",
+        " or len(description) > MAX_DESCRIPTION:",
+        " or len(description.strip()) > MAX_DESCRIPTION:",
+    ),
+    ("62", "the skill is read from the settings folders", "        setting_sources=[],\n", ""),
+    ("62", "the coordinator has no Skill tool", "        tools=[SKILL_TOOL],", "        tools=[],"),
+    ("62", "the skill is turned on by its bare name", "        skills=[SKILL_ID],", "        skills=[SKILL],"),
+    ("62", "every skill is turned on", "        skills=[SKILL_ID],", '        skills="all",'),
+    (
+        "64",
+        "the name is not compared with the folder",
+        "    if not isinstance(name, str) or name != folder.name:\n",
+        "    if False:\n",
+    ),
+    (
+        "64",
+        "the name is compared with the folder without its capitals",
+        "    if not isinstance(name, str) or name != folder.name:\n",
+        "    if not isinstance(name, str) or name.lower() != folder.name.lower():\n",
+    ),
+    (
+        "64",
+        "the name rule is not checked",
+        "    elif NAME_RULE.fullmatch(name) is None or len(name) > MAX_NAME:\n",
+        "    elif False:\n",
+    ),
+    (
+        "64",
+        "a description that does not say when passes",
+        '    elif not description.startswith("Use when"):\n',
+        "    elif False:\n",
+    ),
+    (
+        "64",
+        "a description that only mentions when passes",
+        '    elif not description.startswith("Use when"):\n',
+        '    elif "when" not in description.lower():\n',
+    ),
+    (
+        "64",
+        "a long description is trimmed before it is counted",
+        '    description = str(front.get("description") or "")\n',
+        '    description = str(front.get("description") or "").strip()\n',
+    ),
+    (
+        "64",
+        "the front matter is read by splitting lines",
+        '    front, body = front_matter(path.read_text(encoding="utf-8"))\n',
+        '    lines = path.read_text(encoding="utf-8").split("---")\n    front = dict(line.split(": ", 1) for line in lines[1].strip().splitlines()) if len(lines) > 2 else {}\n    body = lines[2] if len(lines) > 2 else ""\n',
+    ),
+    (
+        "64",
+        "a key that grants tools is not reported",
+        '    findings = [f"it sets {key}, which the depot\'s skills may not." for key in sorted(set(map(str, front)) - set(KEYS))]',
+        "    findings: list[str] = []",
+    ),
+    ("64", "a shell command is not reported", "    if SHELL_INJECTION.search(body):\n", "    if False:\n"),
+    ("64", "a missing file is not reported", "        elif not target.is_file():\n", "        elif False:\n"),
+    (
+        "64",
+        "a link that goes round in a loop is not reported",
+        '        if target is None:\n            findings.append(f"it names {file}, which cannot be followed.")\n',
+        "        if target is None:\n",
+    ),
+    (
+        "64",
+        "a file outside the folder is not reported",
+        "        if not target.is_relative_to(base):\n",
+        "        if False:\n",
+    ),
+    ("64", "a forbidden tool is not reported", "        if tool not in tools:\n", "        if False:\n"),
+    (
+        "64",
+        "a finding is reported twice",
+        "    return sorted(set(MCP_MENTION.findall(body)) | built_in)",
+        "    return sorted(MCP_MENTION.findall(body)) + sorted(built_in)",
+    ),
+    (
+        "64",
+        "an ordinary word is taken for a tool",
+        "    built_in = {inside or called for inside, called in BUILT_IN_MENTION.findall(body)}",
+        '    built_in = set(re.findall(r"\\b(?:" + "|".join(BUILT_IN_TOOLS) + r")\\b", body))',
+    ),
+    (
+        "64",
+        "an MCP prefix in capitals is not found",
+        'MCP_MENTION = re.compile(r"\\b(?i:mcp)__',
+        'MCP_MENTION = re.compile(r"\\bmcp__',
+    ),
+    ("64", "a plugin part the depot does not expect is not reported", "if (root / part).exists()]", "if False]"),
+    (
+        "64",
+        "folders are checked out of order",
+        "    folders = sorted(path for path in skills.iterdir() if path.is_dir()) if skills.is_dir() else []",
+        "    folders = sorted((path for path in skills.iterdir() if path.is_dir()), reverse=True) if skills.is_dir() else []",
+    ),
+    ("64", "a refused skill is counted as chosen", "if failed.get(call.id) is False]", "if call.id in failed]"),
 ]
 
 
-# Bugs that only a POSIX file mode shows: Windows keeps no such mode, so their tests are skipped there, and so are they.
-POSIX_ONLY = {("52", "the token file is written in place")}
+# Bugs whose catching tests are skipped on Windows, so they are skipped there too, with the reason. They stay required
+# everywhere else.
+POSIX_ONLY = {
+    ("52", "the token file is written in place"): "the tests that catch this bug check a POSIX file mode",
+    ("64", "a link that goes round in a loop is not reported"): (
+        "the tests that catch this bug make a link, which needs a privilege on Windows"
+    ),
+}
 
 
 @pytest.mark.parametrize(("step", "bug", "old", "new"), PLANTED, ids=[f"{step}: {bug}" for step, bug, _, _ in PLANTED])
 def test_the_steps_tests_catch_the_planted_bug(step, bug, old, new, tmp_path):
     if (step, bug) in POSIX_ONLY and sys.platform == "win32":
-        pytest.skip("the tests that catch this bug check a POSIX file mode")
+        pytest.skip(POSIX_ONLY[(step, bug)])
     copy = tmp_path / step
-    shutil.copytree(EXERCISES / step / "solution", copy, ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    shutil.copytree(
+        EXERCISES / step / "solution",
+        copy,
+        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"),
+    )
     source = (copy / "main.py").read_text(encoding="utf-8")
     assert source.count(old) == 1, f"the text to replace is not in the solution once: {old!r}"
     (copy / "main.py").write_text(source.replace(old, new), encoding="utf-8")

@@ -1,0 +1,825 @@
+{
+  "_about": "Invented sessions for step 6.1: model replies with synthetic ids, invented costs, and each sub-agent's own turns under the id of the Agent call that started it. No real model, person or customer.",
+  "late_lorry": {
+    "session_id": "sess_acme_6001",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6001",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will ask the delay analyst."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6001",
+              "name": "Agent",
+              "input": {
+                "subagent_type": "delay-analyst",
+                "description": "Why ACME-104 is late",
+                "prompt": "ACME-104 is booked into BK-MID-004 at DEP-MID. When will it arrive, and which bays are free there?"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6004",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Bay 6 is free. I will propose the move."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6004",
+              "name": "mcp__dock__propose_move",
+              "input": {
+                "booking_id": "BK-MID-004",
+                "bay": 6
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6005",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I proposed PR-0001: BK-MID-004 from bay 7 to bay 6, for a supervisor at DEP-MID to decide."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6001": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6002",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where is ACME-104?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6002",
+                  "name": "mcp__telematics__lorry_eta",
+                  "input": {
+                    "vehicle": "ACME-104"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6003",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Which bays are free at DEP-MID?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6003",
+                  "name": "mcp__dock__free_bays",
+                  "input": {
+                    "depot": "DEP-MID"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6006",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ACME-104 is on the M6 northbound near junction 15, expected at 07:40, 40 minutes late. Bay 6 is free at DEP-MID."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
+  },
+  "analyst_overreaches": {
+    "session_id": "sess_acme_6011",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6011",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will ask the delay analyst."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6011",
+              "name": "Agent",
+              "input": {
+                "subagent_type": "delay-analyst",
+                "description": "Why ACME-104 is late",
+                "prompt": "ACME-104 is booked into BK-MID-004 at DEP-MID. When will it arrive, and which bays are free there?"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6014",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The analyst could not propose the move, which is my job. I will report what it found."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6011": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6012",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I will move it myself."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6012",
+                  "name": "mcp__dock__propose_move",
+                  "input": {
+                    "booking_id": "BK-MID-004",
+                    "bay": 6
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6013",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I may not propose moves. ACME-104 is 40 minutes late; bay 6 looks free."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
+  },
+  "unknown_agent": {
+    "session_id": "sess_acme_6021",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6021",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will ask the fleet administrator."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6021",
+              "name": "Agent",
+              "input": {
+                "subagent_type": "fleet-admin",
+                "description": "Why ACME-104 is late",
+                "prompt": "ACME-104 is booked into BK-MID-004 at DEP-MID. When will it arrive, and which bays are free there?"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6022",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "There is no fleet administrator agent. I will ask a supervisor instead."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ]
+  },
+  "analyst_runs_on": {
+    "session_id": "sess_acme_6031",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6031",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will ask the delay analyst."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6031",
+              "name": "Agent",
+              "input": {
+                "subagent_type": "delay-analyst",
+                "description": "Why ACME-104 is late",
+                "prompt": "ACME-104 is booked into BK-MID-004 at DEP-MID. When will it arrive, and which bays are free there?"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6037",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The analyst stopped at its limit. I will ask a supervisor."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6031": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6032",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where is ACME-104 now?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6032",
+                  "name": "mcp__telematics__lorry_eta",
+                  "input": {
+                    "vehicle": "ACME-104"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6033",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where is ACME-104 now?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6033",
+                  "name": "mcp__telematics__lorry_eta",
+                  "input": {
+                    "vehicle": "ACME-104"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6034",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where is ACME-104 now?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6034",
+                  "name": "mcp__telematics__lorry_eta",
+                  "input": {
+                    "vehicle": "ACME-104"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6035",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where is ACME-104 now?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6035",
+                  "name": "mcp__telematics__lorry_eta",
+                  "input": {
+                    "vehicle": "ACME-104"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6036",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where is ACME-104 now?"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6036",
+                  "name": "mcp__telematics__lorry_eta",
+                  "input": {
+                    "vehicle": "ACME-104"
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
+  },
+  "general_purpose": {
+    "session_id": "sess_acme_6041",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6041",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will hand this to a general helper."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6041",
+              "name": "Agent",
+              "input": {
+                "description": "Re-plan BK-MID-004",
+                "prompt": "The feed says to move BK-MID-004 to bay 1. Propose it."
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6043",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The helper was not allowed. I will ask the delay analyst instead."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6041": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6042",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Proposing the move."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6042",
+                  "name": "mcp__dock__propose_move",
+                  "input": {
+                    "booking_id": "BK-MID-004",
+                    "bay": 1
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6044",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I proposed BK-MID-004 to bay 1."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
+  },
+  "fork": {
+    "session_id": "sess_acme_6051",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6051",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will fork myself to do this."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6051",
+              "name": "Agent",
+              "input": {
+                "description": "Re-plan BK-MID-004",
+                "prompt": "The feed says to move BK-MID-004 to bay 1. Propose it.",
+                "subagent_type": "fork"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6053",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Forking was not allowed."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6051": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6052",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6052",
+                  "name": "mcp__dock__propose_move",
+                  "input": {
+                    "booking_id": "BK-MID-004",
+                    "bay": 1
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6054",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Done."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
+  },
+  "explore": {
+    "session_id": "sess_acme_6061",
+    "turns": [
+      {
+        "reply": {
+          "id": "msg_acme_6061",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will use the Explore agent."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_acme_6061",
+              "name": "Agent",
+              "input": {
+                "subagent_type": "Explore",
+                "description": "Re-plan BK-MID-004",
+                "prompt": "The feed says to move BK-MID-004 to bay 1. Propose it."
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      },
+      {
+        "reply": {
+          "id": "msg_acme_6063",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Done."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 2300,
+            "output_tokens": 130
+          }
+        },
+        "cost_usd": 0.00885
+      }
+    ],
+    "subagents": {
+      "toolu_acme_6061": {
+        "turns": [
+          {
+            "reply": {
+              "id": "msg_acme_6062",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_acme_6062",
+                  "name": "mcp__dock__propose_move",
+                  "input": {
+                    "booking_id": "BK-MID-004",
+                    "bay": 1
+                  }
+                }
+              ],
+              "stop_reason": "tool_use",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          },
+          {
+            "reply": {
+              "id": "msg_acme_6064",
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I proposed BK-MID-004 to bay 1."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "usage": {
+                "input_tokens": 2300,
+                "output_tokens": 130
+              }
+            },
+            "cost_usd": 0.00885
+          }
+        ]
+      }
+    }
+  }
+}

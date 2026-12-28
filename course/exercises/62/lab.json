@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Agent skills",
+  "description": "Write the depot's bay re-plan procedure as an agent skill: a SKILL.md whose description says when to use it, in a plugin folder the coordinator loads by name with no settings file read, and the arithmetic in code the model calls as a tool, never worked out by the model.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement replan, skill_md, write_skill and coordinator_options in main.py, then run the tests."
+}

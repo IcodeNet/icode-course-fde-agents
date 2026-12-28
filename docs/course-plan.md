@@ -1,6 +1,6 @@
 # Course plan: MCP servers and agent skills for customer systems
 
-Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 5 are written; Modules 6 and 7 follow this plan, one module per pull request, each reviewed before the next is written.
+Course 3 of the forward deployed AI engineer track, in [Icode Workshop](https://github.com/IcodeNet/Icode-workshop). It follows the shape of the worked examples in [AGENTS.md](../AGENTS.md#plan-a-course-from-these-examples) and the plans of courses 1 and 2. Modules 0 to 6 are written; Module 7 follows this plan, one module per pull request, each reviewed before the next is written.
 
 Every example follows Acme Freight, part of acme-freight, an invented UK haulier with two depots: the Midlands hub (`DEP-MID`) and the North West hub (`DEP-NW`). Every depot, bay, booking, lorry, load and person is made up.
 
@@ -118,15 +118,15 @@ Modules 1 to 4 build servers that any agent can use safely. This module drives t
 | 5.4 | `56` | LangGraph or the Agent SDK | `build_graph` (the loop as three nodes, with step 5.3's rules), `sdk_trace` and `graph_trace` (equal on every recorded session) and `graph_cost` (tokens times a price list); compared on control, testing, cost, models and where each can run |
 | 5.5 | `59` | Recap | |
 
-### Module 6 · Sub-agents and agent skills
+### Module 6 · Sub-agents and agent skills (written)
 
 Module 5's agent does every job in one context. This module gives it a narrow helper, and the depot's procedures as skills.
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 6.1 | `60` | Sub-agents | An `AgentDefinition` for a delay analyst with read-only tools and its own context, and what it returns to the main agent |
-| 6.2 | `62` | Agent skills | A `SKILL.md` for the depot's bay re-plan procedure, with a description that says when to use it and a script that does the arithmetic; skills turned on by name |
-| 6.3 | `64` | Testing a skill | A check of every skill folder (name, description, files it names), its script tested as code, and a recorded session in which the skill is chosen |
+| 6.1 | `60` | Sub-agents | `delay_analyst` (an `AgentDefinition` with a description that says when, its own brief, read-only tools, `model="inherit"` and `maxTurns`), `coordinator_options` (the `Agent` tool, which asks no permission, and `agents`; every built-in sub-agent type refused by a deny rule and removed with `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS`; Claude waiting for the analyst with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`), `analyst_run` and `seen_by_coordinator` (what the sub-agent did, by `parent_tool_use_id`, and the one report the coordinator gets) |
+| 6.2 | `62` | Agent skills | `replan` (the arithmetic: the earliest start, the lowest bay on a tie), `skill_md` (a front matter that is valid YAML, with the description quoted, and this course's limits on name and description, no unprintable character included), `write_skill` (the depot's plugin folder) and `coordinator_options` (the plugin, `tools=["Skill"]`, `skills=["acme-depot:bay-replan"]` and `setting_sources=[]`); the arithmetic served as an in-process tool, not a script, so the coordinator needs no shell |
+| 6.3 | `64` | Testing a skill | `check_skill` and `check_plugin` (a front matter that is valid YAML, name, description, no key that grants tools or adds hooks, no shell command run as it loads, every backticked span that looks like a file path (it contains a `/` or ends in `.something`, and no `(`, which marks a tool call), which must stay inside its folder, the tools it names, and no plugin part the depot does not expect), the planning code tested with known cases and a property, and `chosen_skills` on recorded sessions where the skill is and is not chosen |
 | 6.4 | `69` | Recap | |
 
 ### Module 7 · Capstone (advanced): the acme-freight depot and fleet coordinator
@@ -189,6 +189,7 @@ Each lesson names the existing lesson it builds on, or says "new". LC is [LangCh
 |---|---|---|
 | `mcp` (the MCP Python SDK) | 2.4.1 | Module 0 |
 | `pydantic` | 2.14.4 | Module 0 (through `mcp`), Module 1 for typed tools |
+| `pyyaml` | 6.0.5 | Module 6, steps 6.1 to 6.3 (a skill's YAML front matter) |
 | `pytest`, `ruff`, `mypy`, `uv` | 9.2.0, 0.17.8, 2.5.0, 0.14.0 | Module 0 |
 | `httpx2` | from `mcp` | Module 1, step 1.4 (the dock system's API) |
 | `PyJWT` and `cryptography` | from `mcp` | Module 2 (signed tokens in tests), Module 3 (the pretend identity provider) |
@@ -209,7 +210,7 @@ Each item is checked against the pinned package before its module is written; a 
 - **Module 3:** the MCP SDK's OAuth client support (`mcp.client.auth`) against a fake identity provider, with no browser. Checked: `mcp.client.auth`'s `ClientCredentialsOAuthProvider` is deprecated in favour of `ClientCredentialsAuth` in `mcp.client.oauth`, which works in-process against a fake identity provider with `http_client_factory`; step 3.4 uses it. The SDK has no token exchange grant, so step 3.3 builds the RFC 8693 request itself.
 - **Module 4:** elicitation in mcp 2.4.1 (`ctx.elicit` or its successor) and the client's `elicitation_callback`. Checked: under 2026-07-28 the SDK asks through a resolver (`Resolve` and `Elicit`) and an `InputRequiredResult` round trip, and `ctx.elicit` works only under `mode="legacy"` (2025-11-25); step 4.3 uses the resolver, which works under both.
 - **Module 5:** claude-agent-sdk 0.2.205's `testing` package holds only `session_store_conformance`, so a recorded session replays through a custom `Transport` of our own passed to `query(transport=...)`, with no Claude Code program; checked: the options that become command-line flags (the system prompt, the tools, the permission mode, the limits, `mcp_servers`) never reach a custom transport, so the recorded player reads them from the options it is given. The SDK accepts mcp 2.x (`mcp>=1.23.0,<3.0.0`).
-- **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads.
+- **Module 6:** how the Agent SDK finds skills (`skills=` and setting sources), and the `SKILL.md` fields it reads. Checked against claude-agent-sdk 0.2.205's source: `agents` and `skills` travel in the SDK's start-up request, not on the command line; `skills=[names]` adds a `Skill(<name>)` allow rule and, when `setting_sources` is unset, reads user and project settings; `skills=[]` lists no skill, and the docstring calls `skills` a context filter, not a sandbox; `plugins` takes local folders; a sub-agent's messages carry `parent_tool_use_id`, and by default only its tool calls and results are forwarded. Checked against the Agent SDK's pages (https://code.claude.com/docs/en/agent-sdk/subagents.md, skills.md, plugins.md and permissions.md) and Claude Code's (https://code.claude.com/docs/en/skills.md and sub-agents.md): `Agent` asks no permission, so it runs in `dontAsk` mode whatever `allowed_tools` says, and only deny rules (`Agent(<name>)` in `disallowed_tools`) and `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS` take a type away; Claude Code's own types (`general-purpose`, `Explore`, `Plan`, `claude`, `fork` and others), most with the caller's tools; the env var removes the built-in types in non-interactive runs only; sub-agents in the background by default, and `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` makes Claude wait; a partial report at `maxTurns`; a sub-agent's spend in `max_budget_usd`; `Task` as the tool's name in the start-up message; `Skill` needed in an explicit `tools` list; plugin skills named `<plugin>:<skill>`; a front matter that does not parse loads with no fields; `allowed-tools`, `hooks` and `` !`command` `` in a skill; an optional plugin manifest. Modelled by the steps' `replay.py`, not checked against Claude Code itself: the inputs and results of the `Agent` and `Skill` tools, and the texts of their refusals and launch notices.
 
 ## Facts checked, and how
 
@@ -226,6 +227,8 @@ Checked against mcp 2.4.1 by running it (`tests/test_sdk.py`):
 - Module 5, checked against claude-agent-sdk 0.2.205 without starting Claude Code: it carries Claude Code 2.1.358 and accepts mcp 2; `query` takes a `transport` with six methods, and its `testing` package holds only a session-store check; the six permission modes; the options become command-line flags, and a dict of `mcp_servers` puts each server's headers on the command line while a path does not; `create_sdk_mcp_server` gives a low-level MCP `Server`, and mcp 2.4.1's `MCPServer` keeps one in `_lowlevel_server`; an allowed tool and `"bypassPermissions"` each make the SDK warn that `can_use_tool` is shadowed; `HookMatcher(on_failure="block")`. The steps' own tests check, through the SDK: the arguments of an in-process tool are checked against its schema before it runs; an error result is followed by `ResultError`. What Claude Code itself does between the model's replies is modelled by `replay.py` from the SDK's docstrings, and the lessons say so: the order of hooks, rules and the callback; a `PreToolUse` hook asked even for a tool that is out of view; an MCP error result sent to `PostToolUseFailure` (step 5.3's hook writes "failed" for an error flag on `PostToolUse` too); how `max_turns` counts a turn; whether a deny rule holds under `"bypassPermissions"`; and whether an administrator's managed settings apply with `setting_sources=[]`; the pages of the SDK's documentation on claude.com could not be fetched while the module was written.
 
 ## Departures from fde-track.md
+
+- **A skill's arithmetic as a tool, not a script.** The plan for step 6.2 says a script does the arithmetic. Claude Code runs a skill's scripts with its `Bash` tool, and the coordinator has no shell, so the code is served as an in-process tool that the skill tells the model to call, and step 6.3 tests it as code.
 
 - **Python, not TypeScript, and no Temporal.** The logistics portfolio describes the coordinator with TypeScript MCP servers and a Temporal workflow. The track's rule is that every course is Python, so the servers are Python, and the durable pause with its 15-minute escalation uses LangGraph's checkpoints and interrupts (LC 9 and 10). Temporal is not taught here; course 7 can name it as further reading.
 - **mcp 2.x.** LC 12 teaches mcp 1.x's `FastMCP`. This course uses the current major release, so a learner coming from LC 12 meets `MCPServer` and `Client` instead; step 0.2 and step 1.1 say so.

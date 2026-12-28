@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Sub-agents",
+  "description": "Give the Agent SDK coordinator a narrow helper: a delay analyst defined with AgentDefinition, with read-only tools, its own brief, its own turn limit and its own context, and read from the messages what it did and the one report the coordinator gets back.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement delay_analyst, coordinator_options, analyst_run and seen_by_coordinator in main.py, then run the tests."
+}

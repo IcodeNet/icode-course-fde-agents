@@ -19,6 +19,13 @@ def test_a_scope_two_jobs_share_is_listed_once():
     assert scopes_for(["find a free bay", "suggest a new bay"]) == ["dock:propose", "dock:read"]
 
 
+def test_many_scopes_come_back_in_alphabetical_order():
+    # Twenty-six scopes, listed from z to a: a set of them comes out in an order of its own, which is sorted only by
+    # a chance far too small to happen, so a result that is not sorted on purpose fails here every time.
+    catalogue = {"all": tuple(f"{chr(letter)}:read" for letter in range(ord("z"), ord("a") - 1, -1))}
+    assert scopes_for(["all"], catalogue) == sorted(catalogue["all"])
+
+
 def test_no_jobs_need_no_scopes():
     assert scopes_for([]) == []
 

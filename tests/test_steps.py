@@ -95,6 +95,9 @@ LEARNER_FUNCTIONS = {
     "52": ["make_telematics_server", "full_name", "coordinator_options", "remote_dock_config", "describe"],
     "54": ["agent_line", "make_check_tool", "make_refuse_act", "make_record_outcome", "coordinator_options"],
     "56": ["build_graph", "sdk_trace", "graph_trace", "graph_cost"],
+    "60": ["delay_analyst", "coordinator_options", "analyst_run", "seen_by_coordinator"],
+    "62": ["replan", "skill_md", "write_skill", "coordinator_options"],
+    "64": ["check_skill", "check_plugin", "chosen_skills"],
 }
 
 
@@ -244,6 +247,27 @@ MODULE_5_GIVEN = {
 def test_module_5_gives_the_same_files_to_each_step(name):
     copies = {(EXERCISES / step / "solution" / name).read_bytes() for step in MODULE_5_GIVEN[name]}
     assert len(copies) == 1, name
+
+
+# Module 6 gives the same recorded Claude Code (Module 5's, with sub-agents and skills) and dock server to each step.
+MODULE_6_GIVEN = {
+    name: ["60", "62", "64"] for name in ("replay.py", "dock.py", "access.py", "audit.py", "dock_server.py")
+}
+
+
+@pytest.mark.parametrize("name", sorted(MODULE_6_GIVEN))
+def test_module_6_gives_the_same_files_to_each_step(name):
+    copies = {(EXERCISES / step / "solution" / name).read_bytes() for step in MODULE_6_GIVEN[name]}
+    assert len(copies) == 1, name
+
+
+def test_step_6_3s_planning_code_is_step_6_2s_solution():
+    import ast
+
+    given = functions(EXERCISES / "64" / "solution" / "planning.py")
+    solved = functions(EXERCISES / "62" / "solution" / "main.py")
+    for name, node in given.items():
+        assert ast.dump(node) == ast.dump(solved[name]), name
 
 
 def test_step_5_4s_coordinator_is_step_5_3s_solution():
