@@ -635,7 +635,7 @@ PLANTED = [
     (
         "36",
         "metadata on another host is fetched",
-        '    if not url.startswith(f"https://{host}/"):\n',
+        '    if where.scheme != "https" or where.netloc != urlsplit(server_url).netloc:\n',
         "    if False:\n",
     ),
     (
