@@ -98,6 +98,10 @@ LEARNER_FUNCTIONS = {
     "60": ["delay_analyst", "coordinator_options", "analyst_run", "seen_by_coordinator"],
     "62": ["replan", "skill_md", "write_skill", "coordinator_options"],
     "64": ["check_skill", "check_plugin", "chosen_skills"],
+    "70": ["at_risk", "success_criteria", "criteria_findings", "meets"],
+    "72": ["lorry_view", "make_telematics_server", "replan_facts", "listing_findings"],
+    "74": ["delay_analyst", "coordinator_options", "open_proposals", "deadline_check", "outcome_of"],
+    "76": ["metrics", "audit_findings", "output_line", "gate", "handover"],
 }
 
 
@@ -259,6 +263,60 @@ MODULE_6_GIVEN = {
 def test_module_6_gives_the_same_files_to_each_step(name):
     copies = {(EXERCISES / step / "solution" / name).read_bytes() for step in MODULE_6_GIVEN[name]}
     assert len(copies) == 1, name
+
+
+# Module 7 gives the same files to each step that uses them: Module 6's recorded Claude Code and dock server, with the
+# fleet scope in access.py and the vehicle in each audit line, the morning's feed, and the planning code and plugin.
+MODULE_7_GIVEN = {
+    "telematics.py": ["70", "72", "74", "76"],
+    "dock.py": ["70", "72", "74", "76"],
+    "brief.py": ["70", "76"],
+    **{name: ["72", "74", "76"] for name in ("replay.py", "access.py", "audit.py", "dock_server.py")},
+    **{name: ["74", "76"] for name in ("telematics_server.py", "planning.py", "sessions.json")},
+    **{f"depot/{name}": ["64", "74", "76"] for name in ("skills/bay-replan/SKILL.md", ".claude-plugin/plugin.json")},
+}
+
+
+@pytest.mark.parametrize("name", sorted(MODULE_7_GIVEN))
+def test_module_7_gives_the_same_files_to_each_step(name):
+    copies = {(EXERCISES / step / "solution" / name).read_bytes() for step in MODULE_7_GIVEN[name]}
+    assert len(copies) == 1, name
+
+
+def test_module_7_keeps_module_6s_recorded_claude_code_dock_and_planning_code():
+    for name in ("replay.py", "dock.py", "dock_server.py", "planning.py"):
+        assert (EXERCISES / "74" / "solution" / name).read_bytes() == (
+            EXERCISES / "64" / "solution" / name
+        ).read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("given", "solved"),
+    [
+        (("74", "telematics_server.py"), ("72", "main.py")),
+        (("76", "telematics_server.py"), ("72", "main.py")),
+        (("76", "coordinator.py"), ("74", "main.py")),
+        (("76", "criteria.py"), ("70", "main.py")),
+    ],
+)
+def test_a_module_7_step_gives_the_solution_of_the_step_before_it(given, solved):
+    # Step 7.3 gives step 7.2's telematics server, and step 7.4 gives step 7.3's coordinator and step 7.1's criteria.
+    given_functions = functions(EXERCISES / given[0] / "solution" / given[1])
+    solved_functions = functions(EXERCISES / solved[0] / "solution" / solved[1])
+    assert given_functions
+    for name, node in given_functions.items():
+        assert ast.dump(node) == ast.dump(solved_functions[name]), name
+
+
+def test_step_7_4s_regression_set_is_invented_and_in_course_5s_shape():
+    folder = EXERCISES / "76" / "problem"
+    cases = [json.loads(line) for line in (folder / "cases.jsonl").read_text(encoding="utf-8").splitlines()]
+    outputs = [json.loads(line) for line in (folder / "outputs.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [case["id"] for case in cases] == [f"DC-{n:03d}" for n in range(1, 31)]
+    assert [output["case_id"] for output in outputs] == [case["id"] for case in cases]
+    assert all(re.fullmatch(r"acme-trace-\d+", output["trace_id"]) for output in outputs)
+    drivers = re.findall(r'"([A-Z]\. [A-Z][a-z]+)"', (EXERCISES / "76" / "problem" / "dock.py").read_text())
+    assert drivers and not any(driver in json.dumps(outputs) + json.dumps(cases) for driver in drivers)
 
 
 def test_step_6_3s_planning_code_is_step_6_2s_solution():

@@ -63,8 +63,13 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `62` | 6.2 | Agent skills |
 | `64` | 6.3 | Testing a skill |
 | `69` | 6.4 | Recap: what we learned (Module 6) |
+| `70` | 7.1 | The brief and the success criteria |
+| `72` | 7.2 | Two servers |
+| `74` | 7.3 | The coordinator |
+| `76` | 7.4 | Tested end to end, and handed over |
+| `79` | 7.5 | Recap: what we learned (Module 7) |
 
-The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `28`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `48`, `51`, `53`, `55`, `57`, `58`, `61`, `63` and `65`–`68` leave room for a step added to Modules 0 to 6 later. [The course plan](course-plan.md) gives the IDs of Module 7, which is coming soon; they are reserved here as each module is written. `course/course.json` lists only written modules; a module is added when its steps are written.
+The free IDs `03`–`08`, `11`, `13`, `15`, `17`, `21`, `23`, `25`, `27`, `28`, `31`, `33`, `35`, `37`, `38`, `41`, `43`, `45`, `47`, `48`, `51`, `53`, `55`, `57`, `58`, `61`, `63`, `65`–`68`, `71`, `73`, `75`, `77` and `78` leave room for a step added to any module later. `course/course.json` lists every module.
 
 ## Plan the course
 

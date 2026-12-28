@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Two servers",
+  "description": "The coordinator reads two of the customer's systems: write the telematics server (where each lorry is and when it is expected, as read-only tools and a resource, for callers with the fleet scope and only at their own depot, with an audit line for every call), read what a re-plan needs through it and step 4.1's dock schedule server, and check both listings the way a security team would.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement lorry_view, make_telematics_server, replan_facts and listing_findings in main.py, then run the tests."
+}

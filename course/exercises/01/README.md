@@ -18,10 +18,10 @@ Module 3   signing in to the customer's systems: whose rights, tokens from the i
 Module 4   human approval: proposals, an approval bound to one exact change, asking through the protocol, escalation
 Module 5   the Claude Agent SDK: the agent loop, your tools and servers, permissions and hooks, and when to use LangGraph
 Module 6   sub-agents and agent skills: narrow helpers, the customer's procedures as skills, and how to test both
-Module 7   capstone (advanced): the acme-freight depot and fleet coordinator
+Module 7   capstone (advanced): the depot and fleet coordinator, from the brief to the handover
 ```
 
-Modules 0 to 6 are written. Module 7 is coming, and is described in [the course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md). Each module starts with what the module before it leaves unsolved.
+Every module is written. The capstone, Module 7, starts from the customer's brief and ends with the coordinator tested on 30 recorded runs and handed over; its solution is where [icode-logistics-depot-coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator) starts. Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 

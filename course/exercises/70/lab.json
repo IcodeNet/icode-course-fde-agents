@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The brief and the success criteria",
+  "description": "The capstone starts where an engagement starts: the customer's brief. Turn it into needs, find the bookings at risk this morning from the yard and the telematics feed, and write success criteria a test can count, each with the metrics it reads, the cases it counts and a bar in whole cases.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement at_risk, success_criteria, criteria_findings and meets in main.py, then run the tests."
+}
