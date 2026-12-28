@@ -2,16 +2,19 @@
 through RecordedClaudeCode, the graph through its own model node."""
 
 import asyncio
+import dataclasses
+import warnings
 
 import pytest
+from claude_agent_sdk import CanUseToolShadowedWarning, query
 from langgraph.graph import StateGraph
 
 from audit import AuditLog
-from coordinator import ONLY_SUPERVISORS
+from coordinator import ONLY_SUPERVISORS, AgentLog, coordinator_options
 from dock import sample_yard
 from dock_server import make_dock_server, signed_in
 from main import Call, build_graph, graph_cost, graph_trace, run_graph, run_sdk, sdk_trace
-from replay import recorded
+from replay import RecordedClaudeCode, recorded
 
 T0 = 1_800_000_000.0
 
@@ -84,6 +87,26 @@ def test_a_graph_with_a_limit_of_one_turn_calls_only_the_first_tool():
     state, yard, _ = graph("late_lorry", max_turns=1)
     assert state["outcome"] == "error_max_turns"
     assert [call.tool for call in graph_trace(state)] == ["mcp__dock__free_bays"] and not yard.proposals
+
+
+def test_a_recording_that_ends_on_a_tool_call_ends_with_success_both_ways():
+    # The first two replies of late_lorry: the second asks for propose_move, and no reply follows it.
+    turns = recorded("late_lorry")["turns"][:2]
+    _, _, dock = setup()
+    state = asyncio.run(build_graph(dock, max_turns=2).compile().ainvoke({"replies": [t["reply"] for t in turns]}))
+    assert state["outcome"] == "success" and state["turns"] == 2
+    assert [call.tool for call in graph_trace(state)] == ["mcp__dock__free_bays", "mcp__dock__propose_move"]
+    options = dataclasses.replace(coordinator_options(setup()[2], AgentLog()), max_turns=2)
+
+    async def play():
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", CanUseToolShadowedWarning)
+            transport = RecordedClaudeCode({"turns": turns}, options)
+            return [
+                message async for message in query(prompt="ACME-104 is late.", options=options, transport=transport)
+            ]
+
+    assert asyncio.run(play())[-1].subtype == "success"
 
 
 # The same task both ways.

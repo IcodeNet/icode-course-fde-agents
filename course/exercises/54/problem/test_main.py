@@ -146,6 +146,28 @@ def test_the_outcome_hook_tells_done_from_failed():
     ]
 
 
+def test_an_error_result_delivered_as_post_tool_use_is_logged_as_failed():
+    # Which event carries an MCP error result is the course's model; the log must say "failed" either way.
+    log = AgentLog()
+    hook = make_record_outcome(log, lambda: T0)
+    error = {"content": [{"type": "text", "text": "BK-NW-002 is not at DEP-MID."}], "isError": True}
+    refused = {"hook_event_name": "PostToolUse", "tool_name": "mcp__dock__propose_move", "tool_input": {},
+               "tool_response": error}  # fmt: skip
+    snake = {**refused, "tool_response": {"content": [], "is_error": True}}
+    fine = {**refused, "tool_response": {"content": [], "isError": False}}
+    for tool_use_id, hook_input in (
+        ("toolu_acme_5491", refused),
+        ("toolu_acme_5492", snake),
+        ("toolu_acme_5493", fine),
+    ):
+        assert asyncio.run(hook(hook_input, tool_use_id, {"signal": None})) == {}
+    assert outcomes(log) == [
+        ("mcp__dock__propose_move", "toolu_acme_5491", "failed"),
+        ("mcp__dock__propose_move", "toolu_acme_5492", "failed"),
+        ("mcp__dock__propose_move", "toolu_acme_5493", "done"),
+    ]
+
+
 # The options.
 
 
@@ -203,6 +225,8 @@ def test_a_read_runs_without_asking_and_a_proposal_is_asked_about_and_allowed():
 def test_decide_is_refused_by_the_hook_and_the_server_never_hears_of_it():
     yard, audit, log, dock = setup()
     transport, _ = play("wants_to_decide", coordinator_options(dock, log, lambda: T0))
+    # decide is out of view; in this course's player the PreToolUse hook is still asked first (replay.py, rule 1).
+    assert "PreToolUse mcp__dock__decide" in transport.events
     assert "call mcp__dock__decide" not in transport.events
     assert outcomes(log)[-1] == ("mcp__dock__decide", "toolu_acme_5404", "refused")
     assert [line["tool"] for line in audit.lines] == ["propose_move"]

@@ -105,7 +105,9 @@ def make_refuse_act(log: AgentLog, now: Callable[[], float]) -> HookCallback:
 
 def make_record_outcome(log: AgentLog, now: Callable[[], float]) -> HookCallback:
     """A hook for PostToolUse ("done") and PostToolUseFailure ("failed"), told apart by hook_input["hook_event_name"]:
-    write the line and return {}."""
+    write the line and return {}. A PostToolUse whose hook_input["tool_response"] is a dict with "isError" or
+    "is_error" true is "failed" too: which event carries an MCP error result is this course's model, not a checked
+    fact about Claude Code, so the hook reads the flag either way."""
 
     raise NotImplementedError("Not implemented: make_record_outcome")
 

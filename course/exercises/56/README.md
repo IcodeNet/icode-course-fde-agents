@@ -12,7 +12,7 @@ Steps 5.1 to 5.3 build the coordinator on the Claude Agent SDK. [LangChain lesso
 - `tools` checks each tool call with `policy` (step 5.3's rules as one plain function), runs the allowed ones on the dock server through `Client(dock)`, in memory, as Modules 1 to 4 do, and keeps each result and whether it is an error.
 - `finish` marks a run that ended in words as a success.
 
-`model` goes to `tools` when the reply asks for a tool, to `finish` when it does not, and to the end when the limit stopped it; `tools` goes back to `model`. In a real graph the `model` node calls a chat model, as LangChain lesson 8 does; here it plays the recording, so both ways see the same replies and differ only in their loop.
+`model` goes to `tools` when the reply asks for a tool, to `finish` when it does not, and to the end when the limit stopped it; `tools` goes back to `model`. When no reply is left, because a recording ends on a tool call, `model` ends the run with "success", as the recorded player does. In a real graph the `model` node calls a chat model, as LangChain lesson 8 does; here it plays the recording, so both ways see the same replies and differ only in their loop.
 
 **The same calls, the same outcomes.** `sdk_trace` reads the SDK's messages (each `ToolUseBlock`, and the `ToolResultBlock` with the same id), and `graph_trace` reads the graph's state, into one shape: the tool, its arguments as JSON with sorted keys, and whether it ended in an error. On every recorded session the two traces are equal, the server's audit lines are the same and the yard ends the same. That is the test to keep whenever you move an agent from one loop to the other: same input, same calls, same effect.
 
@@ -23,7 +23,7 @@ Steps 5.1 to 5.3 build the coordinator on the Claude Agent SDK. [LangChain lesso
 | Control | You write every node and edge; nothing happens that the graph does not say | Claude Code runs the loop; you shape it with options, a permission callback and hooks (steps 5.1 to 5.3) |
 | Testing | Play the model in its node, and test each node on its own | Play a session through the SDK's transport (this course's player), or run Claude Code itself |
 | Cost | The provider returns token counts; you keep the price list and add it up (`graph_cost`) | The result reports the run's cost, and `max_budget_usd` stops a run that spends too much |
-| Where it runs | Wherever Python runs | The SDK starts the Claude Code program it carries, so the host must let one program start another, and the package is about 150 megabytes on each platform |
+| Where it runs | Wherever Python runs | The SDK starts the Claude Code program it carries, so the host must let one program start another, and the package is a download of about 150 to 160 megabytes, depending on the platform, and about twice that once installed |
 | Models | Any chat model LangChain supports, local ones included | Claude models, through Claude Code |
 | What comes with it | What you add | Claude Code's own tools (files, a shell, the web), sub-agents and skills (Module 6), which a customer's agent mostly switches off or narrows |
 
@@ -91,7 +91,7 @@ explanation: >-
 - `graph_trace(state)`: the graph run's calls, in the same shape.
 - `graph_cost(state)`: the graph run's cost from its token counts.
 
-Mistakes the tests catch: a graph that calls a refused tool, a turn limit that is off by one, a call with no result counted as a success, and arguments compared in a different order.
+Mistakes the tests catch: a graph that calls a refused tool, a turn limit that is off by one, a call with no result counted as a success, a recording that ends on a tool call counted as an error, and arguments compared in a different order.
 
 Press **Run tests**. Red at the start is normal.
 

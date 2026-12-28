@@ -15,19 +15,19 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 5.2 · Your tools and your server
 
 - **The problem.** The coordinator had no tools, and the tools it needs live in two places: a feed we read in our own program, and the customer's dock server.
-- **Our approach.** A read-only `lorry_eta` tool made with `@tool`, whose typed argument the SDK checks before the function runs; the dock server of step 4.1 under the key `dock`, so its tools are `mcp__dock__…`; only the read and draft tools allowed, the supervisors' tools out of view, and the server's own check behind both. At a customer, the remote server's token goes in a file only its owner can read, never on Claude Code's command line or in a log.
+- **Our approach.** A read-only `lorry_eta` tool made with `@tool`, whose typed argument the SDK checks before the function runs; the dock server of step 4.1 under the key `dock`, so its tools are `mcp__dock__…`; only the read and draft tools allowed, the supervisors' tools out of view, and the server's own check behind both. At a customer, the remote server's token goes in a file only its owner can read, never on Claude Code's command line or in a log, whether the servers are given as a dict, a file or a string of JSON; a failed write leaves no copy of it behind.
 - **In production?** Yes, with the dock server reached over HTTP behind Module 2's sign-in, and the coordinator's own token from the identity provider (Module 3, coming soon, see the [course plan](https://github.com/IcodeNet/icode-course-fde-agents/blob/main/docs/course-plan.md)).
 
 ### 5.3 · Permissions and hooks
 
 - **The problem.** Lists in the options are easy to get wrong, and a permission mode can switch them off; nothing recorded what the agent itself tried.
-- **Our approach.** A `PreToolUse` hook that refuses the act tier for every call, whatever the mode, and refuses when it fails (`on_failure="block"`); a `can_use_tool` callback for every call that no rule allows; and an agent log, written by the hook, the callback and the `PostToolUse` and `PostToolUseFailure` hooks, one line per `tool_use_id`, with typed arguments only.
-- **In production?** Yes. Treat the agent's rules as an early, cheap stop and the server's as the one that holds; send the agent log where the server's audit trail goes, so the two can be joined.
+- **Our approach.** A `PreToolUse` hook that refuses the act tier for every call, whatever the mode, and refuses when it fails (`on_failure="block"`); a `can_use_tool` callback for every call that no rule allows; and an agent log, written by the hook, the callback and the `PostToolUse` and `PostToolUseFailure` hooks, one line per `tool_use_id`, with typed arguments only. An error result is logged as "failed" whichever of `PostToolUse` and `PostToolUseFailure` carries it, because which one does is this course's model of Claude Code.
+- **In production?** Yes. Treat the agent's rules as an early, cheap stop and the server's as the one that holds; send the agent log where the server's audit trail goes, so the two can be joined. Before relying on the player's model, check the points it does not prove against Claude Code itself: whether a hook is asked for a tool that is out of view, and which event carries an MCP error result.
 
 ### 5.4 · LangGraph or the Agent SDK
 
 - **The problem.** "Which one?" needs an answer a customer can check, not a habit.
-- **Our approach.** The same task as a LangGraph graph of three nodes, on the same recorded replies and the same server; a trace of each run's calls and outcomes, equal both ways; cost from token counts and a price list for the graph, and the reported cost for the SDK.
+- **Our approach.** The same task as a LangGraph graph of three nodes, on the same recorded replies and the same server, ending with "success" when a recording ends on a tool call, as the player does; a trace of each run's calls and outcomes, equal both ways; cost from token counts and a price list for the graph, and the reported cost for the SDK.
 - **In production?** Choose by the task and the host: fixed steps, a host that cannot start another program, or a model that is not Claude point to LangGraph; open-ended work that Claude Code's tools, sub-agents and skills help with points to the Agent SDK. Keep the trace test for any move between them.
 
 ## Check questions

@@ -971,6 +971,18 @@ PLANTED = [
         '{name: {k: v for k, v in config.items() if k != "instance"} for name, config in options.mcp_servers.items()}',
     ),
     (
+        "52",
+        "servers given as a string of JSON are logged",
+        'or not options.mcp_servers.lstrip().startswith("{")',
+        "or True",
+    ),
+    (
+        "52",
+        "the token file is left behind when the write fails",
+        "        Path(temporary).unlink(missing_ok=True)\n",
+        "        pass\n",
+    ),
+    (
         "54",
         "the act tier is refused only in the callback",
         "        if tool not in ACT_TOOLS:\n            return {}\n",
@@ -988,6 +1000,18 @@ PLANTED = [
         "a failure is logged as done",
         '"failed" if hook_input["hook_event_name"] == "PostToolUseFailure" else "done"',
         '"done"',
+    ),
+    (
+        "54",
+        "an error result delivered as PostToolUse is logged as done",
+        '        if isinstance(response, dict) and (response.get("isError") or response.get("is_error")):\n            outcome = "failed"  # an MCP error result, delivered as PostToolUse\n',
+        "",
+    ),
+    (
+        "54",
+        "a repeated event is logged twice",
+        '        if line["tool_use_id"] in self.seen:\n            return\n',
+        "",
     ),
     (
         "54",
@@ -1018,6 +1042,12 @@ PLANTED = [
         "the turn limit is off by one",
         '        if state.get("turns", 0) >= max_turns:',
         '        if state.get("turns", 0) > max_turns:',
+    ),
+    (
+        "56",
+        "a recording that ends on a tool call is an error",
+        'return {"outcome": "success"}  # the recording ends on a tool call',
+        'return {"outcome": "error_max_turns"}  # the recording ends on a tool call',
     ),
     ("56", "a call with no result counts as done", "errors.get(use.id, True)", "errors.get(use.id, False)"),
     (

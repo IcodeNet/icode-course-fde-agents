@@ -74,8 +74,9 @@ def node(action: Any) -> Any:
 def build_graph(dock: MCPServer, max_turns: int = 8) -> StateGraph[GraphRun]:
     """The depot task as a LangGraph graph, the loop that Claude Code runs for the Agent SDK, written out:
 
-    - "model": if turns has reached max_turns, set outcome "error_max_turns"; otherwise take the first of replies,
-      add it to played and add one to turns.
+    - "model": if no reply is left, set outcome "success" (a recording may end on a tool call, and the recorded
+      player ends that run with "success" too); otherwise, if turns has reached max_turns, set outcome
+      "error_max_turns"; otherwise take the first of replies, add it to played and add one to turns.
     - "tools": for each tool_use block of the last reply played, in order: policy(name); when it refuses, a result
       with is_error True and the reason as text, and no call; otherwise call the tool on `dock` through
       Client(dock), by its name without the "mcp__dock__" prefix, and keep is_error and the text of the result.

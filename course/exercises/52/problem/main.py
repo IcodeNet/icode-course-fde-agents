@@ -85,9 +85,11 @@ def remote_dock_config(folder: Path, url: str, token: str) -> Path:
 
 
 def describe(options: ClaudeAgentOptions) -> dict[str, Any]:
-    """What a log may say about a run's set-up: "servers" (each server's key and its type, or, when mcp_servers is a
-    path, {"file": that path}), "allowed_tools", "disallowed_tools" and "permission_mode". Never a server's headers,
-    URL query or instance: a header can hold a token."""
+    """What a log may say about a run's set-up: "servers", "allowed_tools", "disallowed_tools" and "permission_mode".
+    "servers" is each server's key and its type when mcp_servers is a dict; {"file": that path} when it is a Path, or
+    a string that does not start with "{" (after any spaces); and {"inline": "hidden"} when it is a string of JSON,
+    which the SDK also accepts and which holds the servers' headers. Never a server's headers, URL query or instance:
+    a header can hold a token."""
     raise NotImplementedError("Not implemented: describe")
 
 

@@ -17,11 +17,11 @@ This module drives the server with the **Claude Agent SDK**, the Python library 
 | `system_prompt` | `BRIEF` | What the coordinator is for, and that it never changes a booking itself |
 | `tools` | `[]` | None of Claude Code's own tools: no shell, no file editing, no web. `None` would give it Claude Code's default set |
 | `allowed_tools` | `[]` | Tools that run without asking. None yet |
-| `setting_sources` | `[]` | Read no settings files from the computer it runs on. By default Claude Code reads them, and a project's settings can add permission rules and hooks |
+| `setting_sources` | `[]` | Read no user, project or local settings file from the computer it runs on. By default Claude Code reads them, and a project's settings can add permission rules and hooks. `SettingSource` names only those three, so an administrator's managed settings, set for every user of the computer, most likely still apply; that is not checked here |
 | `permission_mode` | `"dontAsk"` | A tool call that is not allowed is refused, and nobody is asked |
-| `max_turns`, `max_budget_usd` | 6, 0.50 | Two limits on one run: how many model turns, and how many US dollars |
+| `max_turns`, `max_budget_usd` | 6, 0.50 | Two limits on one run: how many turns, and how many US dollars. The SDK's docstring says a turn is a user message and the assistant's response; this course's player counts each recorded reply as one turn and stops before the next one, and the tests rely on that count, not on Claude Code's |
 
-The SDK's permission modes are `"default"`, `"acceptEdits"` (file edits run without asking), `"plan"` (no tools run), `"bypassPermissions"` (every tool runs, except those an explicit rule denies), `"dontAsk"` and `"auto"` (a model decides each call). A coordinator for a customer never uses `"bypassPermissions"`; step 5.3 shows why even a hook must not rely on the mode.
+The SDK's permission modes are `"default"`, `"acceptEdits"` (file edits run without asking), `"plan"` (no tools run), `"bypassPermissions"` (every tool runs: the SDK's docstring says "Bypass all permission checks"; whether a deny rule still holds under it is not checked here, and this course's player lets every listed tool run), `"dontAsk"` and `"auto"` (a model decides each call). A coordinator for a customer never uses `"bypassPermissions"`; step 5.3 shows why even a hook must not rely on the mode.
 
 **What `query` yields.** The messages arrive in order: a `SystemMessage` with subtype `"init"` (the session's id and the tools it offers), then for each turn an `AssistantMessage` (the model's `TextBlock`s and `ToolUseBlock`s) and, after tools ran, a `UserMessage` carrying their results, and last a `ResultMessage`. The result says how the run ended (`subtype`: `"success"`, `"error_max_turns"`, `"error_max_budget_usd"`, ...), how many turns it took (`num_turns`) and what it cost (`total_cost_usd`, the cost Claude Code reports for the run; the provider's bill is the final word).
 
@@ -51,12 +51,13 @@ id: setting-sources
 prompt: Why does the coordinator pass setting_sources=[]?
 options:
   - It makes the run faster
-  - So that no settings file on the computer it runs on can add permission rules or hooks to the run
+  - So that no user, project or local settings file on the computer it runs on can add permission rules or hooks to the run
   - Because the SDK needs it when tools is []
-answer: So that no settings file on the computer it runs on can add permission rules or hooks to the run
+answer: So that no user, project or local settings file on the computer it runs on can add permission rules or hooks to the run
 explanation: >-
   By default Claude Code reads user and project settings, and a project's settings can run hooks. A run for a
-  customer should do exactly what its code says, wherever it runs.
+  customer should do exactly what its code says, wherever it runs. An administrator's managed settings are not one of
+  those three sources and most likely still apply, which is not checked here.
 ```
 
 ```question

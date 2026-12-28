@@ -248,3 +248,27 @@ def test_the_set_up_in_a_log_names_servers_and_tools_and_never_a_token(tmp_path)
     assert TOKEN not in json.dumps(describe(remote))
     path = remote_dock_config(tmp_path, "https://dock.acme.example/mcp", TOKEN)
     assert describe(ClaudeAgentOptions(mcp_servers=str(path)))["servers"] == {"file": str(path)}
+    assert describe(ClaudeAgentOptions(mcp_servers=path))["servers"] == {"file": str(path)}
+
+
+def test_servers_given_as_a_string_of_json_are_hidden_in_the_log(tmp_path):
+    # The SDK also takes mcp_servers as the JSON itself; that string holds the header with the token.
+    path = remote_dock_config(tmp_path, "https://dock.acme.example/mcp", TOKEN)
+    for inline in (path.read_text(encoding="utf-8"), "  " + path.read_text(encoding="utf-8")):
+        described = describe(ClaudeAgentOptions(mcp_servers=inline))
+        assert described["servers"] == {"inline": "hidden"}
+        assert TOKEN not in json.dumps(described)
+
+
+def test_a_failed_write_leaves_only_the_old_files(tmp_path, monkeypatch):
+    old = tmp_path / "mcp.json"
+    old.write_text("{}", encoding="utf-8")
+
+    def broken_replace(source, target):
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(os, "replace", broken_replace)
+    with pytest.raises(OSError, match="the disk is full"):
+        remote_dock_config(tmp_path, "https://dock.acme.example/mcp", TOKEN)
+    assert [entry.name for entry in tmp_path.iterdir()] == ["mcp.json"]  # the new file, with the token, is deleted
+    assert old.read_text(encoding="utf-8") == "{}"
