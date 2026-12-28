@@ -6,14 +6,14 @@ Step 3.1 decides that the coordinator's scheduled jobs use its own identity, the
 
 ## Theory
 
-**The client credentials grant.** OAuth calls each way of getting a token a **grant**. A program that signs in as itself uses the **client credentials grant** ([RFC 6749, section 4.4](https://www.rfc-editor.org/rfc/rfc6749#section-4.4)): it sends its **client id** and **client secret** (a password for a program, issued by the identity provider when the program is registered) to the identity provider's **token endpoint**, and gets an access token back. No person and no browser are involved. `fetch_token` sends:
+**The client credentials grant.** OAuth calls each way of getting a token a **grant**. A program that signs in as itself uses the **client credentials grant** ([RFC 6749, section 4.4](https://www.rfc-editor.org/info/rfc6749/)): it sends its **client id** and **client secret** (a password for a program, issued by the identity provider when the program is registered) to the identity provider's **token endpoint**, and gets an access token back. No person and no browser are involved. `fetch_token` sends:
 
 | Part of the request | What it holds |
 |---|---|
 | `POST https://login.acme-freight.example/token` | The token endpoint, from the identity provider's metadata |
-| `Authorization: Basic ...` | The client id and secret, as HTTP Basic sends them ("client_secret_basic"), and nowhere else: [RFC 6749, section 2.3](https://www.rfc-editor.org/rfc/rfc6749#section-2.3) allows one way per request, so this identity provider refuses a secret sent in the header and the form with `invalid_request` |
+| `Authorization: Basic ...` | The client id and secret, as HTTP Basic sends them ("client_secret_basic"), and nowhere else: [RFC 6749, section 2.3](https://www.rfc-editor.org/info/rfc6749/) allows one way per request, so this identity provider refuses a secret sent in the header and the form with `invalid_request` |
 | `grant_type=client_credentials` | Which grant this is |
-| `resource=https://tracker.acme-freight.example` | The system the token is for: it becomes the token's audience ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) |
+| `resource=https://tracker.acme-freight.example` | The system the token is for: it becomes the token's audience ([RFC 8707](https://www.rfc-editor.org/info/rfc8707/)) |
 | `scope=tracker:read` | The rights it asks for, no more than the job needs (step 3.1) |
 
 The answer holds `access_token`, `expires_in` (seconds) and the `scope` granted. A refusal holds an error code such as `invalid_client` (wrong id or secret) or `invalid_scope` (a right this program may not have). `fetch_token` puts that code in its error, and never the secret or the answer's text. A refusal that is not a JSON object naming a code, such as a proxy's HTML page for a 502 (bad gateway), gives "no reason": the given `error_of` reads the code safely.
@@ -28,7 +28,7 @@ The answer holds `access_token`, `expires_in` (seconds) and the `scope` granted.
 
 **Never logged.** The only log line is "Got a token for <system>, valid for <seconds> s". A test runs the whole flow, a withdrawn token and a retry included, with every logger at its most detailed level, and checks that neither the secret nor any token appears: not the withdrawn token, and not the one that replaced it.
 
-**Tokens in this course.** `idp.py` is a pretend identity provider, served in-process: an RSA key made in memory when it is imported, and two endpoints, its metadata and its token endpoint. `tracker_api.py` is a pretend lorry tracker that checks each token's type, signature, issuer, audience, expiry and scope, as step 2.2's server does. Every token's header says `"typ": "at+jwt"`, the type [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) gives an access token, and the given servers refuse a token without it, so another kind of token, such as the ID token that says who signed in to an app, cannot be used as an access token. They also refuse a token with no expiry: PyJWT checks `exp` only when it is there, so the servers require it, as step 2.2's verifier does. No secret, key or token here is real, and none leaves the test.
+**Tokens in this course.** `idp.py` is a pretend identity provider, served in-process: an RSA key made in memory when it is imported, and two endpoints, its metadata and its token endpoint. `tracker_api.py` is a pretend lorry tracker that checks each token's type, signature, issuer, audience, expiry and scope, as step 2.2's server does. Every token's header says `"typ": "at+jwt"`, the type [RFC 9068](https://www.rfc-editor.org/info/rfc9068/) gives an access token, and the given servers refuse a token without it, so another kind of token, such as the ID token that says who signed in to an app, cannot be used as an access token. They also refuse a token with no expiry: PyJWT checks `exp` only when it is there, so the servers require it, as step 2.2's verifier does. No secret, key or token here is real, and none leaves the test.
 
 ## Check questions
 

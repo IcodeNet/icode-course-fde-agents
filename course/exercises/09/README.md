@@ -57,7 +57,7 @@ explanation: >-
 
 ## Further reading
 
-- [Model Context Protocol](https://modelcontextprotocol.io/), the standard and its specification
+- [Model Context Protocol](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro), the standard and its specification
 - [The MCP Python SDK](https://pypi.org/project/mcp/), the `mcp` package: `MCPServer`, `Client` and the in-memory connection the tests use
 - [LangChain and LangGraph, lesson 12](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/12/README.md), an agent that uses an MCP server's tools safely from the client side
 - [OAuth 2.0 scopes](https://oauth.net/2/scope/), what a scope is in an access token
