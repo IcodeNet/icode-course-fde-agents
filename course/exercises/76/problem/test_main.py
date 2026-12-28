@@ -393,7 +393,9 @@ def test_the_dock_server_refuses_a_decision_by_the_person_who_proposed():
 def test_the_dock_server_refuses_a_decision_by_a_program_with_no_person():
     yard = sample_yard()
     proposal = propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator", at=T0)
-    program = Caller(client_id="acme-batch", scopes=["dock:read", "dock:approve"], depot="DEP-MID", subject="acme-batch")
+    program = Caller(
+        client_id="acme-batch", scopes=["dock:read", "dock:approve"], depot="DEP-MID", subject="acme-batch"
+    )
     with pytest.raises(Refused, match="A decision needs a named person. Sign in as yourself, not as a program."):
         decide(yard, proposal.proposal_id, "approve", program, T0 + 60)
     assert yard.bookings["BK-MID-004"].bay == 7
