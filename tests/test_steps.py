@@ -293,12 +293,38 @@ def test_module_7_keeps_module_6s_recorded_claude_code_dock_and_planning_code():
         ).read_bytes()
 
 
+# What Module 7's dock server may change from Module 6's: decide and carry_out, and the two helpers it adds.
+MODULE_7_DOCK_CHANGES = {"carry_out", "decide", "stale", "not_found"}
+
+
+def module_without(source: str, names: set[str]) -> str:
+    """The whole module's AST, imports and module-level declarations included, with the named functions left out."""
+    tree = ast.parse(source)
+    tree.body = [
+        node
+        for node in tree.body
+        if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names)
+    ]
+    return ast.dump(tree)
+
+
 def test_module_7s_dock_server_differs_from_module_6s_only_in_decide_and_carry_out():
-    module_6 = functions(EXERCISES / "64" / "solution" / "dock_server.py")
-    module_7 = functions(EXERCISES / "74" / "solution" / "dock_server.py")
-    changed = {name for name in module_6 if ast.dump(module_6[name]) != ast.dump(module_7.get(name, module_6[name]))}
-    assert changed == {"carry_out", "decide"}
-    assert set(module_7) - set(module_6) == {"stale", "not_found"}
+    module_6 = (EXERCISES / "64" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    module_7 = (EXERCISES / "74" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    assert module_without(module_7, MODULE_7_DOCK_CHANGES) == module_without(module_6, MODULE_7_DOCK_CHANGES)
+    assert set(functions(EXERCISES / "74" / "solution" / "dock_server.py")) - set(
+        functions(EXERCISES / "64" / "solution" / "dock_server.py")
+    ) == {"stale", "not_found"}
+
+
+def test_the_dock_server_guard_catches_a_change_outside_decide_and_carry_out():
+    # A self-test: one more decision in the module-level Decision, outside the functions, must not pass.
+    module_6 = (EXERCISES / "64" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    module_7 = (EXERCISES / "74" / "solution" / "dock_server.py").read_text(encoding="utf-8")
+    declaration = 'Decision = Literal["approve", "reject"]'
+    assert module_7.count(declaration) == 1
+    altered = module_7.replace(declaration, 'Decision = Literal["approve", "reject", "defer"]')
+    assert module_without(altered, MODULE_7_DOCK_CHANGES) != module_without(module_6, MODULE_7_DOCK_CHANGES)
 
 
 @pytest.mark.parametrize(
