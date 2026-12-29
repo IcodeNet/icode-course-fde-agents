@@ -124,7 +124,7 @@ def test_the_brief_says_the_coordinator_never_decides_and_reads_results_as_data(
 # a late lorry, end to end
 
 
-def test_a_late_lorry_is_analysed_re_planned_with_the_skill_and_proposed():
+def test_a_late_lorry_is_analysed_rebooked_with_the_skill_and_proposed():
     result, yard, audit, outbox = run("late_lorry")
     assert result.events == [
         "agent delay-analyst",
@@ -164,7 +164,7 @@ def test_every_call_on_both_servers_is_audited_as_the_coordinator():
     assert {(line["client_id"], line["subject"]) for line in audit.lines} == {("acme-coordinator", "acme-coordinator")}
 
 
-def test_the_trunking_lorry_is_re_planned_at_the_north_west_hub():
+def test_the_trunking_lorry_is_rebooked_at_the_north_west_hub():
     prompt = "ACME-207, booked into BK-NW-007 at 08:00 at DEP-NW, will miss its slot. Re-plan its bay."
     result, yard, audit, outbox = run("trunking_lorry", prompt, depot="DEP-NW")
     assert (yard.proposals["PR-0001"].booking_id, yard.proposals["PR-0001"].to_bay) == ("BK-NW-007", 6)

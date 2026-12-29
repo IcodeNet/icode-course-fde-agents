@@ -37,7 +37,7 @@ BRIEF = (
 SKILL = "bay-replan"  # the skill's name: lowercase letters, digits and hyphens
 SKILL_TOOL = "Skill"  # Claude Code's own tool that loads a skill: the one built-in tool the coordinator has
 SKILL_DESCRIPTION = (
-    "Use when a lorry will miss its booked slot and its bay must be re-planned: the depot's procedure for choosing "
+    "Use when a lorry will miss its booked slot and its bay must be rebooked: the depot's procedure for choosing "
     "a new bay and slot, and for proposing the move."
 )
 PROCEDURE = """# Re-planning a bay

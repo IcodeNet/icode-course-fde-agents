@@ -145,7 +145,7 @@ def test_a_bad_description_is_refused(description):
 
 
 def test_the_description_says_when_to_use_the_skill():
-    assert SKILL_DESCRIPTION.startswith("Use when") and "re-planned" in SKILL_DESCRIPTION
+    assert SKILL_DESCRIPTION.startswith("Use when") and "rebooked" in SKILL_DESCRIPTION
 
 
 def test_the_plugin_folder_holds_its_manifest_and_the_skill(tmp_path):
