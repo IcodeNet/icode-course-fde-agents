@@ -4,5 +4,6 @@
   "description": "What it takes to give an AI agent safe access to a customer's systems, the main terms of the course (MCP server, tool, resource, transport, scope, access token, human approval, Claude Agent SDK, sub-agent, agent skill, recorded reply), where the course sits on the forward deployed AI engineer track, and an access map: the least set of rights the synthetic depot coordinator needs.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement scopes_for and check_grant in main.py, then run the tests."
+  "task": "Implement scopes_for and check_grant in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }

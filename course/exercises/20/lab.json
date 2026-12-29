@@ -4,5 +4,6 @@
   "description": "Serve the dock server over Streamable HTTP on the customer's network, answering only to its own host name and to the supervisors' web screen, with a limit on request size, and call it with an MCP client through an in-process transport, with no port and no network.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement security_settings and make_http_app in main.py, then run the tests."
+  "task": "Implement security_settings and make_http_app in main.py, then run the tests.",
+  "testTimeoutSeconds": 20
 }

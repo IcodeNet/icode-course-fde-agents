@@ -4,5 +4,6 @@
   "description": "Make each tool of the dock server check the signed-in caller itself: the scope that tool needs, and that the depot asked for is the depot in the caller's token, before the yard is looked at; record who asked for each proposal; and test the checks both over HTTP with real tokens and in memory with a caller set by hand.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement current_caller, require_scope, require_depot and make_dock_server in main.py, then run the tests."
+  "task": "Implement current_caller, require_scope, require_depot and make_dock_server in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }

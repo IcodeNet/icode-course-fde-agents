@@ -4,5 +4,6 @@
   "description": "Give the Agent SDK coordinator an in-process telematics tool made with @tool and create_sdk_mcp_server, and the depot's dock server; name tools as the model sees them, allow only the read and draft tools, keep the supervisors' tools out of view, and keep the remote server's token off the command line and out of the logs.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement make_telematics_server, full_name, coordinator_options, remote_dock_config and describe in main.py, then run the tests."
+  "task": "Implement make_telematics_server, full_name, coordinator_options, remote_dock_config and describe in main.py, then run the tests.",
+  "testTimeoutSeconds": 20
 }

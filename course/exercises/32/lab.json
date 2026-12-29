@@ -4,5 +4,6 @@
   "description": "Sign the coordinator in as itself with the client credentials grant: the client secret read from the environment and never logged, a token kept until shortly before it expires, and one new token when an API turns the old one away.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement client_secret, fetch_token, still_good and call in main.py, then run the tests."
+  "task": "Implement client_secret, fetch_token, still_good and call in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }

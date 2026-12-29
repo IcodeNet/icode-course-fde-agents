@@ -4,5 +4,6 @@
   "description": "Replay recorded model replies against the MCP server that the synthetic Acme Freight's own developer wrote over the yard database, and watch a model delete bookings, move one when it was only asked a question, and read another depot's plan; then review the server through the protocol and report every finding with the module that fixes it.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement listing_findings and review in main.py, then run the tests."
+  "task": "Implement listing_findings and review in main.py, then run the tests.",
+  "testTimeoutSeconds": 30
 }
