@@ -72,9 +72,9 @@ explanation: >-
 ## Further reading
 
 - [MCP specification: authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), the client's side of the sign-in and the ban on token passthrough
-- [RFC 6749, section 4.4](https://www.rfc-editor.org/rfc/rfc6749#section-4.4), the client credentials grant
-- [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693), OAuth 2.0 token exchange, with the actor claim
-- [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728), protected resource metadata, and [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414), authorization server metadata
+- [RFC 6749, section 4.4](https://www.rfc-editor.org/info/rfc6749/), the client credentials grant
+- [RFC 8693](https://www.rfc-editor.org/info/rfc8693/), OAuth 2.0 token exchange, with the actor claim
+- [RFC 9728](https://www.rfc-editor.org/info/rfc9728/), protected resource metadata, and [RFC 8414](https://www.rfc-editor.org/info/rfc8414/), authorization server metadata
 - [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), course 1, for settings and secrets from the environment
 - [The depot and fleet coordinator](https://github.com/IcodeNet/icode-logistics-depot-coordinator), the portfolio project this course builds
 
