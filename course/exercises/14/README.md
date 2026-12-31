@@ -16,7 +16,7 @@ MCP has a primitive for each. A **resource** is read-only data with a URI (an ad
 | Resource | The application, or the person | Data to read, by URI | `depot://list`, `depot://{depot}/config` |
 | Prompt | The person | A template of messages, filled with arguments | `late_lorry(depot, vehicle)` |
 
-The [MCP specification](https://modelcontextprotocol.io/) describes them this way: tools are controlled by the model, resources by the application and prompts by the user. Putting the depot's configuration in a resource, not a tool, says to every client and every reviewer: reading this changes nothing, and nothing needs approving.
+The [MCP specification](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro) describes them this way: tools are controlled by the model, resources by the application and prompts by the user. Putting the depot's configuration in a resource, not a tool, says to every client and every reviewer: reading this changes nothing, and nothing needs approving.
 
 **Resources and templates.** `@server.resource("depot://list", ...)` registers a resource with a fixed URI. `@server.resource("depot://{depot}/config", ...)` registers a **resource template**: a URI with a parameter, listed by `list_resource_templates`, and read with any value (`read_resource("depot://DEP-MID/config")`). The function receives `depot` from the URI. A URI is outside input, like a tool's arguments: `config_text` looks the depot up in `CONFIGS` and raises `ResourceError` for anything else, with a message that says where to look. The SDK sends that message to the client as the error. Give each resource a `mime_type` (`text/plain`, `application/json`), so the client knows how to show it.
 
