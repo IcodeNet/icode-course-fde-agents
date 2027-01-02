@@ -74,7 +74,7 @@ explanation: >-
 
 ## Further reading
 
-- [Model Context Protocol](https://modelcontextprotocol.io/): tools, resources and prompts in the specification
+- [Model Context Protocol](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro): tools, resources and prompts in the specification
 - [The MCP Python SDK](https://pypi.org/project/mcp/): `MCPServer`, structured output, resources and prompts in mcp 2.x
 - [Semantic Versioning](https://semver.org/): what major, minor and patch promise
 - [Course 1, Module 4](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/40/README.md): timeouts, retries and rate limits on calls to other systems
